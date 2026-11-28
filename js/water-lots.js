@@ -62,9 +62,10 @@ export const ruralLots = [
     drivewayStopShort: 14.6, flatElevOffset: -0.1,
     flatBox: { minLX: -34, maxLX: 36, minLZ: -29, maxLZ: 16, blend: 24 }
   },
-  // Viskraampje aan de kustweg (noordkust, oostkant): klein grindplateau met oprit en twee parkeervakken
+  // Viskraampje aan de kustweg (noordkust, oostkant): klein grindplateau met oprit en twee parkeervakken;
+  // de inrit ligt precies tegenover de aansluiting van de North Link (het wordt een kruispunt)
   {
-    netSamples: ringSamples, near: [115, -220], outward: true, dist: 20.0, type: 'fishstall', name: 'FISH STALL', yawOff: 0,
+    netSamples: ringSamples, near: [111.85, -222.12], outward: true, dist: 20.0, type: 'fishstall', name: 'FISH STALL', yawOff: 0,
     drivewayStopShort: 5.0, flatElevOffset: -0.1,
     flatBox: { minLX: -10, maxLX: 10, minLZ: -7, maxLZ: 5.5, blend: 10 }
   },
@@ -255,6 +256,18 @@ export const ruralLots = [
   }
 ];
 
+// Vaste opritbreedtes (afspraak):
+//  - 5,0 m  woonhuizen en blokhutten (privé, één auto tegelijk); de villa is met haar poorten een uitzondering (5,6 m)
+//  - 6,8 m  publieke bestemmingen: twee auto's kunnen elkaar passeren
+//  - 8,8 m  groot verkeer: mall, zagerij (vrachtwagens) en boerderijen (tractor met aanhanger)
+const DRIVEWAY_WIDE = ['store', 'sawmill', 'farm'];
+const DRIVEWAY_PUBLIC = ['cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall', 'airfield', 'fair'];
+export function drivewayHalfWidth(type) {
+  if (DRIVEWAY_WIDE.includes(type)) return 4.4;
+  if (DRIVEWAY_PUBLIC.includes(type)) return 3.4;
+  if (type === 'villa') return 2.8;
+  return 2.5;
+}
 export const driveways = [];
 
 ruralLots.forEach((lot) => {
@@ -344,7 +357,7 @@ ruralLots.forEach((lot) => {
       x2: rs.x + rs.nx * side * (lot.dist - (lot.drivewayStopShort ?? 0)),
       y2: lot.y,
       z2: rs.z + rs.nz * side * (lot.dist - (lot.drivewayStopShort ?? 0)),
-      halfWidth: lot.type === 'farm' ? 3.2 : lot.type === 'store' ? 4.4 : ['cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall'].includes(lot.type) ? 3.4 : lot.type === 'villa' ? 2.8 : 2.5,
+      halfWidth: drivewayHalfWidth(lot.type),
       asphalt: lot.type === 'store' || lot.type === 'cinema' || lot.type === 'airfield' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'diner' || lot.type === 'motel' || lot.type === 'school' || lot.type === 'garden'
     });
   }

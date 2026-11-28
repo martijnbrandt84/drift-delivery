@@ -8,6 +8,7 @@ import { hardColliders, registerDestructible } from './demolition.js';
 import { getTerrainHeight } from './terrain.js';
 import { spawnParticle } from './effects.js';
 import { tagMap } from './map-tags.js';
+import { ANIMAL_MASS, startKnock, updateKnock } from './animal-knock.js';
 import { deciduousFoliageObjects } from './scene-setup.js';
 import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from './island-scenery.js';
 
@@ -580,7 +581,7 @@ function buildCropField(baseX, baseY, baseZ, yaw, centerLX, centerLZ, width, dep
       const lx = centerLX + (c - (cols - 1) * 0.5) * spacing + (Math.random() - 0.5) * 0.14;
       const lz = centerLZ + (r - (rows - 1) * 0.5) * spacing + (Math.random() - 0.5) * 0.14;
       // De oprit (lx = 0) altijd ruim vrijhouden
-      if (Math.abs(lx) < 5.5 && lz > -2.0) continue;
+      if (Math.abs(lx) < 6.2 && lz > -2.0) continue;
       const off = localToWorld(lx, lz, yaw);
       const wx = baseX + off.x;
       const wz = baseZ + off.z;
@@ -888,7 +889,7 @@ function buildFarm(farmLot) {
   for (let fz = 8.5; fz < drivewayLen - 2; fz += 5.0) {
     [-1, 1].forEach((side) => {
       if (L.noDriveFence.includes(side)) return;
-      const w = toWorld(side * 5.2, fz);
+      const w = toWorld(side * 6.3, fz);
       const wy = getTerrainHeight(w.x, w.z);
       const fence = createWoodenFenceSection(4.4);
       fence.position.set(w.x, wy, w.z);
@@ -944,8 +945,7 @@ function buildFarm(farmLot) {
       cow.position.set(w.x, getTerrainHeight(w.x, w.z), w.z);
       cow.rotation.y = Math.random() * Math.PI * 2;
       scene.add(cow);
-      const collider = { x: w.x, z: w.z, r: 1.1 };
-      hardColliders.push(collider);
+      const collider = { x: w.x, z: w.z, r: 1.1 }; // geen harde botsrand: koeien zijn aan te rijden (hitCows)
       cows.push({
         mesh: cow, collider, lx, lz, tx: lx, tz: lz, toWorld, yaw,
         bounds: { minX: pMinX + 2.5, maxX: pMaxX - 2.5, minZ: pMinZ + 2.5, maxZ: pMaxZ - 2.5 },
@@ -1041,6 +1041,30 @@ cows.forEach(alignCow);
   }
 }
 
+// Aanrijden van een koe (zwaar: ze wankelt, de auto remt flink af; langzaam ertegenaan duwt de auto terug)
+export function hitCows(x, z, r, velX, velZ, vehicleKg) {
+  const out = { brake: 1, pushX: 0, pushZ: 0, hit: null };
+  const speed = Math.hypot(velX, velZ);
+  for (const c of cows) {
+    if (c.knock) continue;
+    const p = c.mesh.position;
+    const dx = p.x - x;
+    const dz = p.z - z;
+    const reach = r + c.collider.r;
+    if (dx * dx + dz * dz > reach * reach) continue;
+    const dist = Math.hypot(dx, dz) || 0.001;
+    if (speed > 2.5) {
+      out.brake *= startKnock(c, ANIMAL_MASS.cow, velX, velZ, vehicleKg);
+      out.hit = 'Cow';
+    }
+    // een koe geeft niet mee: de auto wordt teruggeduwd
+    const overlap = reach - dist;
+    out.pushX -= (dx / dist) * overlap;
+    out.pushZ -= (dz / dist) * overlap;
+  }
+  return out;
+}
+
 // Koeien grazen, lopen rustig rond in hun wei en lopen weg als je te dichtbij komt
 export function updateCows(px, pz, dt, elapsed) {
   for (const c of cows) {
@@ -1048,6 +1072,24 @@ export function updateCows(px, pz, dt, elapsed) {
     const distPlayer = Math.hypot(px - pos.x, pz - pos.z);
     if (distPlayer > 160) continue;
     const b = c.bounds;
+    if (c.knock) {
+      if (updateKnock(c, c.mesh, dt)) continue;
+      // weer overeind: terug naar lokale coördinaten en wegrennen, binnen de wei
+      const o = c.toWorld(0, 0);
+      const ax = c.toWorld(1, 0);
+      const ux = ax.x - o.x;
+      const uz = ax.z - o.z;
+      const rx = pos.x - o.x;
+      const rz = pos.z - o.z;
+      c.lx = rx * ux + rz * uz;
+      c.lz = -rx * uz + rz * ux;
+      const away = Math.atan2(pos.x - px, pos.z - pz) - c.yaw;
+      c.tx = THREE.MathUtils.clamp(c.lx + Math.sin(away) * 10, b.minX, b.maxX);
+      c.tz = THREE.MathUtils.clamp(c.lz + Math.cos(away) * 10, b.minZ, b.maxZ);
+      c.speed = 2.6;
+      c.collider.x = pos.x;
+      c.collider.z = pos.z;
+    }
     if (distPlayer < 10 && c.speed < 2) {
       // Schrikken: doel aan de andere kant van de wei kiezen
       const away = Math.atan2(pos.x - px, pos.z - pz) - c.yaw;

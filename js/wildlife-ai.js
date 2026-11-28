@@ -6,6 +6,7 @@ import { isInsideTownFootprint } from './props.js';
 import { MOOSE_LAKE, ISLAND_CENTER, getIslandPolar, getCoastRadius } from './landscape.js';
 import { hardColliders, destructibles } from './demolition.js';
 import { sound } from './audio.js';
+import { ANIMAL_MASS, startKnock, updateKnock } from './animal-knock.js';
 import { turkeys, deerList, foxes, ducks, foxDarkMat, beakYellowMat, darkHoofMat } from './wildlife.js';
 
 // =========================================================
@@ -387,6 +388,43 @@ function tryStartCrossing(d, px, pz) {
 }
 
 // =========================================================
+// AANRIJDEN (zie animal-knock.js). Geeft de remfactor en een eventuele terugduw voor het voertuig terug.
+// =========================================================
+const ANIMAL_NAME = { turkey: 'Turkey', fox: 'Fox', raccoon: 'Raccoon', beaver: 'Beaver', deer: 'Deer', bear: 'Bear', moose: 'Moose' };
+export function hitAnimals(x, z, r, velX, velZ, vehicleKg) {
+  const out = { brake: 1, pushX: 0, pushZ: 0, hit: null };
+  const speed = Math.hypot(velX, velZ);
+  for (let i = 0; i < landAnimals.length; i++) {
+    const a = landAnimals[i];
+    if (a.knock) continue;
+    const p = a.root.position;
+    const dx = p.x - x;
+    const dz = p.z - z;
+    const reach = r + (a.bodyR || 0.5) * 1.1;
+    if (dx * dx + dz * dz > reach * reach) continue;
+    const dist = Math.hypot(dx, dz) || 0.001;
+    const mass = ANIMAL_MASS[a.species] ?? 40;
+    if (speed > 2.5) {
+      out.brake *= startKnock(a, mass, velX, velZ, vehicleKg);
+      out.hit = ANIMAL_NAME[a.species] || 'Animal';
+      a.crossing = null;
+    } else {
+      // langzaam ertegenaan: een licht dier stapt opzij, een zwaar dier houdt de auto tegen
+      const overlap = reach - dist;
+      if (mass < vehicleKg * 0.2) {
+        p.x += (dx / dist) * overlap;
+        p.z += (dz / dist) * overlap;
+        a.fear = Math.max(a.fear, 1.5);
+      } else {
+        out.pushX -= (dx / dist) * overlap;
+        out.pushZ -= (dz / dist) * overlap;
+      }
+    }
+  }
+  return out;
+}
+
+// =========================================================
 // UPDATE
 // =========================================================
 export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
@@ -405,6 +443,17 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     const dist = Math.hypot(p.x - px, p.z - pz);
     if (dist > 175) continue;
     a.timer -= dt;
+
+    // --- Aangereden: vallen, uitglijden, opkrabbelen en daarna wegrennen ---
+    if (a.knock) {
+      if (updateKnock(a, a.root, dt)) {
+        animateGait(a, 0, dt, elapsed, a.stride);
+        continue;
+      }
+      a.fear = a.species === 'bear' ? 0 : 2.5 + Math.random();
+      a.angle = angleTo(px, pz, p.x, p.z);
+      a.root.rotation.y = a.angle;
+    }
 
     // --- Beren: omdraaien en grommen ---
     if (a.species === 'bear') {

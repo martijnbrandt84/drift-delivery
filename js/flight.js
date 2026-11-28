@@ -468,7 +468,38 @@ export function updateFlight(dt, elapsed) {
     while (diff < -Math.PI) diff += Math.PI * 2;
     flight.heading += diff * dt * 0.8;
   }
+  if (hitsObstacle()) {
+    crash(flight.airborne ? 'Crash! You flew into a building' : 'Crash! You taxied into something');
+    return;
+  }
   applyPlaneTransform();
+}
+
+// Gebouwen, muren, palen en bruggen (hardColliders) zijn ook voor het vliegtuig hard: laag erlangs vliegen of
+// ertegenaan taxiën is een crash. Een collider zonder hoogte telt tot ~9 m boven de grond (huizen, hangars).
+const PLANE_R = 2.2;
+function hitsObstacle() {
+  if (flight.speed < 2) return false;
+  const ground = Math.max(getTerrainHeight(flight.x, flight.z), WATER_LEVEL);
+  const bottom = flight.y - GEAR_H;
+  if (bottom - ground > 12) return false;
+  for (let i = 0; i < hardColliders.length; i++) {
+    const c = hardColliders[i];
+    const dx = flight.x - c.x;
+    const dz = flight.z - c.z;
+    const rr = c.r + PLANE_R;
+    if (dx * dx + dz * dz > rr * rr) continue;
+    const top = c.yMax ?? (c.yMin !== undefined ? c.yMin + 2.6 : getTerrainHeight(c.x, c.z) + 9);
+    if (bottom > top) continue;
+    if (c.yMin !== undefined && flight.y + 0.6 < c.yMin) continue; // eronder door (onder een brugdek)
+    return true;
+  }
+  return false;
+}
+
+// Geraakt door iets zachts (boomtop, dier): wat snelheid kwijt
+export function planeImpact(slow) {
+  flight.speed *= slow;
 }
 
 export function setAirfieldNight(isNight) {

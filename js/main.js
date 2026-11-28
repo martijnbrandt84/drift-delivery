@@ -16,7 +16,7 @@ import {
   beamConeGeo, trafficVehicles, parkedCars, policePool, setVehicleLights
 } from './vehicles.js';
 import { chimneySmokes, giantStarMesh, houseWindows, townClockHands } from './town.js';
-import { updateWildlife, notifyHorn } from './wildlife-ai.js';
+import { updateWildlife, notifyHorn, hitAnimals } from './wildlife-ai.js';
 import { lighthouseBeamPivot, lighthouseBeamMat } from './scenery.js';
 import { updateMinimap, updateFullMap, toggleFullMap, isFullMapOpen, toggleContours } from './minimap.js';
 import {
@@ -27,7 +27,7 @@ import {
 // Side-effect only modules: bouwen de scene op bij import (wegen/bruggen, stadje, bomen/struiken/rotsen, boerderij).
 import './road-meshes.js';
 import './props.js';
-import { updateCrops, updateCows } from './farm.js';
+import { updateCrops, updateCows, hitCows } from './farm.js';
 import './island-scenery.js';
 import './vegetation.js';
 import './autumn.js';
@@ -264,9 +264,40 @@ function triggerHornOrSiren() {
   honkRings.push({ mesh: ring, age: 0 });
 }
 
-function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehicleMass = 1.0, isPlayer = false) {
+// isPlane: het vliegtuig (taxiënd of laag vliegend); alt = hoogte boven de grond. Remmen gaat dan via flight.speed.
+// Dieren aanrijden (wilde dieren en koeien): remmen, eventueel terugduwen, geluid en een beetje politie-aandacht
+function handleAnimalImpacts(x, z, r, velX, velZ, vehicleKg, isPlane = false) {
+  const a = hitAnimals(x, z, r, velX, velZ, vehicleKg);
+  const c = hitCows(x, z, r, velX, velZ, vehicleKg);
+  const brake = a.brake * c.brake;
+  const hit = a.hit || c.hit;
+  if (hit) {
+    sound.playImpact('small');
+    addCrimeHeat(10, `${hit} hit`);
+    for (let k = 0; k < 4; k++) spawnParticle(new THREE.Vector3(x, getTerrainHeight(x, z) + 0.8, z), 'leaf', 0.8);
+  }
+  if (isPlane) {
+    if (brake < 1) flight.speed *= brake;
+    return { pushX: 0, pushZ: 0 };
+  }
+  if (brake < 1) {
+    carState.vx *= brake;
+    carState.vz *= brake;
+  }
+  return { pushX: a.pushX + c.pushX, pushZ: a.pushZ + c.pushZ };
+}
+
+function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehicleMass = 1.0, isPlayer = false, alt = 0, isPlane = false) {
   const speed = Math.hypot(velX, velZ);
   const maxCheckSq = (moverRadius + 2.2) ** 2;
+  const byPlayer = isPlayer || isPlane;
+  const brakeMover = (f) => {
+    if (isPlane) flight.speed *= f;
+    else if (isPlayer) {
+      carState.vx *= f;
+      carState.vz *= f;
+    }
+  };
 
   const season = isChristmasMode ? 'winter' : 'autumn';
   for (let i = 0; i < destructibles.length; i++) {
@@ -281,6 +312,8 @@ function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehi
 
     const dist = Math.sqrt(dSq);
     if (dist >= moverRadius + d.r) continue;
+    // een vliegtuig in de lucht raakt alleen boomtoppen (tot ~8 m) en geen lage dingen
+    if (isPlane && alt > (d.kind === 'tree' ? 8.0 : 2.2)) continue;
 
     if (d.kind === 'shrub') {
       if (speed > 0.6) {
@@ -289,9 +322,12 @@ function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehi
         d.respawnTimer = 28.0;
         d.mesh.scale.set(d.origScale.x * 1.32, d.origScale.y * 0.15, d.origScale.z * 1.32);
         for (let k = 0; k < 3; k++) spawnParticle(new THREE.Vector3(d.x, d.y + 0.4, d.z), 'leaf', 0.9);
-        if (isPlayer) {
+        if (byPlayer) {
           chaosScore += 12;
           sound.playImpact('shrub');
+          // door een struik of heg ploegen kost een beetje vaart (een heg iets meer dan een losse struik)
+          const loss = (d.label === 'Hedge' ? 0.05 : 0.03) / vehicleMass;
+          brakeMover(1 - Math.min(0.06, loss));
         }
       }
       continue;
@@ -312,12 +348,13 @@ function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehi
 
         for (let k = 0; k < 4; k++) spawnParticle(new THREE.Vector3(d.x, d.y + 1.2, d.z), 'chip', 1.1);
 
-        if (isPlayer) {
+        if (byPlayer) {
           sound.playImpact('tree');
           addCrimeHeat(d.crimePts, `${d.label} knocked over`);
-          const slowFactor = THREE.MathUtils.clamp(1 - 0.11 / vehicleMass, 0.85, 0.97);
-          carState.vx *= slowFactor;
-          carState.vz *= slowFactor;
+          // grotere bomen remmen meer af; een zwaar voertuig merkt er minder van
+          const size = THREE.MathUtils.clamp(d.origScale.y, 0.6, 1.6);
+          const slowFactor = THREE.MathUtils.clamp(1 - (0.1 * size) / vehicleMass, 0.8, 0.96);
+          brakeMover(slowFactor);
         }
       } else if (isPlayer && dist > 0.001) {
         const push = moverRadius + d.r - dist;
@@ -352,12 +389,10 @@ function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehi
 
         for (let k = 0; k < 3; k++) spawnParticle(new THREE.Vector3(d.x, d.y + 0.8, d.z), 'chip', 0.95);
 
-        if (isPlayer) {
+        if (byPlayer) {
           sound.playImpact('small');
           addCrimeHeat(d.crimePts, d.label);
-          const brake = 1 - Math.min(0.55, (objKg / carKg) * 2.2);
-          carState.vx *= brake;
-          carState.vz *= brake;
+          brakeMover(1 - Math.min(0.55, (objKg / carKg) * 2.2));
         }
       } else if (isPlayer && dist > 0.001) {
         const push = moverRadius + d.r - dist;
@@ -614,6 +649,22 @@ function animate() {
   let nextZ = THREE.MathUtils.clamp(playerVeh.root.position.z + carState.vz * dt, -WORLD_LIMIT, WORLD_LIMIT);
 
   handleDestructibleImpacts(nextX, nextZ, playerVeh.radius, carState.vx, carState.vz, vStats.mass, true);
+  {
+    const push = handleAnimalImpacts(nextX, nextZ, playerVeh.radius, carState.vx, carState.vz, 1300 * vStats.mass);
+    if (push.pushX || push.pushZ) {
+      nextX += push.pushX;
+      nextZ += push.pushZ;
+      // tegen een zwaar dier aan: de snelheid in die richting valt weg
+      const len = Math.hypot(push.pushX, push.pushZ);
+      const nx = push.pushX / len;
+      const nz = push.pushZ / len;
+      const into = carState.vx * nx + carState.vz * nz;
+      if (into < 0) {
+        carState.vx -= into * nx;
+        carState.vz -= into * nz;
+      }
+    }
+  }
 
   const carY = playerVeh.root.position.y;
   for (let i = 0; i < hardColliders.length; i++) {
@@ -721,6 +772,14 @@ function animate() {
   }
 
   updateFlight(dt, elapsed);
+  // Het vliegtuig taxiënd of laag vliegend: boomtoppen, struiken, losse objecten en dieren reageren erop
+  if (flight.active && flight.crashTimer <= 0 && flight.speed > 1.5) {
+    const alt = flight.y - 1.13 - Math.max(getTerrainHeight(flight.x, flight.z), WATER_LEVEL);
+    const pvx = Math.sin(flight.heading) * flight.speed;
+    const pvz = Math.cos(flight.heading) * flight.speed;
+    handleDestructibleImpacts(flight.x, flight.z, 2.4, pvx, pvz, 1.6, false, alt, true);
+    if (alt < 1.5) handleAnimalImpacts(flight.x, flight.z, 2.4, pvx, pvz, 2000, true);
+  }
   setAirfieldNight(isNightMode);
   if (!flight.active) updateHarvest(dt, playerVeh, carState);
   if (!flight.active) updateRace(dt, playerVeh, carState);
