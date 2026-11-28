@@ -3,7 +3,7 @@ import { scene, makeToonMat, registerSeasonalMat, createOutlinedMesh } from './s
 import { WATER_LEVEL } from './roads.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders } from './demolition.js';
-import { plantForestPatch, lotBoxDist, lotLocal } from './island-scenery.js';
+import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from './island-scenery.js';
 import { getTerrainHeight } from './terrain.js';
 import { createRoadSign } from './scenery.js';
 import { spawnParticle } from './effects.js';
@@ -217,7 +217,7 @@ function buildAirfield() {
     if (runwayDist(x, z) < 10 + 8 * (0.5 + 0.5 * Math.sin(x * 0.11 + 1.7) * Math.cos(z * 0.09 - 0.6))) return true;
     const [lx, lz] = lotLocal(lot, x, z);
     if (lz < -125 && Math.abs(lx + 6) < 30) return true; // aanvliegroute
-    return ruralLots.some((o) => o !== lot && o.flatBox && lotBoxDist(o, x, z, o.flatBox, o.type === 'school' || o.type === 'police' ? 3 : 6) === 0);
+    return ruralLots.some((o) => o !== lot && o.flatBox && lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, o.type === 'school' || o.type === 'police' ? 3 : 6));
   };
   [[-42, -40, 36, 21], [-40, -98, 36, 22], [32, -42, 34, 23], [32, -100, 34, 24]].forEach(([lx, lz, r, seed]) => {
     const w = toWorld(lx, lz);

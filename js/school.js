@@ -6,7 +6,7 @@ import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D } from './town.js';
 import { createRoadSign } from './scenery.js';
 import { tagMap } from './map-tags.js';
 import { buildSchoolBusMesh, parkedCars, setVehicleLights } from './vehicles.js';
-import { plantForestPatch, lotBoxDist } from './island-scenery.js';
+import { plantForestPatch, lotBoxDist, edgeWobble } from './island-scenery.js';
 
 // =========================================================
 // PINEWOOD SCHOOL: klein bakstenen schooltje naast het politiebureau, met een basketbalveld,
@@ -301,23 +301,26 @@ function buildSchool() {
   });
 
   // ---- Natuurlijk bos achter en naast de school, tussen de school en de startbaan ----
-  // Een bosvlak met open plekken; luchtiger vlak bij de school en de politie, en ruim vrij van baan en platform
+  // Een bosvlak met open plekken dat tot vlak achter de school en het politiebureau doorloopt; langs de startbaan
+  // en het platform blijft een grillige strook van 3,5 tot 7,5 m vrij
   {
     const police = ruralLots.find((o) => o.type === 'police');
     const airfield = ruralLots.find((o) => o.type === 'airfield');
-    const runwayDist = (x, z) => (airfield ? Math.min(...airfield.flatBoxes.map((b) => lotBoxDist(airfield, x, z, b))) : 99);
+    // afstand tot wat er echt ligt: het asfalt van de baan (lx -12..0) en het platform
+    const runwayBoxes = airfield ? [{ minLX: -12, maxLX: 0, minLZ: -132, maxLZ: -14 }, airfield.flatBoxes[0]] : [];
+    const runwayDist = (x, z) => (airfield ? Math.min(...runwayBoxes.map((b) => lotBoxDist(airfield, x, z, b))) : 99);
+    const schoolUsed = { ...lot.flatBox, minLZ: -16.5 }; // achter het gebouw begint meteen het bos
     const c0 = toWorld(0, -30);
     plantForestPatch({
-      cx: c0.x, cz: c0.z, r: 70, seed: 5, coverage: 0.55, coreGap: 3.0, edgeGap: 5.0,
+      cx: c0.x, cz: c0.z, r: 70, seed: 5, coverage: 0.7, coreGap: 2.9, edgeGap: 4.2,
       blocked: (x, z) => {
-        if (lotBoxDist(lot, x, z, lot.flatBox, 2.5) === 0) return true;
-        if (police && lotBoxDist(police, x, z, police.flatBox, 2.5) === 0) return true;
-        // een grillige bosrand langs de startbaan (geen rechte lijn): 10 tot 18 m vrij
-        if (runwayDist(x, z) < 10 + 8 * (0.5 + 0.5 * Math.sin(x * 0.11 + 1.7) * Math.cos(z * 0.09 - 0.6))) return true;
-        return ruralLots.some((o) => o !== lot && o !== police && o !== airfield && o.flatBox && lotBoxDist(o, x, z, o.flatBox, 6) === 0);
+        if (lotBoxDist(lot, x, z, schoolUsed) < edgeWobble(x, z, 1.2, 2.2)) return true;
+        if (police && lotBoxDist(police, x, z, police.flatBox) < edgeWobble(x, z, 1.2, 2.2)) return true;
+        if (runwayDist(x, z) < edgeWobble(x, z, 3.5, 4.0)) return true; // grillige strook langs baan en platform
+        return ruralLots.some((o) => o !== lot && o !== police && o !== airfield && o.flatBox && lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, 6));
       },
-      edgeDist: (x, z) => Math.min(lotBoxDist(lot, x, z), police ? lotBoxDist(police, x, z) : 99, runwayDist(x, z) - 14),
-      edgeWidth: 10
+      edgeDist: (x, z) => Math.min(lotBoxDist(lot, x, z, schoolUsed), police ? lotBoxDist(police, x, z) : 99, runwayDist(x, z) - 3.5),
+      edgeWidth: 5
     });
   }
 

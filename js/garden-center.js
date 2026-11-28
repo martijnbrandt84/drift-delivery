@@ -7,7 +7,7 @@ import { hardColliders, registerDestructible } from './demolition.js';
 import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, createParkTree, createSmashableStreetLampAt, createBenchAt } from './town.js';
 import { tagMap } from './map-tags.js';
 import { createPineFast, createDeciduousTreeFast } from './props.js';
-import { plantForestPatch, lotBoxDist, lotLocal } from './island-scenery.js';
+import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from './island-scenery.js';
 import { getTerrainHeight } from './terrain.js';
 
 // =========================================================
@@ -533,22 +533,26 @@ function buildGardenCenter() {
 
   // ---- Natuurlijk bos rond het tuincentrum en tussen het tuincentrum en Pinewood Farm ----
   // Eén doorlopend bosvlak met open plekken; dicht achter en naast het terrein, open naar de weg.
-  // Achter de boerderij (achter de silo's) mag het bos het perceel op lopen.
+  // Achter de boerderij loopt het bos het perceel op: het blijft alleen weg van wat er echt staat (akkers, erf,
+  // gebouwen, silo's en het pompoenveld), met een grillige rand die naar het erf toe geleidelijk uitdunt.
   {
     const farm = ruralLots.find((o) => o.name === 'PINEWOOD FARM');
     const gardenBox = { ...lot.flatBox, minLZ: -24.5 };
-    const farmFront = farm ? { ...farm.flatBox, minLZ: -27.5 } : null;
+    // wat er op de boerderij staat (lokaal): akkers + erf + gebouwen, en het pompoenveld met wagen en balen
+    const farmUsed = farm ? [
+      { minLX: farm.flatBox.minLX, maxLX: farm.flatBox.maxLX, minLZ: -22.0, maxLZ: farm.flatBox.maxLZ },
+      { minLX: -6.0, maxLX: 6.0, minLZ: -27.5, maxLZ: -22.0 }, // silo's
+      { minLX: 18.5, maxLX: 41.0, minLZ: -27.5, maxLZ: -15.0 } // pompoenveld
+    ] : [];
+    const farmDist = (x, z) => (farm ? Math.min(...farmUsed.map((b) => lotBoxDist(farm, x, z, b))) : 99);
     const blocked = (x, z) => {
       const [glx, glz] = lotLocal(lot, x, z);
-      if (lotBoxDist(lot, x, z, gardenBox, 1.5) === 0) return true;
+      if (lotBoxDist(lot, x, z, gardenBox) < edgeWobble(x, z, 1.5)) return true;
       if (glz > 11 && glx > -52 && glx < 54) return true; // zicht vanaf de weg op het tuincentrum
-      if (farm && lotBoxDist(farm, x, z, farmFront, 3) === 0) return true;
-      return ruralLots.some((o) => o !== lot && o !== farm && o.flatBox && lotBoxDist(o, x, z, o.flatBox, 6) === 0);
+      if (farmDist(x, z) < edgeWobble(x, z, 1.0, 5.0)) return true; // grillige rand langs het erf
+      return ruralLots.some((o) => o !== lot && o !== farm && o.flatBox && lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, 6));
     };
-    const edgeDist = (x, z) => Math.min(
-      lotBoxDist(lot, x, z, gardenBox),
-      farm ? lotBoxDist(farm, x, z, farmFront) : 99
-    );
+    const edgeDist = (x, z) => Math.min(lotBoxDist(lot, x, z, gardenBox), farmDist(x, z));
     const mid = farm ? { x: (lot.x + farm.x) / 2, z: (lot.z + farm.z) / 2 } : { x: lot.x, z: lot.z };
     plantForestPatch({
       cx: mid.x, cz: mid.z, r: 115, seed: 3, coverage: 0.62, coreGap: 2.8, edgeGap: 4.6,

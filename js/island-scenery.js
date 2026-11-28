@@ -368,6 +368,12 @@ export function plantForestPatch({
   return spots.length;
 }
 
+// Grillige bosrand langs een perceel: de vrije strook tussen perceel en bos varieert met de plek
+// (min .. min + extra meter), zodat het bos nergens langs een rechte lijn ophoudt
+export function edgeWobble(x, z, min = 1.5, extra = Math.max(2, Math.min(4.5, min * 1.6))) {
+  return min + extra * valueNoise(x * 0.09 + 31.7, z * 0.09 - 12.3, 97);
+}
+
 // Afstand van (x, z) tot de (meegedraaide) rechthoek van een perceel; 0 = erbinnen
 export function lotBoxDist(lot, x, z, box = lot.flatBox, margin = 0) {
   const c = Math.cos(lot.yaw);
@@ -703,10 +709,10 @@ branchRoads.forEach((road) => {
     plantForestPatch({
       cx: c0.x, cz: c0.z, r: 50, seed: 17, coverage: 0.72, coreGap: 2.8, edgeGap: 3.6,
       blocked: (x, z) => {
-        if (lotBoxDist(lot, x, z, lot.flatBox, 0.8) === 0) return true;
+        if (lotBoxDist(lot, x, z, lot.flatBox) < edgeWobble(x, z, 0.8)) return true;
         const [lx, lz] = lotLocal(lot, x, z);
         if (lz > 6 && Math.abs(lx) < 16) return true; // de voorkant en de inrit open
-        return ruralLots.some((o) => o !== lot && o.flatBox && lotBoxDist(o, x, z, o.flatBox, 6) === 0);
+        return ruralLots.some((o) => o !== lot && o.flatBox && lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, 6));
       },
       edgeDist: (x, z) => lotBoxDist(lot, x, z),
       edgeWidth: 3

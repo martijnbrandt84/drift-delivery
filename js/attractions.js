@@ -11,7 +11,7 @@ import { houseWindows, warmWindowMat, createLogCabin, PARK_BAY_W, PARK_BAY_D } f
 import { createRoadSign } from './scenery.js';
 import { buildPickupTruckMesh, parkedCars } from './vehicles.js';
 import { createPineFast, createDeciduousTreeFast, createShrubFast, plantNaturalGrove } from './props.js';
-import { plantForestPatch, lotBoxDist, lotLocal } from './island-scenery.js';
+import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from './island-scenery.js';
 import { tagMap } from './map-tags.js';
 
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
@@ -407,7 +407,7 @@ function buildMotel(lot) {
   // met open plekken dat naar het terrein toe luchtiger wordt; niet op de klif, het strand of het terrein
   {
     const blocked = (x, z) => {
-      if (lotBoxDist(lot, x, z, lot.flatBox, 2) === 0) return true;
+      if (lotBoxDist(lot, x, z, lot.flatBox) < edgeWobble(x, z, 2)) return true;
       const [lx, lz] = lotLocal(lot, x, z);
       if (lz > 6 && Math.abs(lx) < 16) return true; // de voorkant en de oprit vrij
       if (Math.hypot(lx + 12.5, lz - 15.5) < 5) return true; // het bord
@@ -537,10 +537,10 @@ function buildSawmill(lot) {
     ...(() => { const c = Math.cos(lot.yaw); const s = Math.sin(lot.yaw); return { cx: lot.x - 18 * s, cz: lot.z - 18 * c }; })(),
     r: 55, seed: 51, coverage: 0.62, coreGap: 3.0, edgeGap: 5.0,
     blocked: (x, z) => {
-      if (lotBoxDist(lot, x, z, lot.flatBox, 2.5) === 0) return true;
+      if (lotBoxDist(lot, x, z, lot.flatBox) < edgeWobble(x, z, 2.5)) return true;
       const [lx, lz] = lotLocal(lot, x, z);
       if (lz > 16 && Math.abs(lx) < 24) return true; // de inrit en het zicht vanaf de weg
-      return ruralLots.some((o) => o !== lot && (o.flatBox ? lotBoxDist(o, x, z, o.flatBox, 6) === 0 : Math.hypot(o.x - x, o.z - z) < 14));
+      return ruralLots.some((o) => o !== lot && (o.flatBox ? lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, 6) : Math.hypot(o.x - x, o.z - z) < 14));
     },
     edgeDist: (x, z) => lotBoxDist(lot, x, z),
     edgeWidth: 10
@@ -1100,10 +1100,10 @@ function plantVillaJunctionGrove(lot) {
   // tuin + huis + garage + voortuin (lokaal, de villa staat 9,5 m achter het kavelmidden)
   const garden = { minLX: -31, maxLX: 29, minLZ: -38, maxLZ: 16 };
   const blocked = (x, z) => {
-    if (lotBoxDist(lot, x, z, garden, 1.5) === 0) return true;
+    if (lotBoxDist(lot, x, z, garden) < edgeWobble(x, z, 1.5)) return true;
     const [lx, lz] = lotLocal(lot, x, z);
     if (lz > 14 && Math.abs(lx) < 34) return true; // zicht vanaf de weg op de villa
-    return ruralLots.some((o) => o !== lot && (o.flatBox ? lotBoxDist(o, x, z, o.flatBox, 6) === 0 : Math.hypot(o.x - x, o.z - z) < 14));
+    return ruralLots.some((o) => o !== lot && (o.flatBox ? lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, 6) : Math.hypot(o.x - x, o.z - z) < 14));
   };
   const edgeDist = (x, z) => lotBoxDist(lot, x, z, garden);
   [[-46, 0, 34, 31, 0.62], [4, -58, 42, 32, 0.6], [40, -20, 30, 33, 0.5]].forEach(([lx, lz, r, seed, coverage]) => {

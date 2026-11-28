@@ -9,7 +9,7 @@ import { getTerrainHeight } from './terrain.js';
 import { spawnParticle } from './effects.js';
 import { tagMap } from './map-tags.js';
 import { deciduousFoliageObjects } from './scene-setup.js';
-import { plantForestPatch, lotBoxDist, lotLocal } from './island-scenery.js';
+import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from './island-scenery.js';
 
 // =========================================================
 // GROTE AFGELEGEN BOERDERIJ: SCHUUR, DUBBELE SILO, BOERENHUIS,
@@ -1088,10 +1088,10 @@ cows.forEach(alignCow);
   const farm = ruralLots.find((l) => l.name === 'SUNNY ACRES');
   if (farm) {
     const blocked = (x, z) => {
-      if (lotBoxDist(farm, x, z, farm.flatBox, 4) === 0) return true;
+      if (lotBoxDist(farm, x, z, farm.flatBox) < edgeWobble(x, z, 4)) return true;
       const [, lz] = lotLocal(farm, x, z);
       if (lz > farm.flatBox.maxLZ - 2) return true; // de wegkant open
-      return ruralLots.some((o) => o !== farm && (o.flatBox ? lotBoxDist(o, x, z, o.flatBox, 6) === 0 : Math.hypot(o.x - x, o.z - z) < 14));
+      return ruralLots.some((o) => o !== farm && (o.flatBox ? lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, 6) : Math.hypot(o.x - x, o.z - z) < 14));
     };
     const edgeDist = (x, z) => lotBoxDist(farm, x, z);
     [[0, -78, 46, 41, 0.6], [-70, -20, 36, 42, 0.5], [72, -24, 36, 43, 0.55]].forEach(([lx, lz, r, seed, coverage]) => {
