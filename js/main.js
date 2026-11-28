@@ -97,6 +97,10 @@ scene.add(playerVeh.root);
 
 let wantedHeat = 0;
 let wantedStars = 0;
+// Politie staat standaard uit: overtredingen leveren dan alleen punten op, geen sterren en geen achtervolging.
+// Aanzetten met de knop in het menu of P (de keuze wordt onthouden).
+let policeOn = false;
+try { policeOn = localStorage.getItem('pinewood-police') === 'on'; } catch (e) { /* geen opslag */ }
 let bustedTimer = 0;
 let chaosScore = 0;
 let escapeCooldown = 0;
@@ -126,6 +130,12 @@ function syncPoliceUnitsWithStars() {
 }
 
 function addCrimeHeat(amount, reasonText) {
+  if (!policeOn) {
+    chaosScore += amount * 4;
+    updateWantedHUD();
+    if (amount >= 15) showToast(`${reasonText} (+${amount * 4} PTS)`);
+    return;
+  }
   const prevStars = wantedStars;
   wantedHeat = Math.min(500, wantedHeat + amount);
   chaosScore += amount * 4;
@@ -399,10 +409,28 @@ soundBtnEl.addEventListener('click', () => {
 });
 weatherBtnEl.addEventListener('click', toggleWeather);
 xmasBtnEl.addEventListener('click', toggleChristmasLandscape);
-policeBtnEl.addEventListener('click', () => {
+function renderPoliceButton() {
+  policeBtnEl.innerHTML = `<span>Police: ${policeOn ? 'ON' : 'OFF'}</span><span class="kbd-hint">P</span>`;
+  policeBtnEl.classList.toggle('active-mode', policeOn);
+  starsRowEl.style.opacity = policeOn ? '1' : '0.35';
+}
+function togglePolice() {
   sound.init();
-  addCrimeHeat(105, 'Sheriff called');
-});
+  policeOn = !policeOn;
+  try { localStorage.setItem('pinewood-police', policeOn ? 'on' : 'off'); } catch (e) { /* niet opslaan */ }
+  if (!policeOn) {
+    wantedHeat = 0;
+    wantedStars = 0;
+    syncPoliceUnitsWithStars();
+    updateWantedHUD();
+    showToast('Police off — crashes only score points');
+  } else {
+    showToast('Police on — crashes and theft earn wanted stars');
+  }
+  renderPoliceButton();
+}
+renderPoliceButton();
+policeBtnEl.addEventListener('click', togglePolice);
 clearBtnEl.addEventListener('click', clearWantedStars);
 resetBtnEl.addEventListener('click', resetToClosestRoad);
 
@@ -462,7 +490,7 @@ window.addEventListener('keydown', (e) => {
     case 'KeyC': toggleWeather(); break;
     case 'KeyX': toggleChristmasLandscape(); break;
     case 'KeyH': triggerHornOrSiren(); break;
-    case 'KeyP': addCrimeHeat(105, 'Sheriff called'); break;
+    case 'KeyP': togglePolice(); break;
     case 'KeyO': clearWantedStars(); break;
     case 'KeyK': toggleFullMap(); break;
     case 'KeyL': showToast(toggleContours() ? 'Contour lines on the map: ON' : 'Contour lines on the map: OFF'); break;
