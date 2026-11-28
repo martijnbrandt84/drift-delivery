@@ -4,7 +4,7 @@ import {
 } from './scene-setup.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders, registerDestructible, destructibles } from './demolition.js';
-import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, createParkTree, createSmashableStreetLampAt, createBenchAt } from './town.js';
+import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, markBay, createParkTree, createSmashableStreetLampAt, createBenchAt } from './town.js';
 import { tagMap } from './map-tags.js';
 import { createPineFast, createDeciduousTreeFast } from './props.js';
 import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from './island-scenery.js';
@@ -397,6 +397,7 @@ function buildGardenCenter() {
         const stop = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), stopMat);
         stop.position.set(x0 + (k + 0.5) * PARK_BAY_W, 0.05, stopTop ? z0 + 0.45 : z0 + PARK_BAY_D - 0.45);
         g.add(stop);
+        markBay(stop, z0 + PARK_BAY_D / 2);
       }
     }
   };

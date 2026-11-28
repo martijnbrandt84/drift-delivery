@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat } from './scene-setup.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders, registerDestructible, destructibles, syncInstancedDestructible } from './demolition.js';
-import { PARK_BAY_W, PARK_BAY_D } from './town.js';
+import { PARK_BAY_W, PARK_BAY_D, markBay } from './town.js';
 import { tagMap } from './map-tags.js';
 
 // =========================================================
@@ -121,6 +121,7 @@ function buildFishStall() {
       const stop = createOutlinedMesh(new THREE.BoxGeometry(1.6, 0.14, 0.22), woodDark, 0.012, false);
       stop.position.set(BX0 + (k + 0.5) * PARK_BAY_W, 0.09, -6.15);
       g.add(stop);
+      markBay(stop, -6.6 + PARK_BAY_D / 2);
     }
   }
 

@@ -328,11 +328,11 @@ function buildLighthouse() {
 
   const towerWhiteMat = makeToonMat(0xf5f1e6);
   const towerRedMat = makeToonMat(0xc63b3b);
-  const bands = [
-    { y: 1.6, h: 2.0, rBot: 1.25, rTop: 1.05, mat: towerWhiteMat },
-    { y: 3.6, h: 2.0, rBot: 1.05, rTop: 0.85, mat: towerRedMat },
-    { y: 5.6, h: 2.0, rBot: 0.85, rTop: 0.65, mat: towerWhiteMat }
-  ];
+  // zes strepen van 1 m, om en om wit en rood (taps toelopend van 1,25 naar 0,65 m)
+  const bands = [];
+  for (let i = 0; i < 6; i++) {
+    bands.push({ y: 1.1 + i, h: 1.0, rBot: 1.25 - i * 0.1, rTop: 1.15 - i * 0.1, mat: i % 2 ? towerRedMat : towerWhiteMat });
+  }
   bands.forEach((b) => {
     const seg = createOutlinedMesh(new THREE.CylinderGeometry(b.rTop, b.rBot, b.h, 12), b.mat, 0.045, true);
     seg.position.y = b.y;

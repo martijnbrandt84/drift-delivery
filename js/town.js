@@ -247,6 +247,17 @@ function createParkingIslandTree(size = 1.9) {
 //   toWorld(lx, lz) -> {x, z}; (x0, z0)-(x1, z1) is de hartlijn van de heg in lokale coördinaten
 //   baseY: hoogte van de onderkant (getal, of functie (x, z) -> hoogte)
 // =========================================================
+// Parkeervakken op het hele eiland: bij elke stootrand een (onzichtbare) markering in het midden van het vak,
+// met de neus richting de stootrand. main.js zet daar een deel van met geparkeerde auto's.
+export const bayMarkers = [];
+export function markBay(stop, bayCenterZ) {
+  const m = new THREE.Object3D();
+  m.position.set(stop.position.x, stop.position.y - 0.05, bayCenterZ);
+  m.rotation.y = stop.position.z > bayCenterZ ? 0 : Math.PI; // voertuigen kijken langs +z
+  stop.parent.add(m);
+  bayMarkers.push(m);
+}
+
 // Paden die vrij moeten blijven van wilde bomen en struiken (punten met straal), bv. de halvemaanoprit van de villa
 export const clearPaths = [];
 
@@ -267,6 +278,9 @@ export function createHedgeRun({ toWorld, yaw, x0, z0, x1, z1, height, thick, ma
     scene.add(seg);
     registerDestructible(seg, p.x, y, p.z, Math.max(0.7, Math.min(sl, 2.0) * 0.55 + thick * 0.3), 'shrub', 2, 'Hedge');
     markLastPlanted();
+    // platgereden blijft er ~35 cm boven de grond over (ook als de heg diep onder de grond doorloopt)
+    const ground = getTerrainHeight(p.x, p.z);
+    destructibles[destructibles.length - 1].squashY = THREE.MathUtils.clamp((ground + 0.35 - y) / height, 0.08, 1);
   }
 }
 
@@ -1780,6 +1794,7 @@ function buildGeneralStore() {
       const stop = new THREE.Mesh(stopGeo, wheelStopMat);
       stop.position.set(cx, 0.05, rowZ + stopOffsetZ);
       complexGroup.add(stop);
+      markBay(stop, rowZ);
     });
 
     lineXs.forEach((lx) => {
@@ -2112,6 +2127,7 @@ function buildRoadsideDiner() {
         const stop = new THREE.Mesh(stopGeo, wheelStopMat);
         stop.position.set(lx + bayW * 0.5, 0.05, rowZ + stopSide * (bayD * 0.5 - 0.35));
         g.add(stop);
+        markBay(stop, rowZ);
       }
     }
   });
@@ -2408,6 +2424,7 @@ function buildCoffeeStop() {
       const stop = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), wheelStopMat);
       stop.position.set(-8.0 + (k + 0.5) * PARK_BAY_W, 0.05, 4.5 - PARK_BAY_D * 0.5 + 0.45);
       g.add(stop);
+      markBay(stop, 4.5);
     }
   }
 
@@ -2640,6 +2657,7 @@ function buildCinema() {
           const stop = new THREE.Mesh(stopGeo, wheelStopMat);
           stop.position.set(lx + PARK_BAY_W * 0.5, 0.05, rowZ + stopSide * stopOff);
           g.add(stop);
+          markBay(stop, rowZ);
         }
       });
     }

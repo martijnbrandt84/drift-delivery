@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat } from './scene-setup.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders, registerDestructible } from './demolition.js';
-import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D } from './town.js';
+import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, markBay } from './town.js';
 import { createRoadSign } from './scenery.js';
 import { tagMap } from './map-tags.js';
 import { buildSchoolBusMesh, parkedCars, setVehicleLights } from './vehicles.js';
@@ -177,6 +177,7 @@ function buildSchool() {
         const stop = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), stopMat);
         stop.position.set(x0 + (k + 0.5) * PARK_BAY_W, 0.05, PAD_Z0 + 0.45);
         g.add(stop);
+        markBay(stop, bayMidZ);
       }
     }
   });

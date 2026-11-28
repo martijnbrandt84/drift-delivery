@@ -363,7 +363,7 @@ export function markUnitLost(unit) {
   unit.state = 'lost';
 }
 
-export function updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, vehicleImpacts = null, animalAhead = null) {
+export function updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, vehicleImpacts = null, animalAhead = null, vehicleAhead = null) {
   // Zwaailicht op het bureau knippert altijd een beetje
   const flash = Math.floor(elapsed * 3) % 2 === 0;
   lightBars.forEach((b) => {
@@ -398,7 +398,17 @@ export function updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, veh
       const dz = pz - unit.veh.root.position.z;
       const dist = Math.hypot(dx, dz);
       const ahead = dist > 0.01 ? (dx * Math.sin(unit.angle) + dz * Math.cos(unit.angle)) / dist : 0;
-      const blocked = animalAhead && animalAhead(unit.veh.root.position.x, unit.veh.root.position.z, Math.sin(unit.angle), Math.cos(unit.angle), 16, 2.4);
+      const ux = unit.veh.root.position.x;
+      const uz = unit.veh.root.position.z;
+      let blocked = animalAhead && animalAhead(ux, uz, Math.sin(unit.angle), Math.cos(unit.angle), 16, 2.4);
+      // afstand houden tot een voertuig voor de patrouillewagen (als noodgreep na 20 s toch door, bv. tegen een stilstaande speler)
+      if (!blocked && vehicleAhead && !(unit.ghostT > 0)) {
+        const v = vehicleAhead(unit.veh.root, ux, uz, Math.sin(unit.angle), Math.cos(unit.angle), 9 + unit.patrolSpeed * 0.5, 1.6);
+        // wacht een auto op de patrouillewagen, dan heeft de politie voorrang (geen wederzijds wachten)
+        blocked = !!v && !(v.tv && v.tv.blockedBy && v.tv.blockedBy.root === unit.veh.root);
+        unit.waitT = blocked && unit.patrolSpeed < 1 ? (unit.waitT || 0) + dt : 0;
+        if (unit.waitT > 20) { unit.ghostT = 2.5; unit.waitT = 0; }
+      } else if (unit.ghostT > 0) unit.ghostT -= dt;
       const target = (dist < 12 && ahead > 0.5) || blocked ? 0 : 14 + (unit.routeIdx === 2 ? 4 : 0);
       unit.patrolSpeed = THREE.MathUtils.lerp(unit.patrolSpeed, target, 4 * dt);
       unit.u += ((unit.patrolSpeed * dt) / r.len) * unit.dir;

@@ -752,11 +752,11 @@ function createChicken(brown) {
   if (farm) {
     const c = Math.cos(farm.yaw);
     const s = Math.sin(farm.yaw);
-    // erf: rond (7, -1) lokaal, tussen de oprit en het woonhuis (niet onder de veranda)
-    const hx = farm.x + 7 * c + -1 * s;
-    const hz = farm.z - 7 * s + -1 * c;
+    // erf: rond (-7, -1) lokaal, aan de kant van de schuur (de tractor staat aan de andere kant van de oprit)
+    const hx = farm.x - 7 * c + -1 * s;
+    const hz = farm.z + 7 * s + -1 * c;
     for (let i = 0; i < 8; i++) {
-      const lx = 7 + (Math.random() - 0.5) * 5;
+      const lx = -7 + (Math.random() - 0.5) * 5;
       const lz = -1 + (Math.random() - 0.5) * 6;
       const x = farm.x + lx * c + lz * s;
       const z = farm.z - lx * s + lz * c;

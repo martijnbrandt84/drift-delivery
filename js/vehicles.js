@@ -607,6 +607,8 @@ export function buildSportsCarMesh(paintHex = 0xd62839, label = 'Pine Racer GT',
   diffuser.position.set(0, 0.36, -2.34);
   body.add(diffuser);
 
+  // number 0 = gewone straatauto: geen startnummers en geen achtervleugel
+  const street = number === 0;
   // Startnummer op de deuren
   const numCanvas = document.createElement('canvas');
   numCanvas.width = 128;
@@ -622,7 +624,7 @@ export function buildSportsCarMesh(paintHex = 0xd62839, label = 'Pine Racer GT',
   nctx.textBaseline = 'middle';
   nctx.fillText(String(number), 64, 70);
   const numMat = new THREE.MeshBasicMaterial({ map: Object.assign(new THREE.CanvasTexture(numCanvas), { colorSpace: THREE.SRGBColorSpace }), transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false });
-  [-1, 1].forEach((side) => {
+  if (!street) [-1, 1].forEach((side) => {
     const disc = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), numMat);
     disc.position.set(side * 1.1, 0.66, 0.15);
     disc.rotation.y = side * Math.PI / 2;
@@ -630,11 +632,13 @@ export function buildSportsCarMesh(paintHex = 0xd62839, label = 'Pine Racer GT',
   });
 
   // Achtervleugel op twee steunen
+  if (!street) {
   const wing = createOutlinedMesh(new THREE.BoxGeometry(2.05, 0.07, 0.5), dark, 0.03, false);
   wing.position.set(0, 1.45, -2.05);
   wing.rotation.x = -0.08;
   body.add(wing);
-  [-1, 1].forEach((side) => {
+  }
+  if (!street) [-1, 1].forEach((side) => {
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, 0.55), paint);
     plate.position.set(side * 1.04, 1.42, -2.05);
     body.add(plate);
@@ -657,9 +661,11 @@ export function buildSportsCarMesh(paintHex = 0xd62839, label = 'Pine Racer GT',
   return {
     root, body, wheels, frontPivots,
     name: label,
-    isRaceCar: true,
+    isRaceCar: !street,
     radius: 1.5, rearAxleZ: -1.45, trackHalfW: 0.98,
-    stats: { baseSpeed: 44, maxSpeed: 74, baseAccel: 52, peakAccel: 100, turnRate: 3.05, driftGripMod: 0.86, mass: 1.0 }
+    stats: street
+      ? { baseSpeed: 36, maxSpeed: 58, baseAccel: 40, peakAccel: 74, turnRate: 2.8, driftGripMod: 0.9, mass: 1.0 }
+      : { baseSpeed: 44, maxSpeed: 74, baseAccel: 52, peakAccel: 100, turnRate: 3.05, driftGripMod: 0.86, mass: 1.0 }
   };
 }
 
@@ -791,6 +797,21 @@ spawnTrafficVehicle(buildYellowTaxiMesh(), ringCurve, getRingBaseElev, getRingBr
 spawnTrafficVehicle(buildPickupTruckMesh(0x8a5a3c, 'Coast Guard Pickup'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.52, 1, 18.5, 2.2, true);
 spawnTrafficVehicle(buildSchoolBusMesh(), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.71, -1, 14.0, -2.2, true);
 spawnTrafficVehicle(buildPickupTruckMesh(0xd9b23a, 'Yellow Beach Pickup'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.90, 1, 17.0, 2.2, true);
+// Meer gewoon verkeer: personenauto's en pickups (geen raceauto's)
+{
+  const calm = (hex, name) => {
+    const car = buildSportsCarMesh(hex, name, 0);
+    car.isRaceCar = false;
+    return car;
+  };
+  spawnTrafficVehicle(buildWoodyWagonMesh(), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.18, -1, 16.0, -2.2, true);
+  spawnTrafficVehicle(calm(0x4f6d8a, 'Blue Coupe'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.43, 1, 19.0, 2.2, true);
+  spawnTrafficVehicle(buildPickupTruckMesh(0x7a8a6a, 'Olive Pickup'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.62, 1, 16.5, 2.2, true);
+  spawnTrafficVehicle(calm(0xb8b2a6, 'Silver Coupe'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.81, -1, 18.0, -2.2, true);
+  spawnTrafficVehicle(buildWoodyWagonMesh(), lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, 0.70, 1, 14.5, 2.2, true);
+  spawnTrafficVehicle(calm(0x8a3b3b, 'Burgundy Coupe'), lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, 0.95, -1, 16.5, -2.2, true);
+  spawnTrafficVehicle(buildPickupTruckMesh(0x5c6f8a, 'Valley Pickup'), valleyCurve, getValleyBaseElev, getValleyBridgeAtU, 0.12, -1, 15.0, -2.15, false);
+}
 
 {
   const fox = connectorRoads.find((c) => c.id === 'fox_lake_road');

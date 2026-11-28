@@ -7,7 +7,7 @@ import { LOOKOUT_HILL } from './landscape.js';
 import { clearVegetationAround } from './vegetation.js';
 import { getClosestNetworkRoad } from './roads.js';
 import { getTerrainHeight, getLocalSlope } from './terrain.js';
-import { houseWindows, warmWindowMat, createLogCabin, PARK_BAY_W, PARK_BAY_D } from './town.js';
+import { houseWindows, warmWindowMat, createLogCabin, PARK_BAY_W, PARK_BAY_D, markBay } from './town.js';
 import { createRoadSign } from './scenery.js';
 import { buildPickupTruckMesh, parkedCars } from './vehicles.js';
 import { createPineFast, createDeciduousTreeFast, createShrubFast, plantNaturalGrove } from './props.js';
@@ -336,6 +336,7 @@ function buildMotel(lot) {
     const stop = createOutlinedMesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), wheelStopMat, 0.015, false);
     stop.position.set(-5.0 + (k + 0.5) * PARK_BAY_W, 0.2, -2.0 - (PARK_BAY_D * 0.5 - 0.35));
     g.add(stop);
+    markBay(stop, -2.0);
   }
 
   // Klein omheind zwembad rechtsvoor
@@ -1177,22 +1178,26 @@ export function buildLookoutCampfire() {
   const fire = createCampfire();
   g.add(fire);
   hardColliders.push({ x: spot.x, z: spot.z, r: 1.1 });
-  // Drie boomstambanken rond het vuur
+  // Losse spullen rond het vuur die je om kunt rijden: drie boomstambanken, een tentje en brandhout.
+  // (lokaal opgebouwd in de groep van het kampvuur, daarna in wereldcoördinaten los neergezet)
+  g.updateMatrixWorld(true);
+  const loose = (obj, lx, ly, lz, rotY, r, label) => {
+    const wp = new THREE.Vector3(lx, ly, lz).applyMatrix4(g.matrixWorld);
+    const gy = getTerrainHeight(wp.x, wp.z);
+    obj.position.set(wp.x, gy + ly, wp.z);
+    obj.rotation.y = g.rotation.y + rotY;
+    scene.add(obj);
+    registerDestructible(obj, wp.x, gy + ly, wp.z, r, 'small', 3, label);
+  };
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * Math.PI * 2 + 0.5;
-    const bench = createOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.3, 2.0, 8), logWallMat, 0.025, false);
-    bench.rotation.z = Math.PI * 0.5;
-    bench.rotation.y = a + Math.PI * 0.5;
-    bench.position.set(Math.cos(a) * 2.8, 0.3, Math.sin(a) * 2.8);
-    g.add(bench);
+    const bench = new THREE.Group();
+    const logMesh = createOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.3, 2.0, 8), logWallMat, 0.025, false);
+    logMesh.rotation.z = Math.PI * 0.5;
+    bench.add(logMesh);
+    loose(bench, Math.cos(a) * 2.8, 0.3, Math.sin(a) * 2.8, -(a + Math.PI * 0.5), 0.9, 'Log');
   }
-  // Klein tentje en een stapel brandhout
-  const tent = createTent(0xe8742a);
-  tent.position.set(-4.2, 0.05, 1.5);
-  tent.rotation.y = 0.9;
-  g.add(tent);
-  const wood = logStack(3, 1.4, 0.16, logWallMat);
-  wood.position.set(3.4, 0.05, -1.8);
-  g.add(wood);
+  loose(createTent(0xe8742a), -4.2, 0.05, 1.5, -0.9, 1.1, 'Tent');
+  loose(logStack(3, 1.4, 0.16, logWallMat), 3.4, 0.05, -1.8, 0, 0.8, 'Firewood');
 }
 

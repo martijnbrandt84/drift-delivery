@@ -12,10 +12,10 @@ import { ruralLots, driveways } from './water-lots.js';
 import { hardColliders, destructibles, syncInstancedDestructible } from './demolition.js';
 import { dropTireMark, spawnParticle, particlePool, PARTICLE_POOL_SIZE, updateFireflies, updateFallingLeaves } from './effects.js';
 import {
-  buildWoodyWagonMesh, buildYellowTaxiMesh, buildPickupTruckMesh, buildPoliceCruiserMesh,
+  buildWoodyWagonMesh, buildYellowTaxiMesh, buildPickupTruckMesh, buildPoliceCruiserMesh, buildSportsCarMesh,
   beamConeGeo, trafficVehicles, parkedCars, policePool, setVehicleLights
 } from './vehicles.js';
-import { chimneySmokes, giantStarMesh, houseWindows, townClockHands, clearPaths } from './town.js';
+import { chimneySmokes, giantStarMesh, houseWindows, townClockHands, clearPaths, bayMarkers } from './town.js';
 import { updateWildlife, notifyHorn, hitAnimals, animalAhead } from './wildlife-ai.js';
 import { updateGulls } from './gulls.js';
 import { lighthouseBeamPivot, lighthouseBeamMat } from './scenery.js';
@@ -276,6 +276,37 @@ function triggerHornOrSiren() {
   honkRings.push({ mesh: ring, age: 0 });
 }
 
+// Staat er een ander voertuig in de rijbaan vlak voor een voertuig? (verkeer en politie remmen dan af)
+// self: het eigen voertuig (root), zodat het zichzelf niet ziet.
+const vehicleRoots = [];
+function collectVehicleRoots() {
+  vehicleRoots.length = 0;
+  trafficVehicles.forEach((tv) => vehicleRoots.push({ root: tv.veh.root, r: tv.veh.radius, tv }));
+  policePool.forEach((u) => { if (u.veh.root.visible) vehicleRoots.push({ root: u.veh.root, r: u.veh.radius }); });
+  // geparkeerde auto's tellen alleen als ze van hun plek zijn geduwd (dan kunnen ze op de weg staan)
+  parkedCars.forEach((p) => {
+    if (!p.home) p.home = { x: p.root.position.x, z: p.root.position.z };
+    if (Math.hypot(p.root.position.x - p.home.x, p.root.position.z - p.home.z) > 0.8) vehicleRoots.push({ root: p.root, r: p.radius });
+  });
+  vehicleRoots.push({ root: playerVeh.root, r: playerVeh.radius });
+}
+function vehicleAhead(selfRoot, x, z, fx, fz, range, halfW) {
+  let hit = null;
+  let best = Infinity;
+  for (let i = 0; i < vehicleRoots.length; i++) {
+    const v = vehicleRoots[i];
+    if (v.root === selfRoot) continue;
+    const dx = v.root.position.x - x;
+    const dz = v.root.position.z - z;
+    const along = dx * fx + dz * fz;
+    if (along < 0 || along > range) continue;
+    if (Math.abs(dx * fz - dz * fx) > halfW + v.r * 0.5) continue;
+    if (Math.abs(v.root.position.y - (selfRoot ? selfRoot.position.y : 0)) > 3) continue; // brug erboven/eronder
+    if (along < best) { best = along; hit = v; }
+  }
+  return hit;
+}
+
 // isPlane: het vliegtuig (taxiënd of laag vliegend); alt = hoogte boven de grond. Remmen gaat dan via flight.speed.
 // Dieren aanrijden (wilde dieren en koeien): remmen, eventueel terugduwen, geluid en een beetje politie-aandacht.
 // brakeTarget: een ander voertuig (politie, verkeer) met een eigen brake(f); dan geen politie-aandacht.
@@ -359,7 +390,7 @@ function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehi
         d.intact = false;
         d.activeAnim = false;
         d.respawnTimer = 28.0;
-        d.mesh.scale.set(d.origScale.x * 1.32, d.origScale.y * 0.15, d.origScale.z * 1.32);
+        d.mesh.scale.set(d.origScale.x * 1.32, d.origScale.y * (d.squashY ?? 0.15), d.origScale.z * 1.32);
         for (let k = 0; k < 3; k++) spawnParticle(new THREE.Vector3(d.x, d.y + 0.4, d.z), 'leaf', 0.9);
         if (byPlayer) chaosScore += 12;
         if (audible) sound.playImpact('shrub');
@@ -472,6 +503,38 @@ teleportToTown();
 bindPolicePool(policePool);
 // Kampvuur bij de uitkijktoren (na het bos, zodat de plek vrijgemaakt kan worden)
 buildLookoutCampfire();
+// Geparkeerde auto's in de parkeervakken: ongeveer de helft van de vakken bezet (niet waar al iets staat)
+{
+  scene.updateMatrixWorld(true);
+  const pos = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+  const eul = new THREE.Euler();
+  const colors = [0x4f6d8a, 0xb8b2a6, 0x8a3b3b, 0x3f5f4a, 0xe8e2d4, 0x2b2f36, 0x6a7a8a, 0xc9a227];
+  const makeCar = () => {
+    const r = Math.random();
+    const hex = colors[Math.floor(Math.random() * colors.length)];
+    if (r < 0.35) return buildPickupTruckMesh(hex, 'Parked Pickup');
+    if (r < 0.6) return buildWoodyWagonMesh();
+    if (r < 0.92) {
+      const car = buildSportsCarMesh(hex, 'Parked Coupe', 0);
+      car.isRaceCar = false;
+      return car;
+    }
+    return buildYellowTaxiMesh();
+  };
+  bayMarkers.forEach((m) => {
+    if (Math.random() > 0.5) return;
+    m.getWorldPosition(pos);
+    if (parkedCars.some((p) => Math.hypot(p.root.position.x - pos.x, p.root.position.z - pos.z) < 3.0)) return;
+    m.getWorldQuaternion(quat);
+    eul.setFromQuaternion(quat, 'YXZ');
+    const car = makeCar();
+    car.root.position.set(pos.x, pos.y + 0.08, pos.z);
+    car.root.rotation.y = eul.y;
+    scene.add(car.root);
+    parkedCars.push(car);
+  });
+}
 // Alle geparkeerde auto's (ook die later door andere modules zijn neergezet): lichten uit
 parkedCars.forEach((v) => setVehicleLights(v, false));
 policePool.forEach((u) => { u.onBump = () => addCrimeHeat(60, 'Hit a police car'); });
@@ -839,7 +902,8 @@ function animate() {
   updateGulls(dt, elapsed, px, pz, flight.active ? 0 : totalSpeed);
 
   // --- 3. Burgerverkeer ---
-  trafficVehicles.forEach((tv) => {
+  collectVehicleRoots();
+  trafficVehicles.forEach((tv, tvIdx) => {
     if (tv.hitCooldown > 0) tv.hitCooldown -= dt;
 
     const distToPlayer = Math.hypot(px - tv.veh.root.position.x, pz - tv.veh.root.position.z);
@@ -847,7 +911,12 @@ function animate() {
     const forwardVecZ = Math.cos(tv.veh.root.rotation.y);
     const dotFront = distToPlayer > 0.01 ? ((px - tv.veh.root.position.x) * forwardVecX + (pz - tv.veh.root.position.z) * forwardVecZ) / distToPlayer : 0;
 
-    const shouldYield = (distToPlayer < 11.5 && dotFront > 0.45 && wantedStars === 0) ||
+    // Afstand houden tot een voertuig voor je in de rijbaan (geen auto's meer door elkaar heen).
+    // Wachten twee voertuigen op elkaar (kruispunt), dan gaat er één voor. In een file wacht iedereen gewoon.
+    let blocker = vehicleAhead(tv.veh.root, tv.veh.root.position.x, tv.veh.root.position.z, forwardVecX, forwardVecZ, 9 + tv.currentSpeed * 0.5, 1.6);
+    if (blocker && blocker.tv && blocker.tv.blockedBy === tv && tvIdx < trafficVehicles.indexOf(blocker.tv)) blocker = null;
+    tv.blockedBy = blocker ? blocker.tv || blocker : null;
+    const shouldYield = (distToPlayer < 11.5 && dotFront > 0.45 && wantedStars === 0) || !!blocker ||
       animalAhead(tv.veh.root.position.x, tv.veh.root.position.z, forwardVecX, forwardVecZ, 16, 2.4);
     tv.currentSpeed = THREE.MathUtils.lerp(tv.currentSpeed, shouldYield ? 0 : tv.cruiseSpeed, 6 * dt);
 
@@ -901,7 +970,7 @@ function animate() {
   });
 
   // --- 3b. Politie op patrouille / terug naar de route / garage ---
-  updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, handleVehicleImpacts, animalAhead);
+  updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, handleVehicleImpacts, animalAhead, vehicleAhead);
 
   // --- 4. GTA Politie-Achtervolging AI ---
   let anyCopClose = false;
@@ -950,6 +1019,22 @@ function animate() {
       cNextZ += push.pushZ;
     }
 
+    // niet door andere auto's heen (verkeer, geparkeerde auto's, andere politiewagens): opzij en afremmen
+    for (let i = 0; i < vehicleRoots.length; i++) {
+      const v = vehicleRoots[i];
+      if (v.root === cop.veh.root || v.root === playerVeh.root) continue;
+      const dx = cNextX - v.root.position.x;
+      const dz = cNextZ - v.root.position.z;
+      const minR = cop.veh.radius + v.r;
+      if (dx * dx + dz * dz < minR * minR && Math.abs(v.root.position.y - cop.veh.root.position.y) < 3) {
+        const d = Math.hypot(dx, dz) || 0.001;
+        cNextX += (dx / d) * (minR - d);
+        cNextZ += (dz / d) * (minR - d);
+        cop.vx *= 0.85;
+        cop.vz *= 0.85;
+        if (nearPlayer(cNextX, cNextZ, 45) && Math.hypot(cop.vx, cop.vz) > 6) sound.playImpact('small');
+      }
+    }
     const copY = cop.veh.root.position.y;
     for (let i = 0; i < hardColliders.length; i++) {
       const col = hardColliders[i];
