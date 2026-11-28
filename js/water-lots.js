@@ -153,6 +153,7 @@ export const ruralLots = [
     name: 'PINE COFFEE',
     yawOff: 0,
     drivewayStopShort: 7.4,
+    drivewayLX: 3.6, // inrit helemaal rechts (rand van het plein), de parkeervakken links aan de voorkant van het plein
     flatElevOffset: -0.1,
     flatBox: { minLX: -13, maxLX: 12, minLZ: -11, maxLZ: 11, blend: 12 }
   },

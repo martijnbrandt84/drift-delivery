@@ -2378,6 +2378,7 @@ function buildCoffeeStop() {
   // Het plein stopt een stuk voor de weg; een oprit (asfalt-inrit) verbindt het met de weg
   const padFrontLZ = 8.0;
   const padDepth = padFrontLZ - padMinLZ;
+  // plein x -9..7: helemaal rechts komt de inrit binnen (lx 3,6), links aan de voorkant liggen de parkeervakken
   const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(16, slabH, padDepth), storeAsphaltMat), 'paved');
   pad.position.set(-1, -slabH * 0.5, padMinLZ + padDepth * 0.5);
   pad.receiveShadow = true;
@@ -2413,24 +2414,26 @@ function buildCoffeeStop() {
   };
   [[-7.2, -5.5, 0x2f7a4e], [-7.2, -1.5, 0xf6f2ea]].forEach(([lx, lz, c]) => placeTable(lx, lz, c));
 
-  // Drie parkeervakjes (standaardmaat)
+  // Twee parkeervakjes (standaardmaat) links aan de voorkant van het plein; je parkeert met de neus naar de weg
+  // (inrijden, voor de kiosk langs draaien en dan vooruit het vak in): de stootranden liggen aan de wegkant
+  const BAY_Z = 5.6; // vakken z 3,3..7,9; daarachter een rijstrook van ~4 m voor de kiosk
   const stripeGeo = new THREE.PlaneGeometry(0.16, PARK_BAY_D);
-  for (let k = 0; k <= 3; k++) {
+  for (let k = 0; k <= 2; k++) {
     const stripe = new THREE.Mesh(stripeGeo, storeLineMat);
     stripe.rotation.x = -Math.PI * 0.5;
-    stripe.position.set(-8.0 + k * PARK_BAY_W, 0.02, 4.5);
+    stripe.position.set(-7.8 + k * PARK_BAY_W, 0.02, BAY_Z);
     g.add(stripe);
-    if (k < 3) {
+    if (k < 2) {
       const stop = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), wheelStopMat);
-      stop.position.set(-8.0 + (k + 0.5) * PARK_BAY_W, 0.05, 4.5 - PARK_BAY_D * 0.5 + 0.45);
+      stop.position.set(-7.8 + (k + 0.5) * PARK_BAY_W, 0.05, BAY_Z + PARK_BAY_D * 0.5 - 0.45);
       g.add(stop);
-      markBay(stop, 4.5);
+      markBay(stop, BAY_Z);
     }
   }
 
   // Ronde koffiezuil aan de weg
   const coffeePylon = createCoffeePylon();
-  coffeePylon.position.set(-11, 0, roadEdgeLZ - 2.2);
+  coffeePylon.position.set(-11, 0, roadEdgeLZ - 2.2); // links aan de weg, ver van de inrit
   coffeePylon.rotation.y = Math.PI * 0.5;
   g.add(coffeePylon);
   collide(-11, roadEdgeLZ - 2.2, 0.8);
