@@ -62,6 +62,12 @@ export const ruralLots = [
     drivewayStopShort: 14.6, flatElevOffset: -0.1,
     flatBox: { minLX: -34, maxLX: 36, minLZ: -29, maxLZ: 16, blend: 24 }
   },
+  // Viskraampje aan de kustweg (noordkust, oostkant): klein grindplateau met oprit en twee parkeervakken
+  {
+    netSamples: ringSamples, near: [115, -220], outward: true, dist: 20.0, type: 'fishstall', name: 'FISH STALL', yawOff: 0,
+    drivewayStopShort: 5.0, flatElevOffset: -0.1,
+    flatBox: { minLX: -10, maxLX: 10, minLZ: -7, maxLZ: 5.5, blend: 10 }
+  },
   // Pinewood School met basketbalveld, naast het politiebureau (aan de kant van het dorp)
   {
     netSamples: valleySamples, u: 0.418, outward: true, dist: 26.0, type: 'school', name: 'PINEWOOD SCHOOL', yawOff: 0,
@@ -338,7 +344,7 @@ ruralLots.forEach((lot) => {
       x2: rs.x + rs.nx * side * (lot.dist - (lot.drivewayStopShort ?? 0)),
       y2: lot.y,
       z2: rs.z + rs.nz * side * (lot.dist - (lot.drivewayStopShort ?? 0)),
-      halfWidth: lot.type === 'farm' ? 3.2 : lot.type === 'store' ? 4.4 : ['cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden'].includes(lot.type) ? 3.4 : lot.type === 'villa' ? 2.8 : 2.5,
+      halfWidth: lot.type === 'farm' ? 3.2 : lot.type === 'store' ? 4.4 : ['cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall'].includes(lot.type) ? 3.4 : lot.type === 'villa' ? 2.8 : 2.5,
       asphalt: lot.type === 'store' || lot.type === 'cinema' || lot.type === 'airfield' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'diner' || lot.type === 'motel' || lot.type === 'school' || lot.type === 'garden'
     });
   }

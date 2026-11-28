@@ -436,7 +436,7 @@ function buildGardenCenter() {
   // getrapte uitstalling (drie treden) achteraan, in drie losse delen van 3 m die je om kunt rijden.
   // In de winter staan er kleine kerstboompjes op (die horen bij het deel en vliegen dus mee).
   const STEPS = [[0, 0.35, 2.4], [1, 0.75, 1.6], [2, 1.15, 0.8]];
-  const miniPineMats = [makeToonMat(0x2f5e3a), makeToonMat(0x244b2f), makeToonMat(0x3d6e49)];
+  const miniPotMat = makeToonMat(0x2b2b2b);
   [18.0, 21.0, 24.0].forEach((cx) => {
     const part = new THREE.Group();
     STEPS.forEach(([, top, depth]) => {
@@ -444,9 +444,16 @@ function buildGardenCenter() {
       step.position.set(0, top - 0.2, 0.2 + depth / 2 - 1.4);
       part.add(step);
       for (let x = -1.05; x <= 1.06; x += 1.05) {
-        const h = 0.7 + Math.random() * 0.3;
-        const tr = createOutlinedMesh(new THREE.ConeGeometry(0.3, h, 7), miniPineMats[Math.floor(Math.random() * 3)], 0.015, false);
-        tr.position.set(x, top + h / 2, 0.2 + depth - 0.45 - 1.4);
+        // dezelfde dennetjes als in de kwekerij (met sneeuw in de winter), in een zwart kweekpotje
+        const tr = new THREE.Group();
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.26, 8), miniPotMat);
+        pot.position.y = 0.13;
+        tr.add(pot);
+        const pine = createPineFast(0.2 + Math.random() * 0.06);
+        pine.position.y = 0.24;
+        pine.rotation.y = Math.random() * Math.PI * 2;
+        tr.add(pine);
+        tr.position.set(x, top, 0.2 + depth - 0.45 - 1.4);
         tr.visible = false;
         pineSnowCapObjects.push(tr); // alleen zichtbaar in de winter
         part.add(tr);
@@ -597,16 +604,13 @@ function buildGardenCenter() {
   christmasGroup.add(winterDecor);
   const pineMats = [makeToonMat(0x2f5e3a), makeToonMat(0x244b2f), makeToonMat(0x3d6e49)];
   const standMat = makeToonMat(0x8a5a36);
-  const snowMat = makeToonMat(0xf2f6fb);
   // losse kerstbomen in een standaard: elke boom kun je omrijden (alleen in de winter)
   const sellTree = (lx, lz, h) => {
+    // dezelfde dennen als in de kwekerij (met sneeuw in de winter), in een houten standaard
     const tree = new THREE.Group();
-    const cone = createOutlinedMesh(new THREE.ConeGeometry(0.45 + h * 0.14, h, 8), pineMats[Math.floor(Math.random() * 3)], 0.02, false);
-    cone.position.y = 0.22 + h / 2;
-    tree.add(cone);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.18 + h * 0.06, h * 0.32, 8), snowMat);
-    cap.position.y = 0.22 + h * 0.86;
-    tree.add(cap);
+    const pine = createPineFast(0.32 + (h - 1.7) * 0.12);
+    pine.position.y = 0.2;
+    tree.add(pine);
     const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.22, 8), standMat);
     stand.position.y = 0.11;
     tree.add(stand);
