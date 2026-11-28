@@ -103,106 +103,7 @@ function buildSteerableWheels(parentGroup, specs) {
   return { wheels, frontPivots };
 }
 
-export function buildWoodyWagonMesh() {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
 
-  const chassis = createOutlinedMesh(new THREE.BoxGeometry(2.15, 0.86, 3.85), makeToonMat(0xd95136), 0.055);
-  chassis.position.y = 0.84;
-  body.add(chassis);
-
-  const woodySide = new THREE.Mesh(new THREE.BoxGeometry(2.21, 0.36, 2.55), makeToonMat(0xba7c45));
-  woodySide.position.set(0, 0.84, -0.2);
-  body.add(woodySide);
-
-  const cabin = createOutlinedMesh(new THREE.BoxGeometry(1.8, 0.84, 2.0), makeToonMat(0xfff3de), 0.055);
-  cabin.position.set(0, 1.65, 0.02);
-  body.add(cabin);
-
-  const winFB = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.56, 2.06), winBlueMat);
-  winFB.position.set(0, 1.63, 0.02);
-  body.add(winFB);
-  const winLR = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.54, 1.52), winBlueMat);
-  winLR.position.set(0, 1.63, 0.02);
-  body.add(winLR);
-
-  const roofXmasTree = new THREE.Group();
-  const rTreeCone = createOutlinedMesh(new THREE.ConeGeometry(0.68, 2.1, 7), makeToonMat(0x25633d), 0.035, false);
-  rTreeCone.rotation.x = -Math.PI / 2;
-  rTreeCone.position.set(0, 2.38, -0.1);
-  roofXmasTree.add(rTreeCone);
-  roofXmasTree.visible = false;
-  body.add(roofXmasTree);
-  pineSnowCapObjects.push(roofXmasTree);
-
-  [-0.68, 0.68].forEach((lx) => {
-    const hl = new THREE.Mesh(headlightBulbGeo, headLightGlow);
-    hl.position.set(lx, 0.88, 1.93);
-    body.add(hl);
-  });
-  attachHeadlightBeams(body, 1.9, 0.68);
-  attachTailLights(body, 0.88, -1.85, 0.68);
-
-  const { wheels, frontPivots } = buildSteerableWheels(root, [
-    { x: -1.08, y: 0.48, z: 1.22, front: true },
-    { x: 1.08, y: 0.48, z: 1.22, front: true },
-    { x: -1.08, y: 0.48, z: -1.22, front: false },
-    { x: 1.08, y: 0.48, z: -1.22, front: false }
-  ]);
-
-  return {
-    root, body, wheels, frontPivots,
-    name: 'Woody Wagon',
-    radius: 1.45, rearAxleZ: -1.22, trackHalfW: 0.98,
-    stats: { baseSpeed: 34, maxSpeed: 55, baseAccel: 38, peakAccel: 70, turnRate: 2.65, driftGripMod: 1.0, mass: 1.0 }
-  };
-}
-
-export function buildYellowTaxiMesh() {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const taxiYellow = makeToonMat(0xffbe19);
-
-  const lower = createOutlinedMesh(new THREE.BoxGeometry(2.05, 0.78, 3.85), taxiYellow, 0.05);
-  lower.position.y = 0.78;
-  body.add(lower);
-
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.16, 2.9), makeToonMat(0x26211e));
-  stripe.position.set(0, 0.82, 0);
-  body.add(stripe);
-
-  const cabin = createOutlinedMesh(new THREE.BoxGeometry(1.75, 0.76, 1.95), taxiYellow, 0.05);
-  cabin.position.set(0, 1.5, -0.05);
-  body.add(cabin);
-
-  const winFB = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.5, 2.02), winBlueMat);
-  winFB.position.set(0, 1.48, -0.05);
-  body.add(winFB);
-
-  const sign = createOutlinedMesh(new THREE.BoxGeometry(0.75, 0.28, 0.34), headLightGlow, 0.03, false, false);
-  sign.position.set(0, 2.02, 0.1);
-  body.add(sign);
-
-  attachHeadlightBulbs(body, 0.78, 1.93, 0.62);
-  attachHeadlightBeams(body, 1.9, 0.62);
-  attachTailLights(body, 0.78, -1.85, 0.62);
-
-  const { wheels, frontPivots } = buildSteerableWheels(root, [
-    { x: -1.02, y: 0.46, z: 1.2, front: true },
-    { x: 1.02, y: 0.46, z: 1.2, front: true },
-    { x: -1.02, y: 0.46, z: -1.2, front: false },
-    { x: 1.02, y: 0.46, z: -1.2, front: false }
-  ]);
-
-  return {
-    root, body, wheels, frontPivots,
-    name: 'Yellow Cab Taxi',
-    radius: 1.45, rearAxleZ: -1.2, trackHalfW: 0.96,
-    stats: { baseSpeed: 37, maxSpeed: 59, baseAccel: 42, peakAccel: 78, turnRate: 2.95, driftGripMod: 0.82, mass: 0.95 }
-  };
-}
 
 // =========================================================
 // GEWONE AUTO'S (geen raceauto's): sedan, hatchback, SUV en busje, in veel kleuren.
@@ -225,25 +126,27 @@ function profileMesh(points, width, mat, outline = 0.045) {
 }
 const CAR_STYLES = {
   // L: lengte, W: breedte, low: [onderkant, bovenkant carrosserie, hoogte neus],
-  // cab: [z achter-onder, z achter-dak, z voor-dak, z voor-onder, y dak]
-  sedan: { L: 4.2, W: 2.0, low: [0.38, 0.98, 0.78], cab: [-1.45, -0.85, 0.45, 1.1, 1.66], wheelZ: 1.3, radius: 1.5, mass: 1.0 },
-  hatch: { L: 3.6, W: 1.95, low: [0.38, 0.96, 0.78], cab: [-1.72, -1.55, 0.35, 0.95, 1.68], wheelZ: 1.1, radius: 1.32, mass: 0.85 },
-  suv: { L: 4.3, W: 2.1, low: [0.42, 1.12, 0.95], cab: [-2.05, -1.95, 0.6, 1.15, 1.95], wheelZ: 1.35, radius: 1.6, mass: 1.35 },
-  van: { L: 4.4, W: 2.1, low: [0.4, 1.0, 0.85], cab: [-2.18, -2.12, 1.0, 1.7, 2.15], wheelZ: 1.42, radius: 1.62, mass: 1.4 }
+  // cab: [z achter-onder, z achter-dak, z voor-dak, z voor-onder, y dak], doors: z van de deurnaden
+  sedan: { L: 4.2, W: 2.0, low: [0.38, 0.98, 0.78], cab: [-1.45, -0.85, 0.45, 1.1, 1.66], wheelZ: 1.3, radius: 1.5, mass: 1.0, doors: [0.55, -0.45], pillars: 1 },
+  hatch: { L: 3.6, W: 1.95, low: [0.38, 0.96, 0.78], cab: [-1.72, -1.55, 0.35, 0.95, 1.68], wheelZ: 1.1, radius: 1.32, mass: 0.85, doors: [0.25], pillars: 1 },
+  suv: { L: 4.3, W: 2.1, low: [0.42, 1.12, 0.95], cab: [-2.05, -1.95, 0.6, 1.15, 1.95], wheelZ: 1.35, radius: 1.6, mass: 1.35, doors: [0.55, -0.45], pillars: 2 },
+  van: { L: 4.4, W: 2.1, low: [0.4, 1.0, 0.85], cab: [-2.18, -2.12, 1.0, 1.7, 2.15], wheelZ: 1.42, radius: 1.62, mass: 1.4, doors: [0.85, -0.45], pillars: 2 },
+  wagon: { L: 4.1, W: 2.05, low: [0.4, 1.0, 0.8], cab: [-1.95, -1.88, 0.4, 1.05, 1.74], wheelZ: 1.22, radius: 1.45, mass: 1.0, doors: [0.5, -0.45], pillars: 2 },
+  pickup: { L: 4.4, W: 2.1, low: [0.42, 1.05, 0.9], cab: [-0.6, -0.5, 0.65, 1.3, 1.95], wheelZ: 1.35, radius: 1.6, mass: 1.35, doors: [0.3], pillars: 0 }
 };
-export function buildFamilyCarMesh(style = 'sedan', paintHex = 0x6fb7a8, name = 'Family Car', twoTone = false) {
+// Basis voor alle gewone auto's: carrosserie, cabine, ramen, deuren, chroom, lichten en wielen.
+// paint: lak van de carrosserie; cabMat: lak van de cabine/het dak.
+function buildCarShell(style, paint, cabMat = paint) {
   const S = CAR_STYLES[style] || CAR_STYLES.sedan;
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const paint = makeToonMat(paintHex);
   const half = S.L / 2;
   const [yB, yT, yN] = S.low;
   // carrosserie: schuin aflopende neus en een iets afgeronde achterkant
   body.add(profileMesh([[-half, yB], [half, yB], [half, yN], [half - 0.55, yT], [-half + 0.12, yT], [-half, yT - 0.12]], S.W, paint, 0.05));
-  // cabine (bij twee kleuren een wit dak)
+  // cabine
   const [zr0, zr1, zf1, zf0, yR] = S.cab;
-  const cabMat = twoTone ? roofWhiteMat : paint;
   body.add(profileMesh([[zr0, yT - 0.02], [zf0, yT - 0.02], [zf1, yR], [zr1, yR]], S.W - 0.22, cabMat, 0.045));
   // ramen rondom: een glasband die net buiten de cabine uitsteekt
   const g0 = yT + 0.06;
@@ -253,17 +156,16 @@ export function buildFamilyCarMesh(style = 'sedan', paintHex = 0x6fb7a8, name = 
   body.add(profileMesh([
     [lerpZ(zr0, zr1, g0) - 0.03, g0], [lerpZ(zf0, zf1, g0) + 0.03, g0], [lerpZ(zf0, zf1, g1) + 0.03, g1], [lerpZ(zr0, zr1, g1) - 0.03, g1]
   ], S.W - 0.16, winBlueMat, 0));
-  // stijlen tussen de zijramen (B-stijl; bij SUV en busje ook een C-stijl)
+  // stijlen tussen de zijramen
   const mid = (zr1 + zf1) / 2;
-  const pillarZs = style === 'van' || style === 'suv' ? [mid + 0.3, mid - 0.9] : [mid - 0.05];
+  const pillarZs = S.pillars === 2 ? [mid + 0.3, mid - 0.9] : S.pillars === 1 ? [mid - 0.05] : [];
   pillarZs.forEach((pz) => {
     const pil = new THREE.Mesh(new THREE.BoxGeometry(S.W - 0.12, g1 - g0 + 0.04, 0.16), cabMat);
     pil.position.set(0, (g0 + g1) / 2, pz);
     body.add(pil);
   });
   // deurnaden en handgrepen
-  const doorZs = style === 'hatch' ? [0.25] : style === 'van' ? [0.85, -0.45] : [0.55, -0.45];
-  doorZs.forEach((dz) => {
+  S.doors.forEach((dz) => {
     const seam = new THREE.Mesh(new THREE.BoxGeometry(S.W + 0.02, yT - yB - 0.2, 0.03), carTrimDark);
     seam.position.set(0, (yB + yT) / 2 + 0.05, dz);
     body.add(seam);
@@ -271,13 +173,7 @@ export function buildFamilyCarMesh(style = 'sedan', paintHex = 0x6fb7a8, name = 
     handle.position.set(0, yT - 0.18, dz - 0.25);
     body.add(handle);
   });
-  if (style === 'van') {
-    // rail van de schuifdeur
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(S.W + 0.03, 0.04, 1.4), carTrimDark);
-    rail.position.set(0, yT + 0.05, -0.6);
-    body.add(rail);
-  }
-  // bumpers en nummerplaten voor en achter, grille voor
+  // bumpers en nummerplaten voor en achter, grille voor, spiegels
   [half + 0.06, -half - 0.06].forEach((bz) => {
     const bumper = createOutlinedMesh(new THREE.BoxGeometry(S.W + 0.06, 0.2, 0.2), chromeMat, 0.025, false);
     bumper.position.set(0, yB + 0.12, bz);
@@ -289,42 +185,207 @@ export function buildFamilyCarMesh(style = 'sedan', paintHex = 0x6fb7a8, name = 
   const grille = new THREE.Mesh(new THREE.BoxGeometry(S.W * 0.5, 0.18, 0.06), carTrimDark);
   grille.position.set(0, (yB + yN) / 2 + 0.08, half + 0.01);
   body.add(grille);
-  // spiegels
   [-1, 1].forEach((sd) => {
     const mirror = createOutlinedMesh(new THREE.BoxGeometry(0.22, 0.14, 0.12), paint, 0.015, false);
     mirror.position.set(sd * (S.W / 2 + 0.08), yT + 0.12, zf0 - 0.1);
     body.add(mirror);
   });
-  // SUV: dakrails en een reservewiel achterop
-  if (style === 'suv') {
-    [-1, 1].forEach((sd) => {
-      const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, (zf1 - zr1) * 0.9), carTrimDark);
-      r.position.set(sd * (S.W / 2 - 0.25), yR + 0.05, mid);
-      body.add(r);
-    });
-    const spare = createOutlinedMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 12), tireMat, 0.03, false);
-    spare.rotation.x = Math.PI / 2;
-    spare.position.set(0, yT - 0.05, -half - 0.14);
-    body.add(spare);
-  }
   attachHeadlightBulbs(body, yN - 0.12, half - 0.02, S.W / 2 - 0.32);
   attachHeadlightBeams(body, half, S.W / 2 - 0.32);
   attachTailLights(body, yT - 0.18, -half - 0.02, S.W / 2 - 0.3);
   const wx = S.W / 2 + 0.03;
-  const wy = style === 'suv' ? 0.5 : 0.46;
+  const wy = style === 'suv' || style === 'pickup' ? 0.5 : 0.46;
   const { wheels, frontPivots } = buildSteerableWheels(root, [
     { x: -wx, y: wy, z: S.wheelZ, front: true },
     { x: wx, y: wy, z: S.wheelZ, front: true },
     { x: -wx, y: wy, z: -S.wheelZ, front: false },
     { x: wx, y: wy, z: -S.wheelZ, front: false }
   ]);
+  return { root, body, wheels, frontPivots, S, half, yB, yT, yN, yR, zr0, zr1, zf1, zf0, mid };
+}
+export function buildFamilyCarMesh(style = 'sedan', paintHex = 0x6fb7a8, name = 'Family Car', twoTone = false) {
+  const paint = makeToonMat(paintHex);
+  const c = buildCarShell(style, paint, twoTone ? roofWhiteMat : paint);
+  const { S, body } = c;
+  if (style === 'van') {
+    // rail van de schuifdeur
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(S.W + 0.03, 0.04, 1.4), carTrimDark);
+    rail.position.set(0, c.yT + 0.05, -0.6);
+    body.add(rail);
+  }
+  if (style === 'suv') {
+    // dakrails en een reservewiel achterop
+    [-1, 1].forEach((sd) => {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, (c.zf1 - c.zr1) * 0.9), carTrimDark);
+      r.position.set(sd * (S.W / 2 - 0.25), c.yR + 0.05, c.mid);
+      body.add(r);
+    });
+    const spare = createOutlinedMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 12), tireMat, 0.03, false);
+    spare.rotation.x = Math.PI / 2;
+    spare.position.set(0, c.yT - 0.05, -c.half - 0.14);
+    body.add(spare);
+  }
   return {
-    root, body, wheels, frontPivots,
+    root: c.root, body, wheels: c.wheels, frontPivots: c.frontPivots,
     name,
     radius: S.radius, rearAxleZ: -S.wheelZ, trackHalfW: S.W / 2 - 0.05,
     stats: { baseSpeed: 33, maxSpeed: 54, baseAccel: 36, peakAccel: 66, turnRate: 2.6, driftGripMod: 1.0, mass: S.mass }
   };
 }
+
+export function buildWoodyWagonMesh() {
+  // Stationwagen in het nieuwe design, herkenbaar aan de rode lak, de crème cabine en de houten zijpanelen
+  const c = buildCarShell('wagon', makeToonMat(0xd95136), makeToonMat(0xfff3de));
+  const { body, S } = c;
+  const woodMat = makeToonMat(0xba7c45);
+  const woodDark = makeToonMat(0x8a5a32);
+  [-1, 1].forEach((sd) => {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.34, S.L - 1.4), woodMat);
+    panel.position.set(sd * (S.W / 2 + 0.01), c.yT - 0.27, -0.25);
+    body.add(panel);
+    [0.18, -0.18].forEach((dy) => {
+      const lath = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, S.L - 1.4), woodDark);
+      lath.position.set(sd * (S.W / 2 + 0.02), c.yT - 0.27 + dy, -0.25);
+      body.add(lath);
+    });
+  });
+  // dakrek
+  [-1, 1].forEach((sd) => {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, (c.zf1 - c.zr1) * 0.85), carTrimDark);
+    r.position.set(sd * (S.W / 2 - 0.28), c.yR + 0.05, c.mid);
+    body.add(r);
+  });
+  // kerstboom op het dak (alleen in de winter)
+  const roofXmasTree = new THREE.Group();
+  const rTreeCone = createOutlinedMesh(new THREE.ConeGeometry(0.68, 2.1, 7), makeToonMat(0x25633d), 0.035, false);
+  rTreeCone.rotation.x = -Math.PI / 2;
+  rTreeCone.position.set(0, c.yR + 0.4, -0.1);
+  roofXmasTree.add(rTreeCone);
+  roofXmasTree.visible = false;
+  body.add(roofXmasTree);
+  pineSnowCapObjects.push(roofXmasTree);
+  return {
+    root: c.root, body, wheels: c.wheels, frontPivots: c.frontPivots,
+    name: 'Woody Wagon',
+    radius: 1.45, rearAxleZ: -1.22, trackHalfW: 0.98,
+    stats: { baseSpeed: 34, maxSpeed: 55, baseAccel: 38, peakAccel: 70, turnRate: 2.65, driftGripMod: 1.0, mass: 1.0 }
+  };
+}
+
+export function buildYellowTaxiMesh() {
+  // Gele sedan met een zwart-wit geblokte streep en het taxibordje op het dak
+  const taxiYellow = makeToonMat(0xffbe19);
+  const c = buildCarShell('sedan', taxiYellow);
+  const { body, S } = c;
+  const checkDark = makeToonMat(0x26211e);
+  const checkLight = makeToonMat(0xf6f2ea);
+  [-1, 1].forEach((sd) => {
+    for (let k = 0; k < 14; k++) {
+      for (let row = 0; row < 2; row++) {
+        const sq = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.2), (k + row) % 2 ? checkLight : checkDark);
+        sq.position.set(sd * (S.W / 2 + 0.01), c.yT - 0.33 + row * 0.1, -1.3 + k * 0.2);
+        body.add(sq);
+      }
+    }
+  });
+  const sign = createOutlinedMesh(new THREE.BoxGeometry(0.75, 0.26, 0.34), headLightGlow, 0.03, false, false);
+  sign.position.set(0, c.yR + 0.15, c.mid);
+  body.add(sign);
+  return {
+    root: c.root, body, wheels: c.wheels, frontPivots: c.frontPivots,
+    name: 'Yellow Cab Taxi',
+    radius: 1.45, rearAxleZ: -1.2, trackHalfW: 0.96,
+    stats: { baseSpeed: 37, maxSpeed: 59, baseAccel: 42, peakAccel: 78, turnRate: 2.95, driftGripMod: 0.82, mass: 0.95 }
+  };
+}
+
+export function buildPickupTruckMesh(paintHex = 0x3f78a8, label = 'V8 Pickup') {
+  // Pickup in het nieuwe design: cabine met neus, en een open laadbak met wanden en een klep
+  const truckMat = makeToonMat(paintHex);
+  const c = buildCarShell('pickup', truckMat);
+  const { body, S } = c;
+  const bedLen = c.zr0 - 0.08 - (-c.half);
+  const bedMid = (-c.half + c.zr0 - 0.08) / 2;
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(S.W - 0.26, 0.04, bedLen), carTrimDark);
+  floor.position.set(0, c.yT + 0.01, bedMid);
+  body.add(floor);
+  [-1, 1].forEach((sd) => {
+    const wall = createOutlinedMesh(new THREE.BoxGeometry(0.12, 0.38, bedLen), truckMat, 0.025, false);
+    wall.position.set(sd * (S.W / 2 - 0.06), c.yT + 0.19, bedMid);
+    body.add(wall);
+  });
+  const tailgate = createOutlinedMesh(new THREE.BoxGeometry(S.W, 0.38, 0.1), truckMat, 0.025, false);
+  tailgate.position.set(0, c.yT + 0.19, -c.half + 0.05);
+  body.add(tailgate);
+  const front = createOutlinedMesh(new THREE.BoxGeometry(S.W, 0.38, 0.1), truckMat, 0.025, false);
+  front.position.set(0, c.yT + 0.19, c.zr0 - 0.08);
+  body.add(front);
+  return {
+    root: c.root, body, wheels: c.wheels, frontPivots: c.frontPivots,
+    name: label,
+    radius: 1.6, rearAxleZ: -1.35, trackHalfW: 1.02,
+    stats: { baseSpeed: 35, maxSpeed: 57, baseAccel: 40, peakAccel: 74, turnRate: 2.55, driftGripMod: 0.9, mass: 1.35 }
+  };
+}
+
+export function buildPoliceCruiserMesh() {
+  // Sedan in politiekleuren: zwart met witte deuren en dak, duwstang voor en zwaailichten op het dak
+  const copBlack = makeToonMat(0x23262b);
+  const copWhite = makeToonMat(0xf5f7fa);
+  const c = buildCarShell('sedan', copBlack, copWhite);
+  const { body, S } = c;
+  [-1, 1].forEach((sd) => {
+    const doors = new THREE.Mesh(new THREE.BoxGeometry(0.03, c.yT - c.yB - 0.16, 1.9), copWhite);
+    doors.position.set(sd * (S.W / 2 + 0.005), (c.yB + c.yT) / 2 + 0.04, 0.05);
+    body.add(doors);
+  });
+  const bullbar = createOutlinedMesh(new THREE.BoxGeometry(1.55, 0.55, 0.3), darkPushbarMat, 0.04, false);
+  bullbar.position.set(0, 0.66, c.half + 0.25);
+  body.add(bullbar);
+  const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.36), carTrimDark);
+  barBase.position.set(0, c.yR + 0.04, c.mid);
+  body.add(barBase);
+  const redBar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.34), redFlashMat);
+  redBar.position.set(-0.36, c.yR + 0.19, c.mid);
+  body.add(redBar);
+  const blueBar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.34), blueFlashMat);
+  blueBar.position.set(0.36, c.yR + 0.19, c.mid);
+  body.add(blueBar);
+  const sirenLight = new THREE.PointLight(0xff2222, 0, 22);
+  sirenLight.position.set(0, 2.6, 0);
+  c.root.add(sirenLight);
+  return {
+    root: c.root, body, wheels: c.wheels, frontPivots: c.frontPivots, redBar, blueBar, sirenLight,
+    isPoliceModel: true, playerSirenOn: true,
+    name: 'Sheriff Interceptor',
+    radius: 1.55, rearAxleZ: -1.3, trackHalfW: 1.0,
+    stats: { baseSpeed: 39, maxSpeed: 63, baseAccel: 45, peakAccel: 85, turnRate: 2.85, driftGripMod: 0.88, mass: 1.25 }
+  };
+}
+
+// Kleine details voor de grote voertuigen (bus, vrachtwagen, sneeuwploeg, ijscowagen): spiegels, nummerplaten
+// en waar nodig een bumper, zodat ze bij de nieuwe auto's passen zonder hun eigen silhouet te verliezen
+function addVehicleDetails(body, { frontZ, rearZ, width, plateY, mirrorY, mirrorZ, frontBumperY = null, rearBumperY = null }) {
+  [-1, 1].forEach((sd) => {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.05), carTrimDark);
+    arm.position.set(sd * (width / 2 + 0.1), mirrorY, mirrorZ);
+    body.add(arm);
+    const mirror = createOutlinedMesh(new THREE.BoxGeometry(0.08, 0.3, 0.16), carTrimDark, 0.015, false);
+    mirror.position.set(sd * (width / 2 + 0.22), mirrorY, mirrorZ);
+    body.add(mirror);
+  });
+  [[frontZ, frontBumperY], [rearZ, rearBumperY]].forEach(([z, by]) => {
+    if (by !== null) {
+      const bumper = createOutlinedMesh(new THREE.BoxGeometry(width + 0.04, 0.22, 0.2), chromeMat, 0.025, false);
+      bumper.position.set(0, by, z);
+      body.add(bumper);
+    }
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.04), plateMat);
+    plate.position.set(0, plateY, z + Math.sign(z) * 0.12);
+    body.add(plate);
+  });
+}
+
 // Willekeurige gewone auto (voor verkeer en parkeervakken)
 const FAMILY_NAMES = { sedan: 'Sedan', hatch: 'Hatchback', suv: 'SUV', van: 'Minivan' };
 export function buildRandomFamilyCar() {
@@ -334,42 +395,6 @@ export function buildRandomFamilyCar() {
   return buildFamilyCarMesh(style, hex, FAMILY_NAMES[style], style !== 'suv' && Math.random() < 0.25);
 }
 
-export function buildPickupTruckMesh(paintHex = 0x3f78a8, label = 'V8 Pickup') {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const truckMat = makeToonMat(paintHex);
-
-  const chassis = createOutlinedMesh(new THREE.BoxGeometry(2.2, 0.85, 4.35), truckMat, 0.055);
-  chassis.position.y = 0.86;
-  body.add(chassis);
-
-  const cab = createOutlinedMesh(new THREE.BoxGeometry(1.9, 0.95, 1.55), truckMat, 0.055);
-  cab.position.set(0, 1.72, 0.45);
-  body.add(cab);
-
-  const winFB = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.62, 1.62), winBlueMat);
-  winFB.position.set(0, 1.72, 0.45);
-  body.add(winFB);
-
-  attachHeadlightBulbs(body, 0.80, 2.15, 0.72);
-  attachHeadlightBeams(body, 2.15, 0.72);
-  attachTailLights(body, 0.85, -2.05, 0.72);
-
-  const { wheels, frontPivots } = buildSteerableWheels(root, [
-    { x: -1.08, y: 0.48, z: 1.35, front: true },
-    { x: 1.08, y: 0.48, z: 1.35, front: true },
-    { x: -1.08, y: 0.48, z: -1.35, front: false },
-    { x: 1.08, y: 0.48, z: -1.35, front: false }
-  ]);
-
-  return {
-    root, body, wheels, frontPivots,
-    name: label,
-    radius: 1.6, rearAxleZ: -1.35, trackHalfW: 1.02,
-    stats: { baseSpeed: 35, maxSpeed: 57, baseAccel: 40, peakAccel: 74, turnRate: 2.55, driftGripMod: 0.9, mass: 1.35 }
-  };
-}
 
 export function buildSchoolBusMesh() {
   const root = new THREE.Group();
@@ -396,6 +421,8 @@ export function buildSchoolBusMesh() {
   attachHeadlightBulbs(body, 0.95, 3.2, 0.78);
   attachHeadlightBeams(body, 3.2, 0.78);
   attachTailLights(body, 1.0, -3.15, 0.78);
+
+  addVehicleDetails(body, { frontZ: 3.28, rearZ: -3.25, width: 2.45, plateY: 0.75, mirrorY: 2.0, mirrorZ: 2.2, frontBumperY: 0.55, rearBumperY: 0.6 });
 
   const { wheels, frontPivots } = buildSteerableWheels(root, [
     { x: -1.16, y: 0.5, z: 2.1, front: true },
@@ -454,6 +481,8 @@ export function buildCargoTruckMesh(cabHex = 0x3a6ea5, trailerHex = 0xf2ece1, la
   attachHeadlightBulbs(body, 0.98, 3.22, 0.82);
   attachHeadlightBeams(body, 3.22, 0.82);
   attachTailLights(body, 1.02, -3.42, 0.88);
+
+  addVehicleDetails(body, { frontZ: 3.45, rearZ: -3.4, width: 2.36, plateY: 0.62, mirrorY: 2.3, mirrorZ: 3.0, rearBumperY: 0.6 });
 
   const { wheels, frontPivots } = buildSteerableWheels(root, [
     { x: -1.22, y: 0.48, z: 2.55, front: true },
@@ -518,6 +547,8 @@ export function buildSnowplowMesh() {
   attachHeadlightBulbs(body, 1.15, 2.42, 0.78);
   attachHeadlightBeams(body, 3.25, 0.78);
   attachTailLights(body, 0.95, -2.0, 0.8);
+
+  addVehicleDetails(body, { frontZ: 2.45, rearZ: -1.95, width: 2.3, plateY: 0.75, mirrorY: 2.1, mirrorZ: 1.35, rearBumperY: 0.55 });
 
   const { wheels, frontPivots } = buildSteerableWheels(root, [
     { x: -1.16, y: 0.48, z: 1.45, front: true },
@@ -587,6 +618,8 @@ export function buildIceCreamTruckMesh() {
   attachHeadlightBeams(body, 2.18, 0.72);
   attachTailLights(body, 0.94, -2.38, 0.72);
 
+  addVehicleDetails(body, { frontZ: 2.18, rearZ: -2.18, width: 2.22, plateY: 0.72, mirrorY: 1.95, mirrorZ: 1.45, frontBumperY: 0.5, rearBumperY: 0.5 });
+
   const { wheels, frontPivots } = buildSteerableWheels(root, [
     { x: -1.1, y: 0.46, z: 1.38, front: true },
     { x: 1.1, y: 0.46, z: 1.38, front: true },
@@ -602,61 +635,6 @@ export function buildIceCreamTruckMesh() {
   };
 }
 
-export function buildPoliceCruiserMesh() {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-
-  const copBlack = makeToonMat(0x23262b);
-  const copWhite = makeToonMat(0xf5f7fa);
-
-  const chassis = createOutlinedMesh(new THREE.BoxGeometry(2.15, 0.82, 4.15), copBlack, 0.052);
-  chassis.position.y = 0.82;
-  body.add(chassis);
-
-  const whiteDoors = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.78, 1.85), copWhite);
-  whiteDoors.position.set(0, 0.83, 0.05);
-  body.add(whiteDoors);
-
-  const cabin = createOutlinedMesh(new THREE.BoxGeometry(1.8, 0.78, 2.0), copWhite, 0.05);
-  cabin.position.set(0, 1.56, -0.05);
-  body.add(cabin);
-
-  const bullbar = createOutlinedMesh(new THREE.BoxGeometry(1.55, 0.65, 0.35), darkPushbarMat, 0.04, false);
-  bullbar.position.set(0, 0.72, 2.18);
-  body.add(bullbar);
-
-  const redBar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.34), redFlashMat);
-  redBar.position.set(-0.36, 2.06, 0.05);
-  body.add(redBar);
-
-  const blueBar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.34), blueFlashMat);
-  blueBar.position.set(0.36, 2.06, 0.05);
-  body.add(blueBar);
-
-  const sirenLight = new THREE.PointLight(0xff2222, 0, 22);
-  sirenLight.position.set(0, 2.6, 0);
-  root.add(sirenLight);
-
-  attachHeadlightBulbs(body, 0.78, 2.1, 0.66);
-  attachHeadlightBeams(body, 2.1, 0.66);
-  attachTailLights(body, 0.82, -2.0, 0.66);
-
-  const { wheels, frontPivots } = buildSteerableWheels(root, [
-    { x: -1.06, y: 0.46, z: 1.3, front: true },
-    { x: 1.06, y: 0.46, z: 1.3, front: true },
-    { x: -1.06, y: 0.46, z: -1.3, front: false },
-    { x: 1.06, y: 0.46, z: -1.3, front: false }
-  ]);
-
-  return {
-    root, body, wheels, frontPivots, redBar, blueBar, sirenLight,
-    isPoliceModel: true, playerSirenOn: true,
-    name: 'Sheriff Interceptor',
-    radius: 1.55, rearAxleZ: -1.3, trackHalfW: 1.0,
-    stats: { baseSpeed: 39, maxSpeed: 63, baseAccel: 45, peakAccel: 85, turnRate: 2.85, driftGripMod: 0.88, mass: 1.25 }
-  };
-}
 
 // Gestroomlijnde sportwagen (raceauto voor de Ronde van Pinewood):
 // zijprofiel als vorm, in de breedte geëxtrudeerd met afgeronde randen
