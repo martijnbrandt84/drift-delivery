@@ -497,13 +497,19 @@ function buildSingleBridgeFromCurve(curve, isClosed, uCenter, uHalfSpan, elevFn,
     });
     bridgeGroup.add(seg);
 
-    // Borstwering ook als botsrand, zodat je niet zomaar van de brug af rijdt
-    if (i % 3 === 1) {
-      const mx = (s0.x + s1.x) * 0.5;
-      const mz = (s0.z + s1.z) * 0.5;
-      [-1, 1].forEach((side) => {
-        hardColliders.push({ x: mx + s0.nx * side * (halfWidth + 0.55), z: mz + s0.nz * side * (halfWidth + 0.55), r: 0.55 });
-      });
+    // Borstwering als doorlopende botsrand (om de ~1 m), alleen voor wie óp het dek rijdt:
+    // zo rijd je niet meer door de muurtjes heen, en wie onder de brug door het water rijdt merkt er niets van
+    {
+      const n = Math.max(1, Math.ceil(horizLen / 1.0));
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n;
+        const px = s0.x + dx * t;
+        const pz = s0.z + dz * t;
+        const py = s0.y + dy * t;
+        [-1, 1].forEach((side) => {
+          hardColliders.push({ x: px + s0.nx * side * (halfWidth + 0.5), z: pz + s0.nz * side * (halfWidth + 0.5), r: 0.5, yMin: py - 1.3 });
+        });
+      }
     }
   }
 
@@ -523,6 +529,10 @@ function buildSingleBridgeFromCurve(curve, isClosed, uCenter, uHalfSpan, elevFn,
       pier.add(nose);
     });
     bridgeGroup.add(pier);
+    // pijler als botsrand voor wie onder de brug door rijdt (niet voor het verkeer op het dek)
+    for (let o = -(halfWidth + 1.4); o <= halfWidth + 1.41; o += 1.4) {
+      hardColliders.push({ x: ps.x + ps.nx * o, z: ps.z + ps.nz * o, r: 1.0, yMax: ps.y - 1.2 });
+    }
   });
 
   // Bogen: halve ringen tussen landhoofd/pijlers, zichtbaar aan beide kanten van de brug
@@ -613,6 +623,19 @@ function buildSuspensionBridge(curve, isClosed, uCenter, uHalfSpan, elevFn, brid
     // (wegmarkering wordt door het wegennet zelf over het dek doorgetrokken)
 
     bridgeGroup.add(segHolder);
+    // reling als doorlopende botsrand, alleen voor wie op het dek rijdt
+    {
+      const n = Math.max(1, Math.ceil(horizLen / 1.0));
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n;
+        [-1, 1].forEach((side) => {
+          hardColliders.push({
+            x: s0.x + dx * t + s0.nx * side * (halfWidth + 0.5), z: s0.z + dz * t + s0.nz * side * (halfWidth + 0.5),
+            r: 0.45, yMin: s0.y + dy * t - 1.3
+          });
+        });
+      }
+    }
   }
 
   const tA = Math.round(numSegs * 0.25);

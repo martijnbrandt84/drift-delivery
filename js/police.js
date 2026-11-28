@@ -444,6 +444,7 @@ export function updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState) {
       let nz = pos.z + Math.cos(unit.angle) * spd * dt;
       for (let i = 0; i < hardColliders.length; i++) {
         const col = hardColliders[i];
+        if ((col.yMin !== undefined && pos.y < col.yMin) || (col.yMax !== undefined && pos.y > col.yMax)) continue;
         const ddx = nx - col.x;
         const ddz = nz - col.z;
         const minR = 1.6 + col.r;

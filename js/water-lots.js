@@ -62,11 +62,11 @@ export const ruralLots = [
     drivewayStopShort: 14.6, flatElevOffset: -0.1,
     flatBox: { minLX: -34, maxLX: 36, minLZ: -29, maxLZ: 16, blend: 24 }
   },
-  // North Pier: grindplein met viskraam bovenop de duinen aan het oostelijke noordstrand; de pier loopt vanaf het strand de zee in
+  // North Pier: grindplein met viskraam achter de duinen, helemaal aan de oostkant van het noordstrand; de pier loopt vanaf het strand de zee in
   {
-    netSamples: ringSamples, near: [38, -261], outward: true, dist: 18.0, type: 'pier', name: 'NORTH PIER', yawOff: 0,
-    drivewayStopShort: 8.5, flatElevOffset: -0.1,
-    flatBox: { minLX: -14, maxLX: 14, minLZ: -10.5, maxLZ: 8.5, blend: 10 }
+    netSamples: ringSamples, near: [115, -220], outward: true, dist: 12.0, type: 'pier', name: 'NORTH PIER', yawOff: 0,
+    drivewayStopShort: 6.5, flatElevOffset: -0.1,
+    flatBox: { minLX: -14, maxLX: 14, minLZ: -9, maxLZ: 7, blend: 10 }
   },
   // Pinewood School met basketbalveld, naast het politiebureau (aan de kant van het dorp)
   {

@@ -3,7 +3,7 @@ import {
   scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, christmasGroup, deciduousFoliageObjects
 } from './scene-setup.js';
 import { ruralLots } from './water-lots.js';
-import { hardColliders, registerDestructible } from './demolition.js';
+import { hardColliders, registerDestructible, destructibles } from './demolition.js';
 import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, createParkTree, createSmashableStreetLampAt, createBenchAt } from './town.js';
 import { tagMap } from './map-tags.js';
 import { createPineFast, createDeciduousTreeFast } from './props.js';
@@ -423,50 +423,25 @@ function buildGardenCenter() {
     registerDestructible(cart, p.x, surfaceY, p.z, 0.7, 'small', 4, 'Plant cart');
   }
 
-  // ---- Seizoensplein (rechts van de parkeerplaats) ----
-  // Herfst (de gewone stand): een pompoenmarkt; verdwijnt in de winter
-  const autumnStall = new THREE.Group();
-  g.add(autumnStall);
-  deciduousFoliageObjects.push(autumnStall);
+  // ---- Seizoensplein (rechts van de parkeerplaats; lokaal x 14..34, z -1..14) ----
+  // Het hele jaar staat hier dezelfde marktopstelling: een getrapte houten uitstalling, een houten wagen, een
+  // marktkraam en hoge palen voor lichtjes. In de herfst liggen er pompoenen op, in de winter kerstbomen.
+  const crateMat = makeToonMat(0x9a6a3e);
   const hayMat = makeToonMat(0xd9ac4e);
-  // Pompoenmarkt op het seizoensplein (lokaal x 14..34, z -1..14):
-  //  - achteraan een getrapte houten uitstalling vol pompoenen, geflankeerd door bundels maisstengels
-  //  - rechts een houten wagen met pompoenen, middenin hooibalen met pompoenen en een stro-bed met grote pompoenen
-  //  - vooraan rijen potten herfstchrysanten, een krijtbord met prijzen en het bord PUMPKINS
+  const toW = (lx, lz) => toWorld(lx, lz);
   const addPumpkinAt = (lx, lz, y, sc) => {
-    const p = toWorld(lx, lz);
+    const p = toW(lx, lz);
     gardenPumpkinSpots.push({ x: p.x, z: p.z, y: surfaceY + y, scale: sc });
   };
-  const crateMat = makeToonMat(0x9a6a3e);
-  const strawMat = makeToonMat(0xe3c27a);
-  // getrapte uitstalling (drie treden)
-  [[0, 0.35, 2.4], [1, 0.75, 1.6], [2, 1.15, 0.8]].forEach(([k, top, depth]) => {
+  // getrapte uitstalling (drie treden) achteraan
+  const STEPS = [[0, 0.35, 2.4], [1, 0.75, 1.6], [2, 1.15, 0.8]];
+  STEPS.forEach(([, top, depth]) => {
     const step = createOutlinedMesh(new THREE.BoxGeometry(9.0, 0.4, depth), crateMat, 0.02, false);
-    step.position.set(21.0, top - 0.2, 0.2 + depth / 2 + (2 - k) * 0.0);
-    autumnStall.add(step);
-    for (let x = 17.2; x <= 24.9; x += 0.95) {
-      addPumpkinAt(x + (Math.random() - 0.5) * 0.12, 0.2 + depth - 0.45, top, 0.62 + Math.random() * 0.25);
-    }
+    step.position.set(21.0, top - 0.2, 0.2 + depth / 2);
+    g.add(step);
   });
-  // bundels maisstengels (vastgebonden, licht uitwaaierend)
-  const stalkMat = registerSeasonalMat(0xc9a65a, 0xe8eff4);
-  const tieMat = makeToonMat(0x7a5c3a);
-  [[15.6, 0.9], [26.4, 0.9], [33.0, 1.0], [15.4, 12.2]].forEach(([cx, cz]) => {
-    const shock = new THREE.Group();
-    const cone = createOutlinedMesh(new THREE.ConeGeometry(0.75, 2.6, 9), stalkMat, 0.02, false);
-    cone.position.y = 1.3;
-    shock.add(cone);
-    const top = createOutlinedMesh(new THREE.ConeGeometry(0.35, 0.8, 7), stalkMat, 0.015, false);
-    top.position.y = 2.75;
-    top.rotation.x = Math.PI;
-    shock.add(top);
-    const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.1, 9), tieMat);
-    tie.position.y = 2.2;
-    shock.add(tie);
-    shock.position.set(cx, 0, cz);
-    autumnStall.add(shock);
-  });
-  // houten wagen vol pompoenen
+  // houten wagen
+  const WAGON = { x: 30.2, z: 3.4, rot: -0.25 };
   {
     const wagon = new THREE.Group();
     const bed = createOutlinedMesh(new THREE.BoxGeometry(2.8, 0.16, 1.6), crateMat, 0.02, false);
@@ -483,18 +458,56 @@ function buildGardenCenter() {
       wheel.position.set(ox, 0.4, oz);
       wagon.add(wheel);
     });
-    wagon.position.set(30.2, 0, 3.4);
-    wagon.rotation.y = -0.25;
-    autumnStall.add(wagon);
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-      const ox = -0.85 + i * 0.85;
-      const oz = -0.35 + j * 0.7;
-      const c = Math.cos(-0.25);
-      const sn = Math.sin(-0.25);
-      addPumpkinAt(30.2 + ox * c + oz * sn, 3.4 - ox * sn + oz * c, 0.9, 0.75 + Math.random() * 0.2);
-    }
+    wagon.position.set(WAGON.x, 0, WAGON.z);
+    wagon.rotation.y = WAGON.rot;
+    g.add(wagon);
+    collide(WAGON.x, WAGON.z, 1.4);
   }
-  // hooibalen met pompoenen erop, los over het plein
+  const onWagon = (ox, oz) => {
+    const c2 = Math.cos(WAGON.rot);
+    const s2 = Math.sin(WAGON.rot);
+    return [WAGON.x + ox * c2 + oz * s2, WAGON.z - ox * s2 + oz * c2];
+  };
+  // marktkraam rechtsvoor (toonbank, palen en een schuin dakje)
+  const KRAAM = { x: 31.0, z: 11.2 };
+  {
+    const kraam = new THREE.Group();
+    const counter = createOutlinedMesh(new THREE.BoxGeometry(3.4, 0.95, 1.0), crateMat, 0.02);
+    counter.position.set(0, 0.48, 0.5);
+    kraam.add(counter);
+    [[-1.6, -0.4], [1.6, -0.4], [-1.6, 1.0], [1.6, 1.0]].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), woodDarkMat);
+      post.position.set(px, 1.3, pz);
+      kraam.add(post);
+    });
+    const kRoof = createOutlinedMesh(new THREE.BoxGeometry(3.9, 0.14, 2.2), roofMat, 0.02);
+    kRoof.position.set(0, 2.65, 0.3);
+    kRoof.rotation.x = 0.18;
+    kraam.add(kRoof);
+    kraam.position.set(KRAAM.x, 0.02, KRAAM.z);
+    kraam.rotation.y = Math.PI; // de toonbank naar het plein
+    g.add(kraam);
+    collide(KRAAM.x, KRAAM.z - 0.4, 1.6);
+  }
+  // hoge palen rond het plein (voor de lichtjes in de winter)
+  const LIGHT_RING = [[14.6, -0.4], [24.0, -0.4], [33.4, -0.4], [33.4, 5.5], [33.4, 9.6], [24.0, 12.6], [14.6, 12.6], [14.6, 6.0], [14.6, -0.4]];
+  LIGHT_RING.slice(0, -1).forEach(([px, pz]) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.2, 0.14), woodDarkMat);
+    post.position.set(px, 1.6, pz);
+    g.add(post);
+  });
+
+  // ---- Herfst: gewoon een uitstalling van pompoenen (verdwijnt in de winter) ----
+  const autumnStall = new THREE.Group();
+  g.add(autumnStall);
+  deciduousFoliageObjects.push(autumnStall);
+  STEPS.forEach(([, top, depth]) => {
+    for (let x = 17.2; x <= 24.9; x += 0.95) addPumpkinAt(x + (Math.random() - 0.5) * 0.12, 0.2 + depth - 0.45, top, 0.62 + Math.random() * 0.25);
+  });
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+    const [px, pz] = onWagon(-0.85 + i * 0.85, -0.35 + j * 0.7);
+    addPumpkinAt(px, pz, 0.9, 0.75 + Math.random() * 0.2);
+  }
   [[18.2, 6.6, 0.3], [21.0, 6.4, -0.2], [24.6, 7.0, 0.15]].forEach(([bx, bz, rot]) => {
     const bale = createOutlinedMesh(new THREE.BoxGeometry(1.8, 0.6, 0.9), hayMat, 0.02, false);
     bale.position.set(bx, 0.3, bz);
@@ -503,100 +516,25 @@ function buildGardenCenter() {
     addPumpkinAt(bx - 0.4, bz, 0.6, 0.8 + Math.random() * 0.2);
     addPumpkinAt(bx + 0.45, bz, 0.6, 0.65 + Math.random() * 0.2);
   });
-  // stro-bed met grote pompoenen op de grond
   {
-    const straw = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.08, 14), strawMat);
+    const straw = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.08, 14), makeToonMat(0xe3c27a));
     straw.scale.z = 0.6;
-    straw.position.set(28.4, 0.05, 8.6);
+    straw.position.set(27.4, 0.05, 8.0);
     autumnStall.add(straw);
-    [[27.2, 8.2], [28.4, 9.0], [29.6, 8.4], [28.0, 7.8], [29.0, 9.6]].forEach(([px, pz]) => addPumpkinAt(px, pz, 0.08, 1.15 + Math.random() * 0.3));
+    [[26.2, 7.6], [27.4, 8.4], [28.6, 7.8], [27.0, 7.2], [28.0, 9.0]].forEach(([px, pz]) => addPumpkinAt(px, pz, 0.08, 1.15 + Math.random() * 0.3));
   }
-  // potten met herfstchrysanten langs de voorkant
-  const mumColors = [0xe8741c, 0xf2c230, 0xa3263a, 0xd9661a].map((c) => makeToonMat(c));
-  const mumPot = makeToonMat(0x5a3a2a);
-  for (let x = 16.0; x <= 32.5; x += 1.1) {
-    if (x > 21.0 && x < 27.0) continue; // doorgang door de toegangsboog
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.32, 8), mumPot);
-    pot.position.set(x, 0.16, 11.6);
-    autumnStall.add(pot);
-    const mum = createOutlinedMesh(new THREE.SphereGeometry(0.36, 8, 6), mumColors[Math.floor(Math.random() * 4)], 0.015, false);
-    mum.scale.y = 0.8;
-    mum.position.set(x, 0.55, 11.6);
-    autumnStall.add(mum);
-  }
-  // toegangsboog van hooibalen en maisstengels met pompoenen, midden voor de markt
-  {
-    const arch = new THREE.Group();
-    [-1.9, 1.9].forEach((ox) => {
-      for (let k = 0; k < 3; k++) {
-        const bale = createOutlinedMesh(new THREE.BoxGeometry(0.9, 0.55, 0.9), hayMat, 0.02, false);
-        bale.position.set(ox, 0.28 + k * 0.56, 0);
-        arch.add(bale);
-      }
-      const stalks = createOutlinedMesh(new THREE.ConeGeometry(0.5, 1.6, 8), stalkMat, 0.015, false);
-      stalks.position.set(ox, 2.45, 0);
-      arch.add(stalks);
-    });
-    const beam = createOutlinedMesh(new THREE.BoxGeometry(4.8, 0.28, 0.5), woodDarkMat, 0.02, false);
-    beam.position.set(0, 3.25, 0);
-    arch.add(beam);
-    const archSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.0, 0.5),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture(['FALL MARKET'], '#5e3a22', '#f2c230'), ...SIGN_OPTS, side: THREE.DoubleSide })
-    );
-    archSign.position.set(0, 3.25, 0.27);
-    arch.add(archSign);
-    arch.position.set(24.0, 0, 10.2);
-    autumnStall.add(arch);
-    // pompoenen bovenop de baalstapels
-    addPumpkinAt(22.1, 10.2, 1.68, 0.85);
-    addPumpkinAt(25.9, 10.2, 1.68, 0.85);
-  }
-  // lichtsnoer met warme lampjes en vlaggetjes rondom de markt
-  {
-    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
-    const flagMats = [0xe8741c, 0xf2c230, 0xa3263a, 0x6b8f3a].map((c) => makeToonMat(c));
-    const ring = [[14.6, -0.4], [33.4, -0.4], [33.4, 11.0], [27.0, 11.0], [21.0, 11.0], [14.6, 11.0], [14.6, -0.4]];
-    for (let i = 0; i < ring.length - 1; i++) {
-      const [ax, az] = ring[i];
-      const [bx, bz] = ring[i + 1];
-      if (i === 4) continue; // geen snoer door de toegangsboog
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.6, 0.1), woodDarkMat);
-      post.position.set(ax, 1.3, az);
-      autumnStall.add(post);
-      const len = Math.hypot(bx - ax, bz - az);
-      const n = Math.max(2, Math.round(len / 0.6));
-      for (let k = 0; k <= n; k++) {
-        const t = k / n;
-        const sag = Math.sin(t * Math.PI) * 0.35;
-        const px = ax + (bx - ax) * t;
-        const pz = az + (bz - az) * t;
-        if (k % 2 === 0) {
-          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), bulbMat);
-          bulb.position.set(px, 2.5 - sag, pz);
-          autumnStall.add(bulb);
-        } else {
-          const flag = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 3), flagMats[k % 4]);
-          flag.rotation.x = Math.PI;
-          flag.position.set(px, 2.3 - sag, pz);
-          autumnStall.add(flag);
-        }
-      }
-    }
-  }
-  // uitgesneden pompoenlantaarns met een gezicht dat 's avonds oplicht (op de uitstalling en bij de boog)
+  // pompoenen op de toonbank van de kraam
+  [-1.0, 0, 1.0].forEach((ox) => addPumpkinAt(KRAAM.x - ox, KRAAM.z - 0.5, 0.97, 0.7));
+  // een paar uitgesneden pompoenlantaarns die 's avonds oplichten
   {
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xffb030 });
     const jackMat = makeToonMat(0xe8741c);
-    [[18.0, 2.2, 0.75], [23.8, 2.2, 0.75], [22.3, 10.9, 0], [25.7, 10.9, 0], [31.6, 9.6, 0]].forEach(([jx, jz, jy]) => {
+    [[18.0, 2.2, 0.75], [23.8, 2.2, 0.75], [29.6, 9.4, 0]].forEach(([jx, jz, jy]) => {
       const jack = new THREE.Group();
       const body = createOutlinedMesh(new THREE.SphereGeometry(0.38, 10, 7), jackMat, 0.02, false);
       body.scale.y = 0.8;
       body.position.y = 0.3;
       jack.add(body);
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.16, 5), makeToonMat(0x5b6b2e));
-      stem.position.y = 0.62;
-      jack.add(stem);
       [-0.12, 0.12].forEach((ex) => {
         const eye = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.1, 3), glowMat);
         eye.rotation.x = Math.PI / 2;
@@ -610,129 +548,134 @@ function buildGardenCenter() {
       autumnStall.add(jack);
     });
   }
-  // krijtbord met prijzen
-  {
-    const board = new THREE.Group();
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 320;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#2b3a30';
-    ctx.fillRect(0, 0, 256, 320);
-    ctx.fillStyle = '#f6f2ea';
-    ctx.textAlign = 'center';
-    ctx.font = '800 38px system-ui, sans-serif';
-    ctx.fillText('PUMPKINS', 128, 60);
-    ctx.font = '600 30px system-ui, sans-serif';
-    ctx.fillText('small  $3', 128, 130);
-    ctx.fillText('medium  $6', 128, 180);
-    ctx.fillText('large  $10', 128, 230);
-    ctx.fillStyle = '#e8741c';
-    ctx.fillText('mums  $8', 128, 285);
-    const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.0), new THREE.MeshBasicMaterial({ map: tex, ...SIGN_OPTS }));
-    face.position.set(0, 0.62, 0.2);
-    face.rotation.x = -0.25;
-    board.add(face);
-    const frame = createOutlinedMesh(new THREE.BoxGeometry(0.9, 1.1, 0.06), woodDarkMat, 0.012, false);
-    frame.position.set(0, 0.6, 0.17);
-    frame.rotation.x = -0.25;
-    board.add(frame);
-    const back = createOutlinedMesh(new THREE.BoxGeometry(0.9, 1.1, 0.06), woodDarkMat, 0.012, false);
-    back.position.set(0, 0.6, -0.17);
-    back.rotation.x = 0.25;
-    board.add(back);
-    board.position.set(28.6, 0, 12.4);
-    autumnStall.add(board);
-  }
-  {
-    // vogelverschrikker
-    const sc = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6), woodDarkMat);
-    pole.position.y = 1.1;
-    sc.add(pole);
-    const arms = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.08), woodDarkMat);
-    arms.position.y = 1.6;
-    sc.add(arms);
-    const shirt = createOutlinedMesh(new THREE.BoxGeometry(0.7, 0.8, 0.35), makeToonMat(0xc63b3b), 0.02, false);
-    shirt.position.y = 1.45;
-    sc.add(shirt);
-    const head = createOutlinedMesh(new THREE.SphereGeometry(0.26, 8, 6), makeToonMat(0xe0b75a), 0.02, false);
-    head.position.y = 2.1;
-    sc.add(head);
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.32, 8), makeToonMat(0xb8893a));
-    hat.position.y = 2.4;
-    sc.add(hat);
-    sc.position.set(32.8, 0, 7.4);
-    autumnStall.add(sc);
-  }
-  const pumpkinSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.2, 0.75),
-    new THREE.MeshBasicMaterial({ map: makeSignTexture(['PUMPKINS'], '#e8741c', '#ffffff'), ...SIGN_OPTS, side: THREE.DoubleSide })
-  );
-  pumpkinSign.position.set(24, 1.6, 13.2);
-  autumnStall.add(pumpkinSign);
-  [21.9, 26.1].forEach((px) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 0.12), woodDarkMat);
-    post.position.set(px, 0.8, 13.2);
-    autumnStall.add(post);
-  });
 
-  // Winter: kerstbomenverkoop met rijen bomen in standaards, lichtslingers, een kassahuisje en een bord
-  const winterLot = new THREE.Group();
-  winterLot.position.copy(g.position);
-  winterLot.rotation.copy(g.rotation);
-  christmasGroup.add(winterLot);
-  const pineMat = makeToonMat(0x2f5e3a);
-  const pineDarkMat = makeToonMat(0x244b2f);
+  // ---- Winter: kerstmarkt op dezelfde opstelling ----
+  // (alles in christmasGroup in wereldcoördinaten, alleen zichtbaar in de winterstand)
+  const winterDecor = new THREE.Group();
+  winterDecor.position.copy(g.position);
+  winterDecor.rotation.copy(g.rotation);
+  christmasGroup.add(winterDecor);
+  const pineMats = [makeToonMat(0x2f5e3a), makeToonMat(0x244b2f), makeToonMat(0x3d6e49)];
   const standMat = makeToonMat(0x8a5a36);
-  for (let r = 0; r < 3; r++) {
-    for (let k = 0; k < 7; k++) {
-      const h = 1.6 + Math.random() * 0.9;
-      const tree = createOutlinedMesh(new THREE.ConeGeometry(0.55 + h * 0.12, h, 7), (r + k) % 2 ? pineMat : pineDarkMat, 0.02, false);
-      tree.position.set(16.5 + k * 2.4, 0.2 + h / 2, 1.6 + r * 3.4);
-      winterLot.add(tree);
-      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.2, 6), standMat);
-      stand.position.set(16.5 + k * 2.4, 0.1, 1.6 + r * 3.4);
-      winterLot.add(stand);
+  const snowMat = makeToonMat(0xf2f6fb);
+  // losse kerstbomen in een standaard: elke boom kun je omrijden (alleen in de winter)
+  const sellTree = (lx, lz, h) => {
+    const tree = new THREE.Group();
+    const cone = createOutlinedMesh(new THREE.ConeGeometry(0.45 + h * 0.14, h, 8), pineMats[Math.floor(Math.random() * 3)], 0.02, false);
+    cone.position.y = 0.22 + h / 2;
+    tree.add(cone);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.18 + h * 0.06, h * 0.32, 8), snowMat);
+    cap.position.y = 0.22 + h * 0.86;
+    tree.add(cap);
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.22, 8), standMat);
+    stand.position.y = 0.11;
+    tree.add(stand);
+    const p = toW(lx, lz);
+    tree.position.set(p.x, surfaceY + 0.02, p.z);
+    tree.rotation.y = Math.random() * Math.PI * 2;
+    christmasGroup.add(tree);
+    registerDestructible(tree, p.x, surfaceY + 0.02, p.z, 0.6 + h * 0.08, 'small', 3, 'Christmas tree');
+    destructibles[destructibles.length - 1].season = 'winter';
+  };
+  // op de uitstalling: kleine kerstboompjes in plaats van pompoenen
+  STEPS.forEach(([, top, depth]) => {
+    for (let x = 17.4; x <= 24.8; x += 1.25) {
+      const h = 0.7 + Math.random() * 0.3;
+      const tr = createOutlinedMesh(new THREE.ConeGeometry(0.3, h, 7), pineMats[Math.floor(Math.random() * 3)], 0.015, false);
+      tr.position.set(x, top + h / 2, 0.2 + depth - 0.45);
+      winterDecor.add(tr);
     }
-  }
-  // lichtslinger rondom de verkoop (gekleurde lampjes op paaltjes)
-  const bulbMats = [0xff5a5a, 0xffd75e, 0x6ad1ff, 0x7bea7b].map((col) => new THREE.MeshBasicMaterial({ color: col }));
-  const ring = [[14.6, -0.4], [33.4, -0.4], [33.4, 11.4], [14.6, 11.4], [14.6, -0.4]];
-  for (let i = 0; i < ring.length - 1; i++) {
-    const [ax, az] = ring[i];
-    const [bx, bz] = ring[i + 1];
-    const len = Math.hypot(bx - ax, bz - az);
-    const n = Math.round(len / 0.7);
-    for (let k = 0; k < n; k++) {
-      const t = k / n;
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), bulbMats[k % 4]);
-      bulb.position.set(ax + (bx - ax) * t, 2.0 - Math.sin(t * Math.PI * Math.max(1, Math.round(len / 4))) ** 2 * 0.25, az + (bz - az) * t);
-      winterLot.add(bulb);
-    }
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.1, 0.1), standMat);
-    post.position.set(ax, 1.05, az);
-    winterLot.add(post);
-  }
-  const hut = createOutlinedMesh(new THREE.BoxGeometry(3.2, 2.4, 2.0), makeToonMat(0xb23a2c), 0.03);
-  hut.position.set(31.4, 1.2, 11.9);
-  winterLot.add(hut);
-  const hutRoof = createOutlinedMesh(new THREE.BoxGeometry(3.6, 0.2, 2.5), makeToonMat(0xf2f6fb), 0.02, false);
-  hutRoof.position.set(31.4, 2.5, 11.9);
-  winterLot.add(hutRoof);
-  const treeSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.6, 0.85),
-    new THREE.MeshBasicMaterial({ map: makeSignTexture(['FRESH CHRISTMAS TREES'], '#b23a2c', '#ffffff'), ...SIGN_OPTS, side: THREE.DoubleSide })
-  );
-  treeSign.position.set(22.0, 2.6, 13.4);
-  winterLot.add(treeSign);
-  [19.4, 24.6].forEach((px) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), standMat);
-    post.position.set(px, 1.3, 13.4);
-    winterLot.add(post);
   });
-
+  // op de wagen: ingepakte bomen
+  for (let k = 0; k < 5; k++) {
+    const [px, pz] = onWagon(-1.1 + k * 0.55, 0);
+    const bundle = createOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.26, 1.6, 7), pineMats[k % 3], 0.012, false);
+    bundle.rotation.z = Math.PI / 2;
+    bundle.rotation.y = WAGON.rot + Math.PI / 2;
+    bundle.position.set(px, 1.12, pz);
+    winterDecor.add(bundle);
+  }
+  // rijen kerstbomen op het plein (waar in de herfst de hooibalen liggen)
+  [[17.0, 5.4], [19.6, 5.2], [22.2, 5.5], [24.8, 5.3], [16.8, 8.8], [26.6, 7.2], [27.9, 9.4], [29.4, 6.6]].forEach(([lx, lz]) => sellTree(lx, lz, 1.7 + Math.random() * 0.8));
+  // grote versierde boom bij de ingang van de markt, met een ster
+  {
+    const big = new THREE.Group();
+    [[2.6, 1.0], [2.0, 2.2], [1.3, 3.3]].forEach(([r, y]) => {
+      const tier = createOutlinedMesh(new THREE.ConeGeometry(r, 1.9, 9), pineMats[0], 0.03, false);
+      tier.position.y = y + 0.4;
+      big.add(tier);
+    });
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), new THREE.MeshBasicMaterial({ color: 0xffd75e }));
+    star.position.y = 5.0;
+    big.add(star);
+    const ballCols = [0xd62839, 0xffd75e, 0x6ad1ff, 0xf4f1ea].map((col) => new THREE.MeshBasicMaterial({ color: col }));
+    for (let k = 0; k < 26; k++) {
+      const y = 0.9 + Math.random() * 3.6;
+      const rr = (1 - (y - 0.6) / 4.6) * 2.4 + 0.1;
+      const a2 = Math.random() * Math.PI * 2;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), ballCols[k % 4]);
+      ball.position.set(Math.cos(a2) * rr, y, Math.sin(a2) * rr);
+      big.add(ball);
+    }
+    big.position.set(21.6, 0.02, 9.8);
+    winterDecor.add(big);
+    const p = toW(21.6, 9.8);
+    // de grote boom alleen in de winter een obstakel: een seizoensgebonden, zware 'boom'
+    registerDestructible(big, p.x, surfaceY, p.z, 1.6, 'small', 10, 'Christmas tree');
+    destructibles[destructibles.length - 1].season = 'winter';
+    // (big zit in winterDecor; voor het omvallen gebruikt de botsing de wereldpositie, dus als los object plaatsen)
+    winterDecor.remove(big);
+    big.position.set(p.x, surfaceY + 0.02, p.z);
+    big.rotation.y = lot.yaw;
+    christmasGroup.add(big);
+  }
+  // grote gekleurde kerstlampen tussen de palen
+  {
+    const bulbMats = [0xff4a4a, 0xffd75e, 0x5ac8ff, 0x7bea7b, 0xff9a3a].map((col) => new THREE.MeshBasicMaterial({ color: col }));
+    const bulbGeo = new THREE.SphereGeometry(0.15, 7, 6);
+    for (let i = 0; i < LIGHT_RING.length - 1; i++) {
+      const [ax, az] = LIGHT_RING[i];
+      const [bx, bz] = LIGHT_RING[i + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(3, Math.round(len / 0.75));
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        const sag = Math.sin(t * Math.PI) * 0.55;
+        const bulb = new THREE.Mesh(bulbGeo, bulbMats[(k + i) % 5]);
+        bulb.position.set(ax + (bx - ax) * t, 3.05 - sag, az + (bz - az) * t);
+        winterDecor.add(bulb);
+      }
+    }
+  }
+  // de kraam wordt een chocolademelkkraam met kransen en een bord
+  {
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.0, 0.55),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture(['HOT COCOA'], '#b23a2c', '#ffffff'), ...SIGN_OPTS, side: THREE.DoubleSide })
+    );
+    sign.position.set(KRAAM.x, 2.35, KRAAM.z - 1.25);
+    winterDecor.add(sign);
+    const wreathMat = makeToonMat(0x2f5e3a);
+    const bowMat = new THREE.MeshBasicMaterial({ color: 0xd62839 });
+    [-1.0, 1.0].forEach((ox) => {
+      const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.09, 6, 14), wreathMat);
+      wreath.position.set(KRAAM.x + ox, 1.55, KRAAM.z - 1.25);
+      winterDecor.add(wreath);
+      const bow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), bowMat);
+      bow.position.set(KRAAM.x + ox, 1.3, KRAAM.z - 1.2);
+      winterDecor.add(bow);
+    });
+    const cups = new THREE.MeshBasicMaterial({ color: 0xf4f1ea });
+    [-0.9, -0.5, 0.6, 1.0].forEach((ox) => {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.14, 7), cups);
+      cup.position.set(KRAAM.x + ox, 1.04, KRAAM.z - 0.5);
+      winterDecor.add(cup);
+    });
+    const warm = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.9), warmWindowMat);
+    warm.position.set(KRAAM.x, 1.6, KRAAM.z + 0.38);
+    warm.rotation.y = Math.PI;
+    winterDecor.add(warm);
+  }
   // ---- Natuurlijk bos rond het tuincentrum en tussen het tuincentrum en Pinewood Farm ----
   // Eén doorlopend bosvlak met open plekken; dicht achter en naast het terrein, open naar de weg.
   // Achter de boerderij loopt het bos het perceel op: het blijft alleen weg van wat er echt staat (akkers, erf,

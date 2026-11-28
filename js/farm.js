@@ -877,43 +877,6 @@ function buildFarm(farmLot) {
         pumpkinExtras.push({ x: q.x, z: q.z, y: wy + 0.94, scale: 0.8 + Math.random() * 0.25 });
       }
     }
-    // bord "PUMPKIN PATCH" aan de kant van het erf
-    {
-      const sx = (px0 + px1) / 2;
-      const sz = pz1 + 2.6;
-      const w = toWorld(sx, sz);
-      const y = getTerrainHeight(w.x, w.z);
-      const sign = new THREE.Group();
-      [-1.1, 1.1].forEach((ox) => {
-        const post = createOutlinedMesh(new THREE.BoxGeometry(0.12, 1.8, 0.12), woodDark, 0.012, false);
-        post.position.set(ox, 0.9, 0);
-        sign.add(post);
-      });
-      const c = document.createElement('canvas');
-      c.width = 512;
-      c.height = 128;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#e8741c';
-      ctx.fillRect(0, 0, 512, 128);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 64px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('PUMPKIN PATCH', 256, 68);
-      const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
-      const board = createOutlinedMesh(new THREE.BoxGeometry(2.6, 0.7, 0.08), woodDark, 0.015, false);
-      board.position.y = 1.5;
-      sign.add(board);
-      [-1, 1].forEach((side) => {
-        const face = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.62), new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -4 }));
-        face.position.set(0, 1.5, side * 0.045);
-        if (side < 0) face.rotation.y = Math.PI;
-        sign.add(face);
-      });
-      sign.position.set(w.x, y, w.z);
-      sign.rotation.y = yaw;
-      autumnOnly.add(sign);
-    }
   }
   const scarecrows = L.pumpkinPatch
     ? [...L.scarecrows, [(L.pumpkinPatch[0] + L.pumpkinPatch[1]) / 2 + 2.0, (L.pumpkinPatch[2] + L.pumpkinPatch[3]) / 2]]

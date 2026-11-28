@@ -605,8 +605,11 @@ function animate() {
 
   handleDestructibleImpacts(nextX, nextZ, playerVeh.radius, carState.vx, carState.vz, vStats.mass, true);
 
+  const carY = playerVeh.root.position.y;
   for (let i = 0; i < hardColliders.length; i++) {
     const col = hardColliders[i];
+    // botsranden met een hoogtebereik (brugmuurtjes, pijlers) gelden alleen op die hoogte
+    if ((col.yMin !== undefined && carY < col.yMin) || (col.yMax !== undefined && carY > col.yMax)) continue;
     const dx = nextX - col.x;
     const dz = nextZ - col.z;
     const minDist = playerVeh.radius + col.r;
@@ -834,8 +837,10 @@ function animate() {
 
     handleDestructibleImpacts(cNextX, cNextZ, cop.veh.radius, cop.vx, cop.vz, 1.3, false);
 
+    const copY = cop.veh.root.position.y;
     for (let i = 0; i < hardColliders.length; i++) {
       const col = hardColliders[i];
+      if ((col.yMin !== undefined && copY < col.yMin) || (col.yMax !== undefined && copY > col.yMax)) continue;
       const dx = cNextX - col.x;
       const dz = cNextZ - col.z;
       const minR = 1.7 + col.r;
