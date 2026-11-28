@@ -70,7 +70,7 @@ ruralLots.forEach((lot) => {
     });
     return;
   }
-  if (lot.type === 'motel' || lot.type === 'sawmill' || lot.type === 'fair' || lot.type === 'airfield' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'school' || lot.type === 'garden') return;
+  if (lot.type === 'motel' || lot.type === 'sawmill' || lot.type === 'fair' || lot.type === 'airfield' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'school' || lot.type === 'garden' || lot.type === 'pier') return;
   if (lot.type === 'villa') {
     const stepY = getTerrainHeight(lot.x, lot.z) + 0.16; // onderste trede van het bordes
     [[-2.35, -1.65, 1.15], [2.35, -1.65, 1.15], [-1.75, -1.6, 0.8]].forEach(([lx, lz, sc]) => {
@@ -94,7 +94,7 @@ Object.values(farmDecor).forEach(({ lot: farm, pumpkinRows }) => {
   if (!pumpkinRows) return;
   pumpkinRows.forEach(([x0, x1, rz]) => {
     for (let lx = x0 + 0.6; lx <= x1 - 0.5; lx += 1.25 + Math.random() * 0.7) {
-      if (Math.random() < 0.15) continue;
+      if (Math.random() < 0.4) continue; // een gewoon pompoenveld: hier en daar een pompoen tussen de ranken
       const w = lotLocalToWorld(farm, lx, rz + (Math.random() - 0.5) * 0.6);
       addPumpkin(w.x, w.z, 0.75 + Math.random() * 0.6);
     }

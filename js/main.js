@@ -40,6 +40,7 @@ import { updateHarvest } from './harvest.js';
 import { bindPolicePool, pickPursuers, startPursuit, releaseFromPursuit, markUnitLost, updatePolicePatrol } from './police.js';
 import './school.js';
 import './garden-center.js';
+import './north-pier.js';
 import './touch-controls.js';
 import { flight, planeIsNear, canExitPlane, enterPlane, exitPlane, setFlightKey, updateFlight, setAirfieldNight } from './flight.js';
 

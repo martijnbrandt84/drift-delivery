@@ -872,37 +872,10 @@ function buildFarm(farmLot) {
       scene.add(wagon);
       hardColliders.push({ x: w.x, z: w.z, r: 1.4 });
       // pompoenen op de wagen
-      for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) {
-        const q = toWorld(wx - 0.4 + i * 0.8, wz - 1.1 + j * 0.72);
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+        const q = toWorld(wx - 0.4 + i * 0.8, wz - 0.4 + j * 0.9);
         pumpkinExtras.push({ x: q.x, z: q.z, y: wy + 0.94, scale: 0.8 + Math.random() * 0.25 });
       }
-    }
-    // houten kisten met pompoenen langs de rand van het veld
-    [[px0 + 1.0, pz1 + 1.3], [px0 + 2.4, pz1 + 1.5], [px1 - 1.5, pz1 + 1.3]].forEach(([cx, cz]) => {
-      const w = toWorld(cx, cz);
-      const y = getTerrainHeight(w.x, w.z);
-      const crate = createOutlinedMesh(new THREE.BoxGeometry(1.1, 0.5, 0.9), woodMat, 0.015, false);
-      crate.position.set(w.x, y + 0.25, w.z);
-      crate.rotation.y = yaw + (Math.random() - 0.5) * 0.4;
-      autumnOnly.add(crate);
-      for (let k = 0; k < 2; k++) {
-        const q = toWorld(cx - 0.25 + k * 0.5, cz);
-        pumpkinExtras.push({ x: q.x, z: q.z, y: y + 0.5, scale: 0.7 + Math.random() * 0.2 });
-      }
-    });
-    // hooibalen op de hoeken, één met een paar pompoenen erop
-    [[px1 + 1.3, pz0 + 0.8, 0], [px1 + 1.3, pz0 + 2.3, 0], [px1 + 1.3, pz0 + 1.55, 1.18]].forEach(([hx, hz, ey]) => {
-      const w = toWorld(hx, hz);
-      const bale = createHayBale();
-      const by = getTerrainHeight(w.x, w.z) + 0.64 + ey;
-      bale.position.set(w.x, by, w.z);
-      bale.rotation.y = yaw + Math.PI / 2;
-      scene.add(bale);
-      registerDestructible(bale, w.x, by, w.z, 0.8, 'small', 8, 'Hay bale');
-    });
-    {
-      const q = toWorld(px1 + 1.3, pz0 + 1.55);
-      pumpkinExtras.push({ x: q.x, z: q.z, y: getTerrainHeight(q.x, q.z) + 1.95, scale: 1.0 });
     }
     // bord "PUMPKIN PATCH" aan de kant van het erf
     {

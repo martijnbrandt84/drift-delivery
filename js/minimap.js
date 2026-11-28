@@ -341,6 +341,7 @@ ruralLots.forEach((lot) => {
   if (lot.type === 'police') addLabel('Police station', lot.x, lot.z - 16);
   if (lot.type === 'school') addLabel('School', lot.x, lot.z - 16);
   if (lot.type === 'garden') addLabel('Garden Center', lot.x, lot.z - 18);
+  if (lot.type === 'pier') addLabel('Pier', lot.x, lot.z + 14);
 });
 addLabel('Beach', 0, 352, 'water');
 

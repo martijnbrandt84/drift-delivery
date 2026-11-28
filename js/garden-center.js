@@ -515,7 +515,7 @@ function buildGardenCenter() {
   const mumColors = [0xe8741c, 0xf2c230, 0xa3263a, 0xd9661a].map((c) => makeToonMat(c));
   const mumPot = makeToonMat(0x5a3a2a);
   for (let x = 16.0; x <= 32.5; x += 1.1) {
-    if (x > 21.5 && x < 26.5) continue; // doorgang naar het bord
+    if (x > 21.0 && x < 27.0) continue; // doorgang door de toegangsboog
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.32, 8), mumPot);
     pot.position.set(x, 0.16, 11.6);
     autumnStall.add(pot);
@@ -523,6 +523,92 @@ function buildGardenCenter() {
     mum.scale.y = 0.8;
     mum.position.set(x, 0.55, 11.6);
     autumnStall.add(mum);
+  }
+  // toegangsboog van hooibalen en maisstengels met pompoenen, midden voor de markt
+  {
+    const arch = new THREE.Group();
+    [-1.9, 1.9].forEach((ox) => {
+      for (let k = 0; k < 3; k++) {
+        const bale = createOutlinedMesh(new THREE.BoxGeometry(0.9, 0.55, 0.9), hayMat, 0.02, false);
+        bale.position.set(ox, 0.28 + k * 0.56, 0);
+        arch.add(bale);
+      }
+      const stalks = createOutlinedMesh(new THREE.ConeGeometry(0.5, 1.6, 8), stalkMat, 0.015, false);
+      stalks.position.set(ox, 2.45, 0);
+      arch.add(stalks);
+    });
+    const beam = createOutlinedMesh(new THREE.BoxGeometry(4.8, 0.28, 0.5), woodDarkMat, 0.02, false);
+    beam.position.set(0, 3.25, 0);
+    arch.add(beam);
+    const archSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.0, 0.5),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture(['FALL MARKET'], '#5e3a22', '#f2c230'), ...SIGN_OPTS, side: THREE.DoubleSide })
+    );
+    archSign.position.set(0, 3.25, 0.27);
+    arch.add(archSign);
+    arch.position.set(24.0, 0, 10.2);
+    autumnStall.add(arch);
+    // pompoenen bovenop de baalstapels
+    addPumpkinAt(22.1, 10.2, 1.68, 0.85);
+    addPumpkinAt(25.9, 10.2, 1.68, 0.85);
+  }
+  // lichtsnoer met warme lampjes en vlaggetjes rondom de markt
+  {
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+    const flagMats = [0xe8741c, 0xf2c230, 0xa3263a, 0x6b8f3a].map((c) => makeToonMat(c));
+    const ring = [[14.6, -0.4], [33.4, -0.4], [33.4, 11.0], [27.0, 11.0], [21.0, 11.0], [14.6, 11.0], [14.6, -0.4]];
+    for (let i = 0; i < ring.length - 1; i++) {
+      const [ax, az] = ring[i];
+      const [bx, bz] = ring[i + 1];
+      if (i === 4) continue; // geen snoer door de toegangsboog
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.6, 0.1), woodDarkMat);
+      post.position.set(ax, 1.3, az);
+      autumnStall.add(post);
+      const len = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(2, Math.round(len / 0.6));
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        const sag = Math.sin(t * Math.PI) * 0.35;
+        const px = ax + (bx - ax) * t;
+        const pz = az + (bz - az) * t;
+        if (k % 2 === 0) {
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), bulbMat);
+          bulb.position.set(px, 2.5 - sag, pz);
+          autumnStall.add(bulb);
+        } else {
+          const flag = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 3), flagMats[k % 4]);
+          flag.rotation.x = Math.PI;
+          flag.position.set(px, 2.3 - sag, pz);
+          autumnStall.add(flag);
+        }
+      }
+    }
+  }
+  // uitgesneden pompoenlantaarns met een gezicht dat 's avonds oplicht (op de uitstalling en bij de boog)
+  {
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xffb030 });
+    const jackMat = makeToonMat(0xe8741c);
+    [[18.0, 2.2, 0.75], [23.8, 2.2, 0.75], [22.3, 10.9, 0], [25.7, 10.9, 0], [31.6, 9.6, 0]].forEach(([jx, jz, jy]) => {
+      const jack = new THREE.Group();
+      const body = createOutlinedMesh(new THREE.SphereGeometry(0.38, 10, 7), jackMat, 0.02, false);
+      body.scale.y = 0.8;
+      body.position.y = 0.3;
+      jack.add(body);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.16, 5), makeToonMat(0x5b6b2e));
+      stem.position.y = 0.62;
+      jack.add(stem);
+      [-0.12, 0.12].forEach((ex) => {
+        const eye = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.1, 3), glowMat);
+        eye.rotation.x = Math.PI / 2;
+        eye.position.set(ex, 0.38, 0.33);
+        jack.add(eye);
+      });
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.04), glowMat);
+      mouth.position.set(0, 0.22, 0.35);
+      jack.add(mouth);
+      jack.position.set(jx, jy, jz);
+      autumnStall.add(jack);
+    });
   }
   // krijtbord met prijzen
   {
@@ -556,7 +642,7 @@ function buildGardenCenter() {
     back.position.set(0, 0.6, -0.17);
     back.rotation.x = 0.25;
     board.add(back);
-    board.position.set(23.0, 0, 11.9);
+    board.position.set(28.6, 0, 12.4);
     autumnStall.add(board);
   }
   {
