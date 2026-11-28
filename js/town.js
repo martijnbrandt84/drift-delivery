@@ -247,6 +247,9 @@ function createParkingIslandTree(size = 1.9) {
 //   toWorld(lx, lz) -> {x, z}; (x0, z0)-(x1, z1) is de hartlijn van de heg in lokale coördinaten
 //   baseY: hoogte van de onderkant (getal, of functie (x, z) -> hoogte)
 // =========================================================
+// Paden die vrij moeten blijven van wilde bomen en struiken (punten met straal), bv. de halvemaanoprit van de villa
+export const clearPaths = [];
+
 export function createHedgeRun({ toWorld, yaw, x0, z0, x1, z1, height, thick, mat, baseY, segLen = 2.2 }) {
   const len = Math.hypot(x1 - x0, z1 - z0);
   const n = Math.max(1, Math.round(len / segLen));
@@ -3019,7 +3022,11 @@ function buildVilla(lot) {
     const drive = new THREE.CatmullRomCurve3([
       [20.5, 29.5], [20.5, 24.0], [20.5, 19.5], [19.8, 15.2], [16.2, 11.4], [10.5, 9.5], [3.5, 9.3], [-3.5, 9.3], [-10.5, 9.5], [-16.2, 11.4], [-19.8, 15.2], [-20.5, 19.5], [-20.5, 24.0], [-20.5, 29.5]
     ].map(([px, pz]) => new THREE.Vector3(px, 0, pz)), false, 'centripetal');
-    const DRIVE_HW = 2.0;
+    const DRIVE_HW = 2.5; // 5,0 m: dezelfde maat als bij de andere woonhuizen
+    drive.getSpacedPoints(160).forEach((p) => {
+      const w = at(p.x, p.z);
+      clearPaths.push({ x: w.x, z: w.z, r: DRIVE_HW + 1.6 });
+    });
     // Het grind ligt net op de grond (die langs de inritten al glad afloopt naar de weg); de auto rijdt erover
     const gravelY = (x, z) => Math.max(getTerrainHeight(x, z) + 0.07, getDriveHeightAndWaterState(x, z).height - 0.02);
     {
@@ -3032,7 +3039,7 @@ function buildVilla(lot) {
         const m = getClosestNetworkRoad(w.x, w.z).marginDist;
         if (m < -0.3) continue; // niet over de weg heen
         const tg = drive.getTangentAt(u);
-        const hw = DRIVE_HW + 1.7 * (1 - THREE.MathUtils.smoothstep(m, -0.3, 3.2)); // trechter bij de weg
+        const hw = DRIVE_HW + 1.0 * (1 - THREE.MathUtils.smoothstep(m, -0.3, 3.2)); // trechter bij de weg (zoals bij alle opritten)
         rows.push({ p, nx: -tg.z, nz: tg.x, hw });
       }
       const ACROSS = 6;
@@ -3159,7 +3166,7 @@ function buildVilla(lot) {
       }
     });
     // Hoge geschoren haag langs de weg met twee poorten (stenen pilaren met lantaarns)
-    const gates = [[-23.6, -17.4], [17.4, 23.6]];
+    const gates = [[-24.1, -16.9], [16.9, 24.1]]; // 6,2 m tussen de pilaren: ruim voor de oprit van 5,0 m
     const pillar = (lx) => {
       const p = at(lx, 23.0);
       const pl = createOutlinedMesh(new THREE.BoxGeometry(1.0, 4.4, 1.0), pillarMat, 0.03, false);
@@ -3175,7 +3182,7 @@ function buildVilla(lot) {
     };
     gates.flat().forEach(pillar);
     // Haagdelen: van het linkereinde tot de linkerpoort, tussen de poorten, en van de rechterpoort tot vlak voor de weg
-    [[-28.0, -24.1], [-16.9, 16.9], [24.1, rightEnd]].forEach(([h0, h1]) => {
+    [[-28.0, -24.6], [-16.4, 16.4], [24.6, rightEnd]].forEach(([h0, h1]) => {
       if (h1 - h0 < 0.8) return;
       // strakke bovenkant op padY + 1,8; de onderkant reikt tot onder de grond. Plat te rijden in korte stukken.
       createHedgeRun({

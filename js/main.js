@@ -8,15 +8,16 @@ import { scene, camera, renderer, setAlignedTransform, playerHeadlight, sunLight
 import { WORLD_LIMIT, TOWN_ELEV, WATER_LEVEL, findNearestRoadAnywhere } from './roads.js';
 import { getTerrainHeight, waterMesh, updateWaterWaves } from './terrain.js';
 import { getDriveHeightAndWaterState } from './drive-surface.js';
-import { ruralLots } from './water-lots.js';
+import { ruralLots, driveways } from './water-lots.js';
 import { hardColliders, destructibles, syncInstancedDestructible } from './demolition.js';
 import { dropTireMark, spawnParticle, particlePool, PARTICLE_POOL_SIZE, updateFireflies, updateFallingLeaves } from './effects.js';
 import {
   buildWoodyWagonMesh, buildYellowTaxiMesh, buildPickupTruckMesh, buildPoliceCruiserMesh,
   beamConeGeo, trafficVehicles, parkedCars, policePool, setVehicleLights
 } from './vehicles.js';
-import { chimneySmokes, giantStarMesh, houseWindows, townClockHands } from './town.js';
+import { chimneySmokes, giantStarMesh, houseWindows, townClockHands, clearPaths } from './town.js';
 import { updateWildlife, notifyHorn, hitAnimals, animalAhead } from './wildlife-ai.js';
+import { updateGulls } from './gulls.js';
 import { lighthouseBeamPivot, lighthouseBeamMat } from './scenery.js';
 import { updateMinimap, updateFullMap, toggleFullMap, isFullMapOpen, toggleContours } from './minimap.js';
 import {
@@ -61,9 +62,20 @@ function isInsideLotBox(x, z, lot, margin = 1.0) {
   return lx >= fb.minLX - margin && lx <= fb.maxLX + margin && lz >= fb.minLZ - margin && lz <= fb.maxLZ + margin;
 }
 
+// Op opritten (en een strook ernaast) staan geen wilde bomen of struiken
+function isOnDriveway(x, z) {
+  for (const d of driveways) {
+    const l2 = (d.x2 - d.x1) ** 2 + (d.z2 - d.z1) ** 2;
+    if (l2 <= 0) continue;
+    const t = THREE.MathUtils.clamp(((x - d.x1) * (d.x2 - d.x1) + (z - d.z1) * (d.z2 - d.z1)) / l2, 0, 1);
+    if (Math.hypot(x - (d.x1 + t * (d.x2 - d.x1)), z - (d.z1 + t * (d.z2 - d.z1))) < d.halfWidth + 1.6) return true;
+  }
+  return clearPaths.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < c.r * c.r);
+}
+
 function isInClearedDevelopmentZone(x, z) {
   if (x >= -45.5 && x <= 45.5 && z >= 82.0 && z <= 137.5) return true;
-  return developedLots.some((lot) => isInsideLotBox(x, z, lot, 1.5));
+  return developedLots.some((lot) => isInsideLotBox(x, z, lot, 1.5)) || isOnDriveway(x, z);
 }
 
 function purgeObstructingWildProps() {
@@ -282,6 +294,11 @@ function handleAnimalImpacts(x, z, r, velX, velZ, vehicleKg, isPlane = false, br
   if (brakeTarget) {
     if (brake < 1) brakeTarget.brake(brake);
     return { pushX: a.pushX + c.pushX, pushZ: a.pushZ + c.pushZ };
+  }
+  // een aanvallende beer geeft de auto een flinke duw
+  if (a.shoveX || a.shoveZ) {
+    carState.vx += a.shoveX;
+    carState.vz += a.shoveZ;
   }
   if (isPlane) {
     if (brake < 1) flight.speed *= brake;
@@ -819,6 +836,7 @@ function animate() {
   const px = playerVeh.root.position.x;
   const pz = playerVeh.root.position.z;
   updateWildlife(dt, elapsed, px, pz, flight.active ? 0 : totalSpeed);
+  updateGulls(dt, elapsed, px, pz, flight.active ? 0 : totalSpeed);
 
   // --- 3. Burgerverkeer ---
   trafficVehicles.forEach((tv) => {

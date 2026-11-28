@@ -57,6 +57,15 @@ ruralLots.forEach((lot, i) => {
   const side = i % 2 ? 1 : -1;
   let x = lot.roadX + fx * 2.4 - fz * side * 3.6;
   let z = lot.roadZ + fz * 2.4 + fx * side * 3.6;
+  if (lot.type === 'villa') {
+    // bij de ingang (de rechterpoort), buiten de haag naast de inrit
+    const c = Math.cos(lot.yaw);
+    const s = Math.sin(lot.yaw);
+    const lx = 25.6;
+    const lz = 25.0 - 9.5; // villaframe ligt 9,5 m achter het perceelmidden
+    x = lot.x + lx * c + lz * s;
+    z = lot.z - lx * s + lz * c;
+  }
   if (getClosestNetworkRoad(x, z).marginDist < 0.6) {
     x += fx * 1.2;
     z += fz * 1.2;

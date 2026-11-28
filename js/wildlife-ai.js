@@ -6,8 +6,8 @@ import { isInsideTownFootprint } from './props.js';
 import { MOOSE_LAKE, ISLAND_CENTER, getIslandPolar, getCoastRadius } from './landscape.js';
 import { hardColliders, destructibles } from './demolition.js';
 import { sound } from './audio.js';
-import { ANIMAL_MASS, startKnock, updateKnock } from './animal-knock.js';
-import { turkeys, deerList, foxes, ducks, foxDarkMat, beakYellowMat, darkHoofMat } from './wildlife.js';
+import { ANIMAL_MASS, KNOCK_STYLE, startKnock, updateKnock } from './animal-knock.js';
+import { turkeys, deerList, foxes, ducks, chickens, foxDarkMat, beakYellowMat, darkHoofMat } from './wildlife.js';
 
 // =========================================================
 // DIEREN-GEDRAG: lopende poten, wegen/gebouwen/water mijden,
@@ -279,7 +279,7 @@ function createEagle() {
 
 // ---------- Plaatsen ----------
 const moose = [];
-for (let i = 0; i < 4; i++) {
+for (let i = 0; i < 2; i++) { // eland: zeldzaam
   for (let t = 0; t < 80; t++) {
     const ang = Math.random() * Math.PI * 2;
     const rr = MOOSE_LAKE.r * (0.75 + Math.random() * 0.45);
@@ -301,7 +301,7 @@ for (let i = 0; i < 4; i++) {
 const squirrels = [];
 {
   const candidates = destructibles.filter((d) => d.kind === 'tree' && !d.instRefs && d.mesh && d.mesh.parent);
-  for (let i = 0; i < 16 && candidates.length; i++) {
+  for (let i = 0; i < 24 && candidates.length; i++) { // eekhoorns: heel algemeen
     const tree = candidates[Math.floor(Math.random() * candidates.length)];
     const sq = createSquirrel();
     const a = Math.random() * Math.PI * 2;
@@ -356,9 +356,11 @@ const SPEC = {
   fox: { walk: 2.8, run: 7.0, bodyR: 0.4, roam: 14, stride: 8, flee: 13 },
   raccoon: { walk: 1.8, run: 5.0, bodyR: 0.35, roam: 10, stride: 10, flee: 11 },
   beaver: { walk: 1.1, run: 3.5, bodyR: 0.4, roam: 8, stride: 10, flee: 10, wader: true },
-  moose: { walk: 1.2, run: 4.2, bodyR: 1.0, roam: 12, stride: 2.4, flee: 12, wader: true }
+  moose: { walk: 1.2, run: 4.2, bodyR: 1.0, roam: 12, stride: 2.4, flee: 12, wader: true },
+  chicken: { walk: 0.7, run: 5.2, bodyR: 0.22, roam: 6, stride: 14, flee: 8 }
 };
 turkeys.forEach((a) => initAnimal(a, { ...SPEC.turkey, spec: SPEC.turkey }));
+chickens.forEach((a) => initAnimal(a, { ...SPEC.chicken, spec: SPEC.chicken }));
 deerList.forEach((a) => initAnimal(a, { ...SPEC[a.species], spec: SPEC[a.species], crossTimer: 20 + Math.random() * 60 }));
 foxes.forEach((a) => initAnimal(a, { ...SPEC[a.species], spec: SPEC[a.species] }));
 moose.forEach((a) => initAnimal(a, { ...SPEC.moose, spec: SPEC.moose, walking: false, bobScale: 0.5 }));
@@ -390,7 +392,7 @@ function tryStartCrossing(d, px, pz) {
 // =========================================================
 // AANRIJDEN (zie animal-knock.js). Geeft de remfactor en een eventuele terugduw voor het voertuig terug.
 // =========================================================
-const ANIMAL_NAME = { turkey: 'Turkey', fox: 'Fox', raccoon: 'Raccoon', beaver: 'Beaver', deer: 'Deer', bear: 'Bear', moose: 'Moose' };
+const ANIMAL_NAME = { chicken: 'Chicken', turkey: 'Turkey', fox: 'Fox', raccoon: 'Raccoon', beaver: 'Beaver', deer: 'Deer', bear: 'Bear', moose: 'Moose' };
 // Staat er een dier op de weg vlak voor een voertuig? (verkeer en politie remmen dan af)
 export function animalAhead(x, z, fx, fz, range, halfW) {
   for (let i = 0; i < landAnimals.length; i++) {
@@ -405,8 +407,19 @@ export function animalAhead(x, z, fx, fz, range, halfW) {
 }
 
 export function hitAnimals(x, z, r, velX, velZ, vehicleKg) {
-  const out = { brake: 1, pushX: 0, pushZ: 0, hit: null };
+  const out = { brake: 1, pushX: 0, pushZ: 0, shoveX: 0, shoveZ: 0, hit: null };
   const speed = Math.hypot(velX, velZ);
+  // eekhoorns op de grond (niet als ze al in de boom zitten)
+  if (speed > 2.5) {
+    for (let i = 0; i < squirrels.length; i++) {
+      const s = squirrels[i];
+      if (s.knock || (s.state !== 'ground' && s.state !== 'run')) continue;
+      const p = s.root.position;
+      if ((p.x - x) ** 2 + (p.z - z) ** 2 > (r + 0.3) ** 2) continue;
+      startKnock(s, 0.5, velX, velZ, vehicleKg, 'tumble');
+      out.hit = out.hit || 'Squirrel';
+    }
+  }
   for (let i = 0; i < landAnimals.length; i++) {
     const a = landAnimals[i];
     if (a.knock) continue;
@@ -417,10 +430,25 @@ export function hitAnimals(x, z, r, velX, velZ, vehicleKg) {
     if (dx * dx + dz * dz > reach * reach) continue;
     const dist = Math.hypot(dx, dz) || 0.001;
     const mass = ANIMAL_MASS[a.species] ?? 40;
+    if (a.charging) {
+      // een aanvallende beer rammt de auto weg (en valt zelf niet om)
+      const overlap = reach - dist;
+      out.pushX -= (dx / dist) * overlap;
+      out.pushZ -= (dz / dist) * overlap;
+      out.shoveX -= (dx / dist) * 9;
+      out.shoveZ -= (dz / dist) * 9;
+      out.hit = out.hit || 'Bear attack';
+      a.charging = false;
+      a.rage = 0.4; // na de klap nog even blijven staan
+      sound.playGrowl();
+      continue;
+    }
     if (speed > 2.5) {
-      out.brake *= startKnock(a, mass, velX, velZ, vehicleKg);
+      out.brake *= startKnock(a, mass, velX, velZ, vehicleKg, KNOCK_STYLE[a.species] || 'fall');
       out.hit = ANIMAL_NAME[a.species] || 'Animal';
       a.crossing = null;
+      if (a.species === 'turkey') sound.playTurkeyGobble();
+      if (a.species === 'bear' || a.species === 'moose') sound.playGrowl();
     } else {
       // langzaam ertegenaan: een licht dier stapt opzij, een zwaar dier houdt de auto tegen
       const overlap = reach - dist;
@@ -435,6 +463,116 @@ export function hitAnimals(x, z, r, velX, velZ, vehicleKg) {
     }
   }
   return out;
+}
+
+// Houding tijdens het aanrijden: trappelende poten, klapwiekende vleugels
+function knockPose(a, dt) {
+  const k = a.knock;
+  a.cycle = (a.cycle || 0) + dt * (k.style === 'flutter' ? 30 : 20);
+  const kick = k.phase === 'up' ? 0 : k.style === 'stagger' ? 0.35 : 0.9;
+  if (a.legs) a.legs.forEach((l, i) => { l.pivot.rotation.x = Math.sin(a.cycle + i * 1.7) * kick * l.sign; });
+  if (a.species === 'turkey' || a.species === 'chicken') {
+    const flap = Math.sin(a.cycle) * 1.1;
+    a.leftWing.rotation.z = flap;
+    a.rightWing.rotation.z = -flap;
+  }
+  if (a.bodyGroup) a.bodyGroup.position.y = 0;
+}
+
+// Wat een dier doet als het weer op zijn poten staat
+function afterKnock(a, px, pz) {
+  const p = a.root.position;
+  const away = angleTo(px, pz, p.x, p.z);
+  a.root.rotation.y = a.angle = away;
+  a.dash = 0;
+  a.bound = 0;
+  if (a.species === 'bear') {
+    // boos: op de achterpoten, brullen en dan de auto aanvallen
+    a.rage = 3.2;
+    a.fear = 0;
+    sound.playGrowl();
+  } else if (a.species === 'moose') {
+    // eland: draait zich naar je toe, stampt met de kop omlaag en loopt daarna weg
+    a.angry = 2.4;
+    a.fear = 0;
+    sound.playGrowl();
+  } else if (a.species === 'turkey') {
+    a.fear = 4 + Math.random();
+    sound.playTurkeyGobble();
+  } else if (a.species === 'chicken') {
+    a.fear = 3 + Math.random();
+    a.dash = 2;
+  } else if (a.species === 'deer') {
+    a.fear = 3.5;
+    a.bound = 3.0; // met grote sprongen weg
+  } else {
+    a.fear = 3.5;
+    a.dash = 2.5; // vos, wasbeer, bever: extra snel weg
+  }
+}
+
+// ---------- Watervogels: opvliegen ----------
+function ensureWings(dk) {
+  if (dk.wings) return;
+  const mat = dk.bodyGroup.children[0]?.material;
+  const size = dk.swan ? 0.55 : 0.3;
+  dk.wings = [-1, 1].map((sd) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(sd * (dk.swan ? 0.2 : 0.14), dk.swan ? 0.22 : 0.18, 0);
+    const w = new THREE.Mesh(new THREE.BoxGeometry(size, 0.03, size * 0.6), mat);
+    w.position.x = (sd * size) / 2;
+    pivot.add(w);
+    pivot.visible = false;
+    dk.bodyGroup.add(pivot);
+    return { pivot, sd };
+  });
+}
+function isOpenWater(x, z) {
+  return getTerrainHeight(x, z) < WATER_LEVEL - 0.35;
+}
+function startWaterTakeoff(dk, px, pz) {
+  ensureWings(dk);
+  const p = dk.root.position;
+  let ang = Math.atan2(p.x - px, p.z - pz);
+  // landingsplek: weg van de auto, op open water (anders terug naar het eigen plekje)
+  const dist = dk.swan ? 14 + Math.random() * 8 : 25 + Math.random() * 25;
+  let tx = dk.centerX;
+  let tz = dk.centerZ;
+  for (let k = 0; k < 12; k++) {
+    const a = ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.35;
+    const x = p.x + Math.sin(a) * dist;
+    const z = p.z + Math.cos(a) * dist;
+    if (isOpenWater(x, z) && isOpenWater((x + p.x) / 2, (z + p.z) / 2)) { tx = x; tz = z; ang = a; break; }
+  }
+  dk.fly = { sx: p.x, sz: p.z, tx, tz, t: 0, dur: dk.swan ? 3.2 : 3.6, peak: dk.swan ? 0.6 : 7 + Math.random() * 4 };
+  dk.wings.forEach((w) => { w.pivot.visible = true; });
+  dk.root.rotation.y = ang;
+}
+function updateWaterFlight(dk, dt, elapsed) {
+  const f = dk.fly;
+  f.t += dt;
+  const u = Math.min(1, f.t / f.dur);
+  const e = u * u * (3 - 2 * u);
+  const x = f.sx + (f.tx - f.sx) * e;
+  const z = f.sz + (f.tz - f.sz) * e;
+  // eend: boog door de lucht; zwaan: rent over het water en komt maar net los
+  const h = Math.sin(u * Math.PI) * f.peak;
+  dk.root.position.set(x, WATER_LEVEL + 0.06 + h, z);
+  dk.root.rotation.x = dk.swan ? -0.15 : -0.25 * Math.cos(u * Math.PI);
+  const flap = Math.sin(elapsed * (dk.swan ? 16 : 24)) * 0.9;
+  dk.wings.forEach((w) => { w.pivot.rotation.z = w.sd * flap; });
+  if (dk.swan && u < 0.8) {
+    // pootjes die over het water rennen: kleine spatjes
+    dk.bodyGroup.position.y = Math.abs(Math.sin(elapsed * 18)) * 0.05;
+  }
+  if (u >= 1) {
+    dk.fly = null;
+    dk.root.rotation.x = 0;
+    dk.wings.forEach((w) => { w.pivot.visible = false; });
+    // het nieuwe plekje wordt het middelpunt van het rondje dobberen
+    dk.centerX = x - Math.cos(dk.orbitAng ?? 0) * dk.orbitR;
+    dk.centerZ = z - Math.sin(dk.orbitAng ?? 0) * dk.orbitR;
+  }
 }
 
 // =========================================================
@@ -457,15 +595,58 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     if (dist > 175) continue;
     a.timer -= dt;
 
-    // --- Aangereden: vallen, uitglijden, opkrabbelen en daarna wegrennen ---
+    // --- Aangereden: elke soort op zijn eigen manier (zie animal-knock.js) ---
     if (a.knock) {
       if (updateKnock(a, a.root, dt)) {
-        animateGait(a, 0, dt, elapsed, a.stride);
+        knockPose(a, dt);
         continue;
       }
-      a.fear = a.species === 'bear' ? 0 : 2.5 + Math.random();
-      a.angle = angleTo(px, pz, p.x, p.z);
+      afterKnock(a, px, pz);
+    }
+    // --- Boze beer: op de achterpoten, dan aanvallen ---
+    if (a.rage > 0) {
+      a.rage -= dt;
+      const toCar = angleTo(p.x, p.z, px, pz);
+      if (a.rage > 2.0) {
+        a.angle = turnTowards(a.angle, toCar, 6 * dt);
+        if (a.bodyGroup) a.bodyGroup.rotation.x = THREE.MathUtils.lerp(a.bodyGroup.rotation.x, -0.9, 6 * dt);
+        a.charging = false;
+        animateGait(a, 0, dt, elapsed, a.stride);
+      } else {
+        if (a.bodyGroup) a.bodyGroup.rotation.x = THREE.MathUtils.lerp(a.bodyGroup.rotation.x, 0, 8 * dt);
+        a.charging = a.rage > 0.1 && dist < 30;
+        if (a.charging) {
+          a.angle = turnTowards(a.angle, toCar, 4 * dt);
+          step(a, a.run * 1.3, dt, true);
+          animateGait(a, a.run * 1.3, dt, elapsed, a.stride);
+        } else animateGait(a, 0, dt, elapsed, a.stride);
+      }
       a.root.rotation.y = a.angle;
+      alignToGround(a);
+      if (a.rage <= 0) {
+        a.charging = false;
+        a.walking = true;
+        a.angle = angleTo(px, pz, p.x, p.z);
+        a.timer = 3;
+      }
+      continue;
+    }
+    // --- Boze eland: naar je toe gedraaid, kop omlaag, stampen ---
+    if (a.angry > 0) {
+      a.angry -= dt;
+      a.angle = turnTowards(a.angle, angleTo(p.x, p.z, px, pz), 5 * dt);
+      a.root.rotation.y = a.angle;
+      if (a.neckPivot) a.neckPivot.rotation.x = THREE.MathUtils.lerp(a.neckPivot.rotation.x, 0.5, 6 * dt);
+      a.cycle = (a.cycle || 0) + dt * 9;
+      if (a.legs) a.legs.forEach((l, i) => { l.pivot.rotation.x = i < 2 ? Math.max(0, Math.sin(a.cycle + i * Math.PI)) * 0.6 * l.sign : 0; });
+      if (a.bodyGroup) a.bodyGroup.position.y = Math.abs(Math.sin(a.cycle)) * 0.08;
+      alignToGround(a);
+      if (a.angry <= 0) {
+        a.walking = true;
+        a.angle = angleTo(px, pz, p.x, p.z);
+        a.timer = 4;
+      }
+      continue;
     }
 
     // --- Beren: omdraaien en grommen ---
@@ -506,10 +687,18 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     if (a.fear > 0) {
       a.fear -= dt;
       speed = a.run;
+      if (a.dash > 0) {
+        a.dash -= dt;
+        speed = a.run * 1.4;
+      }
       allowRoad = true; // vluchten mag over de weg, liever van de weg af dan blijven staan
       if (!step(a, speed, dt, true)) speed = 0;
       // Spring-effect als de auto vlakbij is
       if (dist < 7 && a.bodyGroup && (a.species === 'deer' || a.species === 'fox')) a.bodyGroup.position.y = 0.4;
+      if (a.bound > 0) {
+        a.bound -= dt;
+        speed = a.run * 1.2;
+      }
     } else if (a.crossing) {
       a.crossing.delay -= dt;
       if (a.crossing.delay <= 0) {
@@ -554,14 +743,20 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     a.root.rotation.y = turnTowards(a.root.rotation.y, a.angle, 8 * dt);
     alignToGround(a);
     animateGait(a, speed, dt, elapsed, a.stride);
+    if (a.bound > 0 && a.bodyGroup) a.bodyGroup.position.y = Math.abs(Math.sin(a.cycle * 0.5)) * 0.9; // hertensprongen
 
     // Kop: grazen bij stilstand, omhoog bij schrik
     if (a.neckPivot && a.species !== 'bear') {
       const target = a.fear > 0 ? -0.15 : speed === 0 ? (a.species === 'moose' ? 0.9 : 0.72) : 0;
       a.neckPivot.rotation.x = THREE.MathUtils.lerp(a.neckPivot.rotation.x, target, 4 * dt);
     }
-    if (a.species === 'turkey') {
-      a.headPivot.rotation.x = speed > 0 && a.fear <= 0 ? Math.max(0, Math.sin(elapsed * 5 + a.cycle)) * 0.55 : 0;
+    if (a.species === 'chicken') {
+      // pikken in de grond bij stilstand, rennend met de kop naar voren
+      a.headPivot.rotation.x = speed === 0 ? Math.max(0, Math.sin(elapsed * 7 + a.phase * 3)) * 1.1 : 0.2;
+      if (a.fear > 0) a.angle += Math.sin(elapsed * 9 + a.phase) * 3 * dt; // zigzaggen
+    }
+    if (a.species === 'turkey' || a.species === 'chicken') {
+      if (a.species === 'turkey') a.headPivot.rotation.x = speed > 0 && a.fear <= 0 ? Math.max(0, Math.sin(elapsed * 5 + a.cycle)) * 0.55 : 0;
       const flap = a.fear > 0 ? Math.sin(elapsed * 28) * 0.7 : 0;
       a.leftWing.rotation.z = flap;
       a.rightWing.rotation.z = -flap;
@@ -570,10 +765,17 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
   }
 
   // --- Eenden en zwanen (dobberen rond hun plekje) ---
+  // Kom je dichtbij (auto of laag vliegend vliegtuig), dan vliegt een eend op naar een andere plek op het water;
+  // een zwaan rent klapwiekend over het water weg en strijkt verderop neer.
   for (let i = 0; i < ducks.length; i++) {
     const dk = ducks[i];
     const distSq = (dk.root.position.x - px) ** 2 + (dk.root.position.z - pz) ** 2;
     if (distSq > 170 * 170) continue;
+    if (!dk.fly && distSq < (dk.swan ? 9 : 7.5) ** 2 && playerSpeed > 1.5) startWaterTakeoff(dk, px, pz);
+    if (dk.fly) {
+      updateWaterFlight(dk, dt, elapsed);
+      continue;
+    }
     if (horn && Math.hypot(dk.root.position.x - horn.x, dk.root.position.z - horn.z) < 30) dk.scared = 2.5;
     const spd = dk.scared > 0 ? 4 : 1;
     if (dk.scared > 0) dk.scared -= dt;
@@ -590,6 +792,12 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     const p = s.root.position;
     const dist = Math.hypot(p.x - px, p.z - pz);
     if (dist > 140) continue;
+    if (s.knock) {
+      // koprol na de aanrijding; daarna als de wiedeweerga de boom in
+      if (updateKnock(s, s.root, dt)) continue;
+      s.state = 'run';
+      s.root.rotation.set(0, s.angle, 0);
+    }
     if (!s.tree.intact || !s.tree.mesh.parent) {
       // Boom omgereden: zoek een nieuwe boom in de buurt
       const near = destructibles.find((d) => d.kind === 'tree' && d.intact && !d.instRefs && d.mesh.parent && Math.hypot(d.x - p.x, d.z - p.z) < 40);

@@ -257,7 +257,7 @@ export const ruralLots = [
 ];
 
 // Vaste opritbreedtes (afspraak):
-//  - 5,0 m  woonhuizen en blokhutten (privé, één auto tegelijk); de villa is met haar poorten een uitzondering (5,6 m)
+//  - 5,0 m  woonhuizen, blokhutten en de villa (privé, één auto tegelijk)
 //  - 6,8 m  publieke bestemmingen: twee auto's kunnen elkaar passeren
 //  - 6,8 m  ook de boerderijen (breder oogde te groot op het erf)
 //  - 8,8 m  groot verkeer: mall en zagerij (vrachtwagens)
@@ -269,7 +269,6 @@ const DRIVEWAY_COLOR = { farm: 0xb8a386, sawmill: 0xc2ab88, fair: 0xc2ab88, airf
 export function drivewayHalfWidth(type) {
   if (DRIVEWAY_WIDE.includes(type)) return 4.4;
   if (DRIVEWAY_PUBLIC.includes(type)) return 3.4;
-  if (type === 'villa') return 2.8;
   return 2.5;
 }
 export const driveways = [];
@@ -348,7 +347,7 @@ ruralLots.forEach((lot) => {
         x2: gx,
         y2: lot.y,
         z2: gz,
-        halfWidth: 2.6,
+        halfWidth: 2.5, // zelfde 5,0 m als de grindstrook van de villa
         asphalt: false,
         noMesh: true
       });

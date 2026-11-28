@@ -8,7 +8,7 @@ import { hardColliders, registerDestructible } from './demolition.js';
 import { getTerrainHeight } from './terrain.js';
 import { spawnParticle } from './effects.js';
 import { tagMap } from './map-tags.js';
-import { ANIMAL_MASS, startKnock, updateKnock } from './animal-knock.js';
+import { ANIMAL_MASS, KNOCK_STYLE, startKnock, updateKnock } from './animal-knock.js';
 import { deciduousFoliageObjects } from './scene-setup.js';
 import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from './island-scenery.js';
 
@@ -1054,7 +1054,7 @@ export function hitCows(x, z, r, velX, velZ, vehicleKg) {
     if (dx * dx + dz * dz > reach * reach) continue;
     const dist = Math.hypot(dx, dz) || 0.001;
     if (speed > 2.5) {
-      out.brake *= startKnock(c, ANIMAL_MASS.cow, velX, velZ, vehicleKg);
+      out.brake *= startKnock(c, ANIMAL_MASS.cow, velX, velZ, vehicleKg, KNOCK_STYLE.cow);
       out.hit = 'Cow';
     }
     // een koe geeft niet mee: de auto wordt teruggeduwd
@@ -1073,7 +1073,13 @@ export function updateCows(px, pz, dt, elapsed) {
     if (distPlayer > 160) continue;
     const b = c.bounds;
     if (c.knock) {
-      if (updateKnock(c, c.mesh, dt)) continue;
+      if (updateKnock(c, c.mesh, dt)) {
+        // de koe schopt met de achterpoten en schudt met de kop
+        const kick = Math.sin(c.knock.age * 18);
+        c.mesh.userData.legs.forEach((leg, i) => { leg.rotation.x = i >= 2 ? Math.max(0, kick) * 0.9 : 0; });
+        c.mesh.userData.head.position.y = 1.35 + Math.sin(c.knock.age * 20) * 0.08;
+        continue;
+      }
       // weer overeind: terug naar lokale coördinaten en wegrennen, binnen de wei
       const o = c.toWorld(0, 0);
       const ax = c.toWorld(1, 0);
@@ -1086,7 +1092,7 @@ export function updateCows(px, pz, dt, elapsed) {
       const away = Math.atan2(pos.x - px, pos.z - pz) - c.yaw;
       c.tx = THREE.MathUtils.clamp(c.lx + Math.sin(away) * 10, b.minX, b.maxX);
       c.tz = THREE.MathUtils.clamp(c.lz + Math.cos(away) * 10, b.minZ, b.maxZ);
-      c.speed = 2.6;
+      c.speed = 3.6; // wegdraven
       c.collider.x = pos.x;
       c.collider.z = pos.z;
     }

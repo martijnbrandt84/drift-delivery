@@ -5,6 +5,7 @@ import { getDistToRivers, getLakeShoreRadius } from './water-lots.js';
 import { getTerrainHeight } from './terrain.js';
 import { isInsideTownFootprint } from './props.js';
 import { MOOSE_LAKE } from './landscape.js';
+import { ruralLots } from './water-lots.js';
 
 // =========================================================
 // DIEREN IN HET WILD: KALKOENEN, HERTEN, VOSSEN,
@@ -14,6 +15,7 @@ export const turkeys = [];
 export const deerList = [];
 export const foxes = [];
 export const ducks = [];
+export const chickens = [];
 
 const turkeyFeatherMat = makeToonMat(0x593724);
 const turkeyTailMat = makeToonMat(0x8c512d);
@@ -510,7 +512,7 @@ function findWaterBankSpot() {
 const turkeyFlockCenters = [
   { x: 116, z: 12 },
   { x: -136, z: -12 },
-  { x: 5, z: 186 }
+  { x: 120, z: 216 } // open plek aan een bosrand, uit de buurt van de school
 ];
 
 turkeyFlockCenters.forEach((fc) => {
@@ -537,7 +539,9 @@ turkeyFlockCenters.forEach((fc) => {
 });
 
 // 2. Herten (9)
-for (let i = 0; i < 16; i++) {
+// Aantallen naar voorkomen: herten algemeen (12), beren zeldzaam (2), vossen territoriaal en schaars (4),
+// wasberen algemeen (5), bevers bij het water (3)
+for (let i = 0; i < 12; i++) {
   const sp = findSafeWildlifeSpot(false, 0.8, 12.0);
   const deer = createCartoonDeer(i % 2 === 0);
   deer.root.position.set(sp.x, sp.y, sp.z);
@@ -556,7 +560,7 @@ for (let i = 0; i < 16; i++) {
 }
 
 // 3. Bosberen (2 — zeldzamer)
-for (let i = 0; i < 4; i++) {
+for (let i = 0; i < 2; i++) {
   const sp = findSafeWildlifeSpot(false, 1.5, 20.0);
   const bear = createForestBear();
   bear.root.position.set(sp.x, sp.y, sp.z);
@@ -575,7 +579,7 @@ for (let i = 0; i < 4; i++) {
 }
 
 // 4. Vossen (5), Wasberen (3 — schaarser) & Bevers (2 — schaarser)
-for (let i = 0; i < 8; i++) {
+for (let i = 0; i < 4; i++) {
   const sp = findSafeWildlifeSpot(false, 0.7, 12.0);
   const fox = createCartoonFox();
   fox.root.position.set(sp.x, sp.y, sp.z);
@@ -592,7 +596,7 @@ for (let i = 0; i < 8; i++) {
   });
 }
 
-for (let i = 0; i < 3; i++) {
+for (let i = 0; i < 5; i++) {
   const sp = i < 2 ? findWaterBankSpot() : findSafeWildlifeSpot(false, 0.5, 7.5);
   const raccoon = createRaccoon();
   raccoon.root.position.set(sp.x, sp.y, sp.z);
@@ -609,7 +613,7 @@ for (let i = 0; i < 3; i++) {
   });
 }
 
-for (let i = 0; i < 2; i++) {
+for (let i = 0; i < 3; i++) {
   const sp = findWaterBankSpot();
   const beaver = createBeaver();
   beaver.root.position.set(sp.x, sp.y, sp.z);
@@ -683,6 +687,7 @@ for (let i = 0; i < 2; i++) {
   scene.add(swan.root);
   ducks.push({
     ...swan,
+    swan: true,
     centerX: sp.x,
     centerZ: sp.z,
     orbitR: 2.5 + Math.random() * 3.5,
@@ -690,4 +695,77 @@ for (let i = 0; i < 2; i++) {
     phase: Math.random() * Math.PI * 2,
     bobPhase: Math.random() * 10
   });
+}
+// ---------- Kippen: scharrelen op het erf van Pinewood Farm (bij het woonhuis, uit de buurt van de oprit) ----------
+const henWhiteMat = makeToonMat(0xf6f1e6);
+const henBrownMat = makeToonMat(0xa8552c);
+const combRedMat = makeToonMat(0xd8262f);
+function createChicken(brown) {
+  const root = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  root.add(bodyGroup);
+  const mat = brown ? henBrownMat : henWhiteMat;
+  const body = createOutlinedMesh(new THREE.SphereGeometry(0.2, 8, 7), mat, 0.018, true, false);
+  body.scale.set(0.9, 0.85, 1.15);
+  body.position.y = 0.34;
+  bodyGroup.add(body);
+  const tail = createOutlinedMesh(new THREE.ConeGeometry(0.09, 0.22, 5), mat, 0.012, false, false);
+  tail.rotation.x = -0.9;
+  tail.position.set(0, 0.48, -0.2);
+  bodyGroup.add(tail);
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.46, 0.16);
+  bodyGroup.add(headPivot);
+  const head = createOutlinedMesh(new THREE.SphereGeometry(0.1, 7, 6), mat, 0.014, false, false);
+  head.position.set(0, 0.08, 0.04);
+  headPivot.add(head);
+  const comb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.08, 0.12), combRedMat);
+  comb.position.set(0, 0.19, 0.04);
+  headPivot.add(comb);
+  const wattle = new THREE.Mesh(new THREE.SphereGeometry(0.035, 5, 4), combRedMat);
+  wattle.position.set(0, 0.0, 0.12);
+  headPivot.add(wattle);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 5), beakYellowMat);
+  beak.rotation.x = Math.PI * 0.5;
+  beak.position.set(0, 0.07, 0.15);
+  headPivot.add(beak);
+  const leftWing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.26), mat);
+  leftWing.position.set(-0.18, 0.36, 0);
+  bodyGroup.add(leftWing);
+  const rightWing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.26), mat);
+  rightWing.position.set(0.18, 0.36, 0);
+  bodyGroup.add(rightWing);
+  const legs = [];
+  [-0.07, 0.07].forEach((lx, k) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(lx, 0.2, 0);
+    bodyGroup.add(pivot);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 4), beakYellowMat);
+    leg.position.y = -0.1;
+    pivot.add(leg);
+    legs.push({ pivot, sign: k === 0 ? 1 : -1 });
+  });
+  return { root, bodyGroup, headPivot, leftWing, rightWing, legs, species: 'chicken' };
+}
+{
+  const farm = ruralLots.find((l) => l.name === 'PINEWOOD FARM');
+  if (farm) {
+    const c = Math.cos(farm.yaw);
+    const s = Math.sin(farm.yaw);
+    // erf: rond (7, -1) lokaal, tussen de oprit en het woonhuis (niet onder de veranda)
+    const hx = farm.x + 7 * c + -1 * s;
+    const hz = farm.z - 7 * s + -1 * c;
+    for (let i = 0; i < 8; i++) {
+      const lx = 7 + (Math.random() - 0.5) * 5;
+      const lz = -1 + (Math.random() - 0.5) * 6;
+      const x = farm.x + lx * c + lz * s;
+      const z = farm.z - lx * s + lz * c;
+      const hen = createChicken(i % 3 === 0);
+      hen.root.position.set(x, getTerrainHeight(x, z), z);
+      const ang = Math.random() * Math.PI * 2;
+      hen.root.rotation.y = ang;
+      scene.add(hen.root);
+      chickens.push({ ...hen, homeX: hx, homeZ: hz, angle: ang, timer: Math.random() * 2, phase: i });
+    }
+  }
 }
