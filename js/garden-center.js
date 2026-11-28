@@ -424,25 +424,141 @@ function buildGardenCenter() {
   }
 
   // ---- Seizoensplein (rechts van de parkeerplaats) ----
-  // Herfst (de gewone stand): pompoenen op hooibalen en een vogelverschrikker; verdwijnt in de winter
+  // Herfst (de gewone stand): een pompoenmarkt; verdwijnt in de winter
   const autumnStall = new THREE.Group();
   g.add(autumnStall);
   deciduousFoliageObjects.push(autumnStall);
   const hayMat = makeToonMat(0xd9ac4e);
-  const pumpkinPile = (x0, z0, w, d) => {
-    const bale = createOutlinedMesh(new THREE.BoxGeometry(w, 0.55, d), hayMat, 0.025, false);
-    bale.position.set(x0 + w / 2, 0.28, z0 + d / 2);
-    autumnStall.add(bale);
-    for (let i = 0; i < Math.floor(w / 1.0); i++) {
-      for (let j = 0; j < Math.floor(d / 1.0); j++) {
-        const p = toWorld(x0 + 0.5 + i * 1.0 + (Math.random() - 0.5) * 0.15, z0 + 0.5 + j * 1.0 + (Math.random() - 0.5) * 0.15);
-        gardenPumpkinSpots.push({ x: p.x, z: p.z, y: surfaceY + 0.56, scale: 0.75 + Math.random() * 0.35 });
-      }
-    }
+  // Pompoenmarkt op het seizoensplein (lokaal x 14..34, z -1..14):
+  //  - achteraan een getrapte houten uitstalling vol pompoenen, geflankeerd door bundels maisstengels
+  //  - rechts een houten wagen met pompoenen, middenin hooibalen met pompoenen en een stro-bed met grote pompoenen
+  //  - vooraan rijen potten herfstchrysanten, een krijtbord met prijzen en het bord PUMPKINS
+  const addPumpkinAt = (lx, lz, y, sc) => {
+    const p = toWorld(lx, lz);
+    gardenPumpkinSpots.push({ x: p.x, z: p.z, y: surfaceY + y, scale: sc });
   };
-  pumpkinPile(16.5, 1.0, 7.5, 3.8);
-  pumpkinPile(25.5, 1.0, 6.0, 3.0);
-  pumpkinPile(17.5, 7.0, 5.0, 2.9);
+  const crateMat = makeToonMat(0x9a6a3e);
+  const strawMat = makeToonMat(0xe3c27a);
+  // getrapte uitstalling (drie treden)
+  [[0, 0.35, 2.4], [1, 0.75, 1.6], [2, 1.15, 0.8]].forEach(([k, top, depth]) => {
+    const step = createOutlinedMesh(new THREE.BoxGeometry(9.0, 0.4, depth), crateMat, 0.02, false);
+    step.position.set(21.0, top - 0.2, 0.2 + depth / 2 + (2 - k) * 0.0);
+    autumnStall.add(step);
+    for (let x = 17.2; x <= 24.9; x += 0.95) {
+      addPumpkinAt(x + (Math.random() - 0.5) * 0.12, 0.2 + depth - 0.45, top, 0.62 + Math.random() * 0.25);
+    }
+  });
+  // bundels maisstengels (vastgebonden, licht uitwaaierend)
+  const stalkMat = registerSeasonalMat(0xc9a65a, 0xe8eff4);
+  const tieMat = makeToonMat(0x7a5c3a);
+  [[15.6, 0.9], [26.4, 0.9], [33.0, 1.0], [15.4, 12.2]].forEach(([cx, cz]) => {
+    const shock = new THREE.Group();
+    const cone = createOutlinedMesh(new THREE.ConeGeometry(0.75, 2.6, 9), stalkMat, 0.02, false);
+    cone.position.y = 1.3;
+    shock.add(cone);
+    const top = createOutlinedMesh(new THREE.ConeGeometry(0.35, 0.8, 7), stalkMat, 0.015, false);
+    top.position.y = 2.75;
+    top.rotation.x = Math.PI;
+    shock.add(top);
+    const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.1, 9), tieMat);
+    tie.position.y = 2.2;
+    shock.add(tie);
+    shock.position.set(cx, 0, cz);
+    autumnStall.add(shock);
+  });
+  // houten wagen vol pompoenen
+  {
+    const wagon = new THREE.Group();
+    const bed = createOutlinedMesh(new THREE.BoxGeometry(2.8, 0.16, 1.6), crateMat, 0.02, false);
+    bed.position.y = 0.82;
+    wagon.add(bed);
+    [-0.8, 0.8].forEach((oz) => {
+      const side = createOutlinedMesh(new THREE.BoxGeometry(2.8, 0.32, 0.08), woodDarkMat, 0.012, false);
+      side.position.set(0, 1.05, oz);
+      wagon.add(side);
+    });
+    [[-1.0, -0.9], [1.0, -0.9], [-1.0, 0.9], [1.0, 0.9]].forEach(([ox, oz]) => {
+      const wheel = createOutlinedMesh(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 12), woodDarkMat, 0.015, false);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(ox, 0.4, oz);
+      wagon.add(wheel);
+    });
+    wagon.position.set(30.2, 0, 3.4);
+    wagon.rotation.y = -0.25;
+    autumnStall.add(wagon);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+      const ox = -0.85 + i * 0.85;
+      const oz = -0.35 + j * 0.7;
+      const c = Math.cos(-0.25);
+      const sn = Math.sin(-0.25);
+      addPumpkinAt(30.2 + ox * c + oz * sn, 3.4 - ox * sn + oz * c, 0.9, 0.75 + Math.random() * 0.2);
+    }
+  }
+  // hooibalen met pompoenen erop, los over het plein
+  [[18.2, 6.6, 0.3], [21.0, 6.4, -0.2], [24.6, 7.0, 0.15]].forEach(([bx, bz, rot]) => {
+    const bale = createOutlinedMesh(new THREE.BoxGeometry(1.8, 0.6, 0.9), hayMat, 0.02, false);
+    bale.position.set(bx, 0.3, bz);
+    bale.rotation.y = rot;
+    autumnStall.add(bale);
+    addPumpkinAt(bx - 0.4, bz, 0.6, 0.8 + Math.random() * 0.2);
+    addPumpkinAt(bx + 0.45, bz, 0.6, 0.65 + Math.random() * 0.2);
+  });
+  // stro-bed met grote pompoenen op de grond
+  {
+    const straw = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.08, 14), strawMat);
+    straw.scale.z = 0.6;
+    straw.position.set(28.4, 0.05, 8.6);
+    autumnStall.add(straw);
+    [[27.2, 8.2], [28.4, 9.0], [29.6, 8.4], [28.0, 7.8], [29.0, 9.6]].forEach(([px, pz]) => addPumpkinAt(px, pz, 0.08, 1.15 + Math.random() * 0.3));
+  }
+  // potten met herfstchrysanten langs de voorkant
+  const mumColors = [0xe8741c, 0xf2c230, 0xa3263a, 0xd9661a].map((c) => makeToonMat(c));
+  const mumPot = makeToonMat(0x5a3a2a);
+  for (let x = 16.0; x <= 32.5; x += 1.1) {
+    if (x > 21.5 && x < 26.5) continue; // doorgang naar het bord
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.32, 8), mumPot);
+    pot.position.set(x, 0.16, 11.6);
+    autumnStall.add(pot);
+    const mum = createOutlinedMesh(new THREE.SphereGeometry(0.36, 8, 6), mumColors[Math.floor(Math.random() * 4)], 0.015, false);
+    mum.scale.y = 0.8;
+    mum.position.set(x, 0.55, 11.6);
+    autumnStall.add(mum);
+  }
+  // krijtbord met prijzen
+  {
+    const board = new THREE.Group();
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 320;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2b3a30';
+    ctx.fillRect(0, 0, 256, 320);
+    ctx.fillStyle = '#f6f2ea';
+    ctx.textAlign = 'center';
+    ctx.font = '800 38px system-ui, sans-serif';
+    ctx.fillText('PUMPKINS', 128, 60);
+    ctx.font = '600 30px system-ui, sans-serif';
+    ctx.fillText('small  $3', 128, 130);
+    ctx.fillText('medium  $6', 128, 180);
+    ctx.fillText('large  $10', 128, 230);
+    ctx.fillStyle = '#e8741c';
+    ctx.fillText('mums  $8', 128, 285);
+    const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.0), new THREE.MeshBasicMaterial({ map: tex, ...SIGN_OPTS }));
+    face.position.set(0, 0.62, 0.2);
+    face.rotation.x = -0.25;
+    board.add(face);
+    const frame = createOutlinedMesh(new THREE.BoxGeometry(0.9, 1.1, 0.06), woodDarkMat, 0.012, false);
+    frame.position.set(0, 0.6, 0.17);
+    frame.rotation.x = -0.25;
+    board.add(frame);
+    const back = createOutlinedMesh(new THREE.BoxGeometry(0.9, 1.1, 0.06), woodDarkMat, 0.012, false);
+    back.position.set(0, 0.6, -0.17);
+    back.rotation.x = 0.25;
+    board.add(back);
+    board.position.set(23.0, 0, 11.9);
+    autumnStall.add(board);
+  }
   {
     // vogelverschrikker
     const sc = new THREE.Group();
@@ -461,7 +577,7 @@ function buildGardenCenter() {
     const hat = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.32, 8), makeToonMat(0xb8893a));
     hat.position.y = 2.4;
     sc.add(hat);
-    sc.position.set(29, 0, 8.6);
+    sc.position.set(32.8, 0, 7.4);
     autumnStall.add(sc);
   }
   const pumpkinSign = new THREE.Mesh(
