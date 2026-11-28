@@ -530,6 +530,21 @@ function buildSawmill(lot) {
   parkedCars.push(truck);
 
   entranceSign(lot, ['TIMBER MILL', 'Sawmill']);
+
+  // De zagerij ligt in het bos: een open houtplaats met bos achter en opzij (luchtig vlak bij de loodsen),
+  // de kant van de weg open
+  plantForestPatch({
+    ...(() => { const c = Math.cos(lot.yaw); const s = Math.sin(lot.yaw); return { cx: lot.x - 18 * s, cz: lot.z - 18 * c }; })(),
+    r: 55, seed: 51, coverage: 0.62, coreGap: 3.0, edgeGap: 5.0,
+    blocked: (x, z) => {
+      if (lotBoxDist(lot, x, z, lot.flatBox, 2.5) === 0) return true;
+      const [lx, lz] = lotLocal(lot, x, z);
+      if (lz > 16 && Math.abs(lx) < 24) return true; // de inrit en het zicht vanaf de weg
+      return ruralLots.some((o) => o !== lot && (o.flatBox ? lotBoxDist(o, x, z, o.flatBox, 6) === 0 : Math.hypot(o.x - x, o.z - z) < 14));
+    },
+    edgeDist: (x, z) => lotBoxDist(lot, x, z),
+    edgeWidth: 10
+  });
 }
 const sawBlades = [];
 
@@ -1079,21 +1094,25 @@ function createGameStand(...args) { return tagMap(createGameStand__build(...args
 // =========================================================
 // KAMPVUUR IN HET BOS BIJ DE UITKIJKTOREN
 // =========================================================
-// Bosje in de driehoek tussen de twee wegen bij de villa (niet vol, wel beschut)
+// Bos rond de villa: in de driehoek bij de wegsplitsing, opzij en achter de villa tot aan de oever van Moose Lake.
+// De tuin, de voortuin en het zicht vanaf de weg blijven vrij; vlak bij de tuin dunt het bos uit.
 function plantVillaJunctionGrove(lot) {
-  const c = Math.cos(lot.yaw);
-  const s = Math.sin(lot.yaw);
-  plantNaturalGrove({
-    toWorld: (lx, lz) => ({ x: lot.x + lx * c + lz * s, z: lot.z - lx * s + lz * c }),
-    roadGap: 4.5,
-    clusters: [
-      [-38, 2, 8, 8, 0.55, 0.8],
-      [-33, -10, 6, 3, 0.6, 1.5],
-      [-45, 11, 4, 2, 0.3, 1.2],
-      [-30.5, -3.5, 4, 4, 0.5, 0.9] // klein groepje naast de garage
-    ],
-    // binnen de driehoek: rechts van de schuine weg (die loopt ongeveer via lx = -50 - 0,6·lz) en vrij van garage en tuin
-    allowed: (lx, lz) => lx > -50 - 0.6 * lz + 6 && !(lx > -27.2 && lz < 15) && lz < 16
+  // tuin + huis + garage + voortuin (lokaal, de villa staat 9,5 m achter het kavelmidden)
+  const garden = { minLX: -31, maxLX: 29, minLZ: -38, maxLZ: 16 };
+  const blocked = (x, z) => {
+    if (lotBoxDist(lot, x, z, garden, 1.5) === 0) return true;
+    const [lx, lz] = lotLocal(lot, x, z);
+    if (lz > 14 && Math.abs(lx) < 34) return true; // zicht vanaf de weg op de villa
+    return ruralLots.some((o) => o !== lot && (o.flatBox ? lotBoxDist(o, x, z, o.flatBox, 6) === 0 : Math.hypot(o.x - x, o.z - z) < 14));
+  };
+  const edgeDist = (x, z) => lotBoxDist(lot, x, z, garden);
+  [[-46, 0, 34, 31, 0.62], [4, -58, 42, 32, 0.6], [40, -20, 30, 33, 0.5]].forEach(([lx, lz, r, seed, coverage]) => {
+    const c = Math.cos(lot.yaw);
+    const s = Math.sin(lot.yaw);
+    plantForestPatch({
+      cx: lot.x + lx * c + lz * s, cz: lot.z - lx * s + lz * c, r, seed, coverage,
+      coreGap: 3.0, edgeGap: 5.0, blocked, edgeDist, edgeWidth: 10
+    });
   });
 }
 {

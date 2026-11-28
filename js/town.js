@@ -242,6 +242,31 @@ function createParkingIslandTree(size = 1.9) {
 // =========================================================
 // STRAATMEUBILAIR (HOEKLANTAARNS, BRANDKRANEN, BANKJES, BAKKEN)
 // =========================================================
+// =========================================================
+// HEGGEN: een heg bestaat uit korte stukken (~2,2 m) die je plat kunt rijden; na een tijdje staan ze weer.
+//   toWorld(lx, lz) -> {x, z}; (x0, z0)-(x1, z1) is de hartlijn van de heg in lokale coördinaten
+//   baseY: hoogte van de onderkant (getal, of functie (x, z) -> hoogte)
+// =========================================================
+export function createHedgeRun({ toWorld, yaw, x0, z0, x1, z1, height, thick, mat, baseY, segLen = 2.2 }) {
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  const n = Math.max(1, Math.round(len / segLen));
+  const sl = len / n;
+  const ang = Math.atan2(z1 - z0, x1 - x0);
+  const geo = new THREE.BoxGeometry(sl + 0.04, height, thick);
+  geo.translate(0, height / 2, 0); // oorsprong onderaan: platrijden drukt hem naar de grond
+  for (let k = 0; k < n; k++) {
+    const t = (k + 0.5) / n;
+    const p = toWorld(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
+    const y = typeof baseY === 'function' ? baseY(p.x, p.z) : baseY;
+    const seg = createOutlinedMesh(geo, mat, 0.03, false);
+    seg.position.set(p.x, y, p.z);
+    seg.rotation.y = yaw - ang;
+    scene.add(seg);
+    registerDestructible(seg, p.x, y, p.z, Math.max(0.7, Math.min(sl, 2.0) * 0.55 + thick * 0.3), 'shrub', 2, 'Hedge');
+    markLastPlanted();
+  }
+}
+
 export function createSmashableStreetLampAt(x, y, z) {
   const g = new THREE.Group();
   const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.1, 0.15, 3.6, 7), streetPostMat, 0.028);
@@ -1804,11 +1829,15 @@ function buildGeneralStore() {
     const grass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, 0.06, d - 0.24), blockLawnMat);
     grass.position.set(cx, 0.28, cz);
     complexGroup.add(grass);
-    // Lage haag in het midden van de strook (0,7 m breed), doorlopend tot de hoek
+    // Lage haag in het midden van de strook (0,7 m breed), doorlopend tot de hoek; plat te rijden
     const along = w > d;
-    const hedge = createOutlinedMesh(new THREE.BoxGeometry(along ? w - 0.3 : 0.7, 0.5, along ? 0.7 : d - 0.3), hedgeMat, 0.025, false);
-    hedge.position.set(cx, 0.55, cz);
-    complexGroup.add(hedge);
+    createHedgeRun({
+      toWorld: (lx, lz) => { const p = rl(lx, lz, yaw); return { x: baseX + p.x, z: baseZ + p.z }; },
+      yaw,
+      x0: along ? x0 + 0.15 : cx, z0: along ? cz : z0 + 0.15,
+      x1: along ? x1 - 0.15 : cx, z1: along ? cz : z1 - 0.15,
+      height: 0.5, thick: 0.7, mat: hedgeMat, baseY: surfaceY + 0.3
+    });
   });
   // Bomen: overal dezelfde regelmaat (~5,6 m), niet op de plek van een lantaarn
   const treeSpots = [
@@ -2010,14 +2039,9 @@ function buildRoadsideDiner() {
     g.add(floor);
     // Lage haag langs de buitenkant (tegen de drive-thru), met een opening aan de voorkant
     const hedgeMat = registerSeasonalMat(0x3f6e3c, 0xe8eff4);
-    const hedge = createOutlinedMesh(new THREE.BoxGeometry(0.7, 0.8, z1 - z0 - 0.4), hedgeMat, 0.025, false);
-    hedge.position.set(x0 + 0.45, 0.56, (z0 + z1) * 0.5);
-    g.add(hedge);
-    const hedgeBack = createOutlinedMesh(new THREE.BoxGeometry(x1 - x0 - 1.0, 0.8, 0.7), hedgeMat, 0.025, false);
-    hedgeBack.position.set((x0 + x1) * 0.5 + 0.3, 0.56, z0 + 0.45);
-    g.add(hedgeBack);
-    for (let z = z0 + 0.5; z <= z1 - 0.4; z += 2.0) collide(x0 + 0.45, z, 0.5);
-    for (let x = x0 + 1.5; x <= x1 - 0.6; x += 2.0) collide(x, z0 + 0.45, 0.5);
+    // (plat te rijden: korte stukken)
+    createHedgeRun({ toWorld, yaw, x0: x0 + 0.45, z0: z0 + 0.2, x1: x0 + 0.45, z1: z1 - 0.2, height: 0.8, thick: 0.7, mat: hedgeMat, baseY: surfaceY + 0.16 });
+    createHedgeRun({ toWorld, yaw, x0: x0 + 0.8, z0: z0 + 0.45, x1: x1 - 0.2, z1: z0 + 0.45, height: 0.8, thick: 0.7, mat: hedgeMat, baseY: surfaceY + 0.16 });
     // Tafeltjes met parasols (los, omrijdbaar)
     const placeTable = (lx, lz, hex) => {
       const t = new THREE.Group();
@@ -2902,13 +2926,7 @@ function createVilla__build() {
     pillow.position.set(cx - 0.95, 0.92, cz);
     g.add(pillow);
   }
-  // Hagen sluiten aan elkaar aan; achter een doorgang van 1,6 m
-  const hedgeTop = 0.75;
-  [[-7.8, backZ - 8.3, 0.8, 9.4], [7.8, backZ - 8.3, 0.8, 9.4], [-4.5, backZ - 12.6, 7.4, 0.8], [4.5, backZ - 12.6, 7.4, 0.8]].forEach(([hx, hz, hw, hd]) => {
-    const hedge = createOutlinedMesh(new THREE.BoxGeometry(hw, 0.9, hd), hedgeMat, 0.03, false);
-    hedge.position.set(hx, hedgeTop, hz);
-    g.add(hedge);
-  });
+  // (de hagen om het zwembad plaatst buildVilla als losse stukken die je plat kunt rijden)
 
   // Fontein midden op het gazon binnen de halvemaanoprit, in de as van de voordeur
   const fz = mainD * 0.5 + 12.9;
@@ -2952,11 +2970,19 @@ function buildVilla(lot) {
     const p = rotateLocal(lx, lz, lot.yaw);
     hardColliders.push({ x: vx + p.x, z: vz + p.z, r: 4.2 });
   });
-  // Zwembad met haag: botsranden zodat je er niet in rijdt
-  [[-3, -12.85], [3, -12.85], [-7.8, -9.5], [-7.8, -14.8], [7.8, -9.5], [7.8, -14.8], [-4.5, -16.85], [4.5, -16.85]].forEach(([lx, lz]) => {
+  // Zwembad: botsranden zodat je er niet in rijdt; de hagen eromheen kun je plat rijden
+  [[-3, -12.85], [3, -12.85]].forEach(([lx, lz]) => {
     const p = rotateLocal(lx, lz, lot.yaw);
     hardColliders.push({ x: vx + p.x, z: vz + p.z, r: 2.1 });
   });
+  {
+    const villaGy = getTerrainHeight(lot.x, lot.z);
+    const toW = (lx, lz) => { const p = rotateLocal(lx, lz, lot.yaw); return { x: vx + p.x, z: vz + p.z }; };
+    const hb = -4.25; // achtergevel (backZ in het villamodel)
+    [[-7.8, hb - 3.6, -7.8, hb - 13.0], [7.8, hb - 3.6, 7.8, hb - 13.0], [-8.2, hb - 12.6, -0.8, hb - 12.6], [0.8, hb - 12.6, 8.2, hb - 12.6]].forEach(([ax, az, bx, bz]) => {
+      createHedgeRun({ toWorld: toW, yaw: lot.yaw, x0: ax, z0: az, x1: bx, z1: bz, height: 0.9, thick: 0.8, mat: hedgeMat, baseY: villaGy + 0.3 });
+    });
+  }
   // Tuinbomen rondom en tuinlantaarns langs de oprijlaan
   const gy = getTerrainHeight(lot.x, lot.z);
   // Gevarieerde tuin: sierbomen rondom en bloeiende en hoge bomen achter
@@ -3151,15 +3177,12 @@ function buildVilla(lot) {
     // Haagdelen: van het linkereinde tot de linkerpoort, tussen de poorten, en van de rechterpoort tot vlak voor de weg
     [[-28.0, -24.1], [-16.9, 16.9], [24.1, rightEnd]].forEach(([h0, h1]) => {
       if (h1 - h0 < 0.8) return;
-      const hm = at((h0 + h1) / 2, 23.0);
-      const hedgeTall = createOutlinedMesh(new THREE.BoxGeometry(h1 - h0, 3.2, 1.1), hedgeMat, 0.035, false);
-      hedgeTall.position.set(hm.x, padY + 1.8 - 1.6, hm.z); // strakke bovenkant; onderkant reikt tot onder de grond
-      hedgeTall.rotation.y = lot.yaw;
-      scene.add(hedgeTall);
-      for (let hx = h0 + 0.3; hx <= h1 - 0.2; hx += 0.6) {
-        const q = at(hx, 23.0);
-        hardColliders.push({ x: q.x, z: q.z, r: 0.55 });
-      }
+      // strakke bovenkant op padY + 1,8; de onderkant reikt tot onder de grond. Plat te rijden in korte stukken.
+      createHedgeRun({
+        toWorld: (lx, lz) => { const q = at(lx, lz); return { x: q.x, z: q.z }; },
+        yaw: lot.yaw, x0: h0, z0: 23.0, x1: h1, z1: 23.0,
+        height: 3.2, thick: 1.1, mat: hedgeMat, baseY: padY + 1.8 - 3.2
+      });
     });
     // Twee solitaire bomen, gespiegeld links en rechts van de fontein
     [['round', -12.0, 18.4, 1.2], ['round', 12.0, 18.4, 1.2]].forEach(([kind, lx, lz, sc]) => {

@@ -236,6 +236,38 @@ function renderForestSpots(spots, planted = false) {
 //   blocked(x, z)  -> true waar geen boom mag staan
 //   edgeDist(x, z) -> afstand tot het dichtstbijzijnde terrein dat vrij blijft (voor de bosrand)
 // =========================================================
+// =========================================================
+// KARAKTER PER GEBIED: niet overal even dicht bebost. Het noordwesten (berg, Timber Trail, zagerij) is echt bos,
+// het oosten en het zuiden zijn open boerenland en kust, rond het dorp is het open. Elk bosvlak (plantForestPatch)
+// neemt deze factor over: >1 dichter en groter, <1 opener met meer open plekken.
+// Ankerpunten [x, z, factor]; daartussen wordt vloeiend gemengd.
+// =========================================================
+const FOREST_CHARACTER = [
+  [-150, -170, 1.3],  // berg en bos in het noordwesten
+  [-200, -40, 1.15],  // rond de zagerij
+  [-120, -290, 0.85], // noordkust bij het motel
+  [60, -250, 0.9],    // noordoostkust
+  [200, -60, 0.8],    // Fox Lake
+  [245, 30, 0.6],     // boerenland van Sunny Acres
+  [140, 80, 0.7],     // kermis, bioscoop, koffie
+  [210, 180, 1.0],    // bos rond Moose Lake
+  [0, 110, 0.4],      // het dorp
+  [40, 250, 0.7],     // vliegveld en het zuiden
+  [-60, 300, 0.6],    // zuidelijk strand
+  [-190, 175, 1.05],  // bos rond het tuincentrum en Pinewood Farm
+  [-300, 60, 0.8]     // westkust
+];
+export function forestCharacter(x, z) {
+  let wSum = 0;
+  let fSum = 0;
+  for (const [ax, az, f] of FOREST_CHARACTER) {
+    const w = Math.exp(-((x - ax) ** 2 + (z - az) ** 2) / (2 * 85 * 85));
+    wSum += w;
+    fSum += w * f;
+  }
+  return wSum > 1e-6 ? fSum / wSum : 0.8;
+}
+
 function hash2(ix, iz, seed) {
   const h = Math.sin(ix * 127.1 + iz * 311.7 + seed * 74.7) * 43758.5453;
   return h - Math.floor(h);
@@ -284,7 +316,8 @@ export function plantForestPatch({
     const z = cz + Math.sin(ang) * rr;
     // bosvlekken uit ruis (twee lagen), naar de buitenrand van het vlak toe zachtjes minder
     const n = valueNoise(x * noiseScale, z * noiseScale, seed) * 0.68 + valueNoise(x * noiseScale * 2.3, z * noiseScale * 2.3, seed + 7) * 0.32;
-    const thr = 1 - coverage;
+    const character = forestCharacter(x, z);
+    const thr = 1 - THREE.MathUtils.clamp(coverage * character, 0.1, 0.85);
     let mask = THREE.MathUtils.smoothstep(n, thr - 0.12, thr + 0.14);
     mask *= 1 - THREE.MathUtils.smoothstep(rr, r * 0.72, r);
     const ed = edgeDist(x, z);
@@ -297,7 +330,7 @@ export function plantForestPatch({
     if (getClosestNetworkRoad(x, z).marginDist < 4.5) continue;
     if (getDistToRivers(x, z) < 4.0) continue;
     if (isInsideTownFootprint(x, z, 6) || isNearAnyDriveway(x, z, 3)) continue;
-    const gap = THREE.MathUtils.lerp(edgeGap, coreGap, mask) * (0.9 + Math.random() * 0.25);
+    const gap = THREE.MathUtils.lerp(edgeGap, coreGap, mask) * (0.9 + Math.random() * 0.25) / Math.sqrt(Math.max(0.5, character));
     if (tooClose(x, z, gap)) continue;
     addToGrid(x, z);
     // rand: jonger, vaker loofboom of struik; kern: groter, vooral dennen
@@ -624,53 +657,21 @@ branchRoads.forEach((road) => {
   signAlong(road.curve, clearDistAlong(road, 24, -1), 1, names);
 });
 
-// Groen rond Pine Coffee
+// Groen rond Pine Coffee: het kioskje ligt aan de rand van het bos, met een luchtige bosrand achter en opzij
 {
   const lot = ruralLots.find((l) => l.type === 'coffee');
   if (lot) {
-    const c = Math.cos(lot.yaw);
-    const sn = Math.sin(lot.yaw);
-    const toWorld = (lx, lz) => ({ x: lot.x + lx * c + lz * sn, z: lot.z - lx * sn + lz * c });
-    // Groene omlijsting: bomen, dennen en struiken rondom (je kunt ze omrijden)
-    const greenery = [
-      // achterkant: struiken direct achter het gebouw, de bomen erachter in plukjes (zie hieronder)
-      [-8.5, -9.6, 's'], [0.5, -9.6, 's'], [5.5, -9.4, 's'],
-      // linkerkant (bij het terras)
-      [-12, -6, 'p'], [-12.5, -1, 'd'], [-12, 4, 'p'], [-10.4, -3.5, 's'], [-10.4, 1.5, 's'], [-10.4, 6.5, 's'],
-      // rechterkant (langs de drive-thru)
-      [9, -6, 'd'], [10.5, -1.5, 'p'], [9, 3, 'd'], [10.5, 7, 'p'], [7.2, -7.5, 's'], [7.2, 0.5, 's'], [7.4, 6, 's']
-    ];
-    greenery.forEach(([lx, lz, kind]) => {
-      const p = toWorld(lx, lz);
-      const y = getTerrainHeight(p.x, p.z);
-      let obj;
-      if (kind === 's') {
-        const sc = 0.65 + Math.random() * 0.5;
-        obj = createShrubFast(sc);
-        obj.position.set(p.x, y, p.z);
-        scene.add(obj);
-        registerDestructible(obj, p.x, y, p.z, Math.max(0.6, 0.85 * sc), 'shrub', 3, 'Shrub');
-      } else if (kind === 'p') {
-        const sc = 0.75 + Math.random() * 0.35;
-        obj = createPineFast(sc);
-        obj.position.set(p.x, y, p.z);
-        obj.rotation.y = Math.random() * Math.PI * 2;
-        scene.add(obj);
-        registerDestructible(obj, p.x, y, p.z, 0.85 * sc, 'tree', 15, 'Pine tree');
-      } else {
-        obj = createParkTree();
-        obj.position.set(p.x, y, p.z);
-        obj.scale.setScalar(1.1 + Math.random() * 0.25);
-        scene.add(obj);
-        registerDestructible(obj, p.x, y, p.z, 0.7, 'tree', 15, 'Tree');
-      }
-      markLastPlanted();
-    });
-    plantNaturalGrove({
-      toWorld,
-      clusters: [[-7, -15, 6, 5, 0.45, 0.8], [6, -15.5, 6, 3, 0.55, 1.4]],
-      makeDeciduous: () => { const t = createParkTree(); t.scale.setScalar(1.05 + Math.random() * 0.3); return t; },
-      allowed: (lx, lz) => lz < -10.8
+    const c0 = { x: lot.x + -14 * Math.sin(lot.yaw), z: lot.z - 14 * Math.cos(lot.yaw) };
+    plantForestPatch({
+      cx: c0.x, cz: c0.z, r: 48, seed: 17, coverage: 0.6, coreGap: 3.0, edgeGap: 5.0,
+      blocked: (x, z) => {
+        if (lotBoxDist(lot, x, z, lot.flatBox, 1.5) === 0) return true;
+        const [lx, lz] = lotLocal(lot, x, z);
+        if (lz > 4 && Math.abs(lx) < 22) return true; // de voorkant en de inrit open
+        return ruralLots.some((o) => o !== lot && o.flatBox && lotBoxDist(o, x, z, o.flatBox, 6) === 0);
+      },
+      edgeDist: (x, z) => lotBoxDist(lot, x, z),
+      edgeWidth: 9
     });
   }
 }

@@ -8,6 +8,7 @@ import { hardColliders, registerDestructible } from './demolition.js';
 import { getTerrainHeight } from './terrain.js';
 import { spawnParticle } from './effects.js';
 import { tagMap } from './map-tags.js';
+import { plantForestPatch, lotBoxDist, lotLocal } from './island-scenery.js';
 
 // =========================================================
 // GROTE AFGELEGEN BOERDERIJ: SCHUUR, DUBBELE SILO, BOERENHUIS,
@@ -967,6 +968,29 @@ function alignCow(c) {
 }
 ruralLots.filter((l) => l.type === 'farm').forEach(buildFarm);
 cows.forEach(alignCow);
+
+// Sunny Acres ligt in een open landschap met bos achter en opzij: bosvlakken met open plekken, die vlak bij
+// de boerderij uitdunnen; de kant van de weg blijft open
+{
+  const farm = ruralLots.find((l) => l.name === 'SUNNY ACRES');
+  if (farm) {
+    const blocked = (x, z) => {
+      if (lotBoxDist(farm, x, z, farm.flatBox, 4) === 0) return true;
+      const [, lz] = lotLocal(farm, x, z);
+      if (lz > farm.flatBox.maxLZ - 2) return true; // de wegkant open
+      return ruralLots.some((o) => o !== farm && (o.flatBox ? lotBoxDist(o, x, z, o.flatBox, 6) === 0 : Math.hypot(o.x - x, o.z - z) < 14));
+    };
+    const edgeDist = (x, z) => lotBoxDist(farm, x, z);
+    [[0, -78, 46, 41, 0.6], [-70, -20, 36, 42, 0.5], [72, -24, 36, 43, 0.55]].forEach(([lx, lz, r, seed, coverage]) => {
+      const c = Math.cos(farm.yaw);
+      const s = Math.sin(farm.yaw);
+      plantForestPatch({
+        cx: farm.x + lx * c + lz * s, cz: farm.z - lx * s + lz * c, r, seed, coverage,
+        coreGap: 3.0, edgeGap: 5.2, blocked, edgeDist, edgeWidth: 14
+      });
+    });
+  }
+}
 
 // Koeien grazen, lopen rustig rond in hun wei en lopen weg als je te dichtbij komt
 export function updateCows(px, pz, dt, elapsed) {
