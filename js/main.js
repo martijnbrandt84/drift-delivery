@@ -13,7 +13,7 @@ import { hardColliders, destructibles, syncInstancedDestructible } from './demol
 import { dropTireMark, spawnParticle, particlePool, PARTICLE_POOL_SIZE, updateFireflies, updateFallingLeaves } from './effects.js';
 import {
   buildWoodyWagonMesh, buildYellowTaxiMesh, buildPickupTruckMesh, buildPoliceCruiserMesh, buildRandomFamilyCar,
-  beamConeGeo, trafficVehicles, parkedCars, policePool, setVehicleLights
+  beamConeGeo, trafficVehicles, parkedCars, policePool, setVehicleLights, updateVehicleMood
 } from './vehicles.js';
 import { chimneySmokes, giantStarMesh, houseWindows, townClockHands, clearPaths, bayMarkers } from './town.js';
 import { updateWildlife, notifyHorn, hitAnimals, animalAhead } from './wildlife-ai.js';
@@ -965,6 +965,21 @@ function animate() {
       }
     }
   });
+
+  // --- 3a. Sfeer bij de voertuigen: remlichten, uitlaatwolkjes, ruitenwissers, stopbord van de schoolbus ---
+  {
+    const raining = weatherIndex === 1;
+    const smoke = (p) => spawnParticle(p.clone(), 'smoke', 0.35);
+    const mood = (veh, spd) => {
+      updateVehicleMood(veh, dt, elapsed, spd, veh.prevSpeed ?? spd, raining, smoke);
+      veh.prevSpeed = spd;
+    };
+    if (!flight.active) mood(playerVeh, totalSpeed);
+    trafficVehicles.forEach((tv) => {
+      if ((tv.veh.root.position.x - px) ** 2 + (tv.veh.root.position.z - pz) ** 2 < 160 * 160) mood(tv.veh, tv.currentSpeed);
+    });
+    parkedCars.forEach((pv) => { if (pv.body.userData.schoolBus) mood(pv, 0); });
+  }
 
   // --- 3b. Politie op patrouille / terug naar de route / garage ---
   updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, handleVehicleImpacts, animalAhead, vehicleAhead);

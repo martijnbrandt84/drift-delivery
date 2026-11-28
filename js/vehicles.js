@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat, pineSnowCapObjects } from './scene-setup.js';
+import { scene, createOutlinedMesh, makeToonMat, pineSnowCapObjects, deciduousFoliageObjects } from './scene-setup.js';
 import {
   TOWN_ELEV, lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, valleyCurve, getValleyBaseElev, getValleyBridgeAtU,
   ringCurve, getRingBaseElev, getRingBridgeAtU, timberTrail, connectorRoads, branchRoads
@@ -60,6 +60,7 @@ function attachTailLights(bodyGroup, y, z, lateralOffset = 0.68) {
     const tl = new THREE.Mesh(tailLightGeo, tailLightGlow);
     tl.position.set(lx, y, z);
     bodyGroup.add(tl);
+    (bodyGroup.userData.tails = bodyGroup.userData.tails || []).push(tl);
   });
 }
 
@@ -234,134 +235,165 @@ export function buildFamilyCarMesh(style = 'sedan', paintHex = 0x6fb7a8, name = 
 }
 
 export function buildWoodyWagonMesh() {
-  // Stationwagen in het nieuwe design, herkenbaar aan de rode lak, de crème cabine en de houten zijpanelen
-  const c = buildCarShell('wagon', makeToonMat(0xd95136), makeToonMat(0xfff3de));
-  const { body, S } = c;
-  const woodMat = makeToonMat(0xba7c45);
+  // De Woody Wagon, vormgegeven met dezelfde zorg als de racewagen: een klassieke houten stationwagen met een
+  // ronde neus en spatborden, een rechtopstaande voorruit, een lang dak tot de achterklep, een rode onderkant,
+  // houten zijpanelen in crème lijstwerk, een donkere glazen opbouw met crème dak en een houten imperiaal.
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const red = makeToonMat(0xd95136);
+  const cream = makeToonMat(0xfff3de);
+  const wood = makeToonMat(0xba7c45);
   const woodDark = makeToonMat(0x8a5a32);
+  const dark = makeToonMat(0x1d1d22);
+  const chrome = makeToonMat(0xc8ccd2);
+  const glassMat = makeToonMat(0x3a5a78);
+
+  // Carrosserie: ronde neus, bolle motorkap, rechte flank en een bijna verticale achterklep
+  const bodyProfile = [
+    [1.98, 0.36], [2.04, 0.6], [1.98, 0.84], [1.7, 1.0], [1.2, 1.08], [0.72, 1.12],
+    [-1.6, 1.14], [-1.9, 1.1], [-1.98, 0.9], [-1.96, 0.36]
+  ];
+  body.add(createOutlinedMesh(extrudeProfile(bodyProfile, 2.14), red, 0.05));
+
+  // Glazen opbouw (donker glas zoals bij de racewagen) en een crème dak erop
+  const glassProfile = [[0.78, 1.08], [0.42, 1.84], [-1.72, 1.88], [-1.9, 1.08]];
+  body.add(createOutlinedMesh(extrudeProfile(glassProfile, 1.84, 0.08), glassMat, 0.045));
+  const roofProfile = [[0.5, 1.82], [-1.76, 1.86], [-1.8, 1.98], [0.4, 1.95]];
+  body.add(createOutlinedMesh(extrudeProfile(roofProfile, 1.94, 0.06), cream, 0.035));
+  // crème stijlen tussen de ruiten (A-stijl vooraan, dan B, C en D)
+  [[0.52, 1.46, 0.2, -0.33], [-0.2, 1.46, 0.16, 0], [-0.98, 1.47, 0.16, 0], [-1.74, 1.47, 0.18, 0]].forEach(([z, y, d, tilt]) => {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.78, d), cream);
+    pil.position.set(0, y, z);
+    pil.rotation.x = tilt;
+    body.add(pil);
+  });
+
+  // Houten zijpanelen met crème lijstwerk (boven, onder en staanders) van het achterportier tot de achterklep
   [-1, 1].forEach((sd) => {
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.34, S.L - 1.4), woodMat);
-    panel.position.set(sd * (S.W / 2 + 0.01), c.yT - 0.27, -0.25);
+    const x = sd * 1.075;
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 2.5), wood);
+    panel.position.set(x, 0.86, -0.62);
     body.add(panel);
-    [0.18, -0.18].forEach((dy) => {
-      const lath = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, S.L - 1.4), woodDark);
-      lath.position.set(sd * (S.W / 2 + 0.02), c.yT - 0.27 + dy, -0.25);
-      body.add(lath);
+    [1.08, 0.64].forEach((y) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 2.56), cream);
+      rail.position.set(x, y, -0.62);
+      body.add(rail);
+    });
+    [-1.86, -1.0, -0.15, 0.62].forEach((z) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.07), cream);
+      post.position.set(x, 0.86, z);
+      body.add(post);
+    });
+    // houtnerf: een paar donkere lijntjes in elk paneel
+    [-1.43, -0.58, 0.24].forEach((z) => {
+      const grain = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.32, 0.03), woodDark);
+      grain.position.set(x, 0.86, z);
+      body.add(grain);
+    });
+    // deurgreep, spiegel en spatbordrand boven de wielen
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.18), chrome);
+    handle.position.set(sd * 1.09, 1.0, 0.4);
+    body.add(handle);
+    const mirror = createOutlinedMesh(new THREE.BoxGeometry(0.2, 0.12, 0.14), chrome, 0.015, false);
+    mirror.position.set(sd * 1.12, 1.2, 0.62);
+    body.add(mirror);
+    [1.22, -1.22].forEach((wz) => {
+      const arch = new THREE.Mesh(new THREE.CircleGeometry(0.58, 14, 0, Math.PI), dark);
+      arch.rotation.y = sd * Math.PI / 2;
+      arch.position.set(sd * 1.082, 0.48, wz);
+      body.add(arch);
     });
   });
-  // dakrek
-  [-1, 1].forEach((sd) => {
-    const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, (c.zf1 - c.zr1) * 0.85), carTrimDark);
-    r.position.set(sd * (S.W / 2 - 0.28), c.yR + 0.05, c.mid);
-    body.add(r);
+
+  // Voorkant: ronde koplampen in de spatborden, een verchroomde grille met spijlen en een bumper
+  const grilleBack = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.34, 0.06), dark);
+  grilleBack.position.set(0, 0.66, 2.03);
+  body.add(grilleBack);
+  [-0.36, -0.18, 0, 0.18, 0.36].forEach((gx) => {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.32, 0.06), chrome);
+    bar.position.set(gx, 0.66, 2.05);
+    body.add(bar);
   });
-  // kerstboom op het dak (alleen in de winter)
+  [2.06, -2.03].forEach((bz) => {
+    const bumper = createOutlinedMesh(new THREE.BoxGeometry(2.2, 0.16, 0.16), chrome, 0.02, false);
+    bumper.position.set(0, 0.42, bz);
+    body.add(bumper);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.03), makeToonMat(0xf4f1e6));
+    plate.position.set(0, bz > 0 ? 0.42 : 0.62, bz + Math.sign(bz) * 0.09);
+    body.add(plate);
+  });
+  // achterklep: houten paneel en een handgreep
+  const gate = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 0.04), wood);
+  gate.position.set(0, 0.86, -1.985);
+  body.add(gate);
+  const gateHandle = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.05), chrome);
+  gateHandle.position.set(0, 0.98, -2.01);
+  body.add(gateHandle);
+
+  // Houten imperiaal op het dak (latten op twee dwarsbalken)
+  [-1.2, 0.0].forEach((z) => {
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.08), dark);
+    cross.position.set(0, 2.02, z);
+    body.add(cross);
+  });
+  [-0.6, -0.2, 0.2, 0.6].forEach((x) => {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 1.5), wood);
+    slat.position.set(x, 2.07, -0.6);
+    body.add(slat);
+  });
+
+  // Surfplank op het imperiaal (buiten de winter) met een sjorband
+  const board = new THREE.Group();
+  const boardMesh = createOutlinedMesh(new THREE.CapsuleGeometry(0.22, 1.9, 4, 10), makeToonMat(0x6fb7a8), 0.02, false);
+  boardMesh.rotation.x = Math.PI / 2;
+  boardMesh.scale.set(1, 1, 0.22);
+  board.add(boardMesh);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 2.1), makeToonMat(0xf4f1ea));
+  stripe.position.y = 0.03;
+  board.add(stripe);
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.06), dark);
+  strap.position.set(0, 0.04, -0.2);
+  board.add(strap);
+  board.position.set(0.15, 2.14, -0.6);
+  body.add(board);
+  deciduousFoliageObjects.push(board); // in de winter weg (dan staat de kerstboom erop)
+  pwWipers(body, 1.12, 0.76, -0.42, 0.44, 0.64);
+  pwExhaust(body, -0.62, 0.38, -2.05);
+  pwSnow(body, 1.8, 2.1, 0, 2.04, -0.62);
+  pwSnow(body, 1.8, 0.9, 0, 1.14, 1.3, -0.08);
+
+  // Kerstboom op het dak (alleen in de winter)
   const roofXmasTree = new THREE.Group();
   const rTreeCone = createOutlinedMesh(new THREE.ConeGeometry(0.68, 2.1, 7), makeToonMat(0x25633d), 0.035, false);
   rTreeCone.rotation.x = -Math.PI / 2;
-  rTreeCone.position.set(0, c.yR + 0.4, -0.1);
+  rTreeCone.position.set(0, 2.42, -0.4);
   roofXmasTree.add(rTreeCone);
   roofXmasTree.visible = false;
   body.add(roofXmasTree);
   pineSnowCapObjects.push(roofXmasTree);
+
+  attachHeadlightBulbs(body, 0.86, 1.92, 0.7);
+  attachHeadlightBeams(body, 1.95, 0.7);
+  attachTailLights(body, 0.9, -1.95, 0.78);
+
+  const { wheels, frontPivots } = buildSteerableWheels(root, [
+    { x: -1.08, y: 0.48, z: 1.22, front: true },
+    { x: 1.08, y: 0.48, z: 1.22, front: true },
+    { x: -1.08, y: 0.48, z: -1.22, front: false },
+    { x: 1.08, y: 0.48, z: -1.22, front: false }
+  ]);
+
   return {
-    root: c.root, body, wheels: c.wheels, frontPivots: c.frontPivots,
+    root, body, wheels, frontPivots,
     name: 'Woody Wagon',
     radius: 1.45, rearAxleZ: -1.22, trackHalfW: 0.98,
     stats: { baseSpeed: 34, maxSpeed: 55, baseAccel: 38, peakAccel: 70, turnRate: 2.65, driftGripMod: 1.0, mass: 1.0 }
   };
 }
 
-export function buildYellowTaxiMesh() {
-  // Gele sedan met een zwart-wit geblokte streep en het taxibordje op het dak
-  const taxiYellow = makeToonMat(0xffbe19);
-  const c = buildCarShell('sedan', taxiYellow);
-  const { body, S } = c;
-  const checkDark = makeToonMat(0x26211e);
-  const checkLight = makeToonMat(0xf6f2ea);
-  [-1, 1].forEach((sd) => {
-    for (let k = 0; k < 14; k++) {
-      for (let row = 0; row < 2; row++) {
-        const sq = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.2), (k + row) % 2 ? checkLight : checkDark);
-        sq.position.set(sd * (S.W / 2 + 0.01), c.yT - 0.33 + row * 0.1, -1.3 + k * 0.2);
-        body.add(sq);
-      }
-    }
-  });
-  const sign = createOutlinedMesh(new THREE.BoxGeometry(0.75, 0.26, 0.34), headLightGlow, 0.03, false, false);
-  sign.position.set(0, c.yR + 0.15, c.mid);
-  body.add(sign);
-  return {
-    root: c.root, body, wheels: c.wheels, frontPivots: c.frontPivots,
-    name: 'Yellow Cab Taxi',
-    radius: 1.45, rearAxleZ: -1.2, trackHalfW: 0.96,
-    stats: { baseSpeed: 37, maxSpeed: 59, baseAccel: 42, peakAccel: 78, turnRate: 2.95, driftGripMod: 0.82, mass: 0.95 }
-  };
-}
 
-export function buildPickupTruckMesh(paintHex = 0x3f78a8, label = 'V8 Pickup') {
-  // Pickup in het nieuwe design: cabine met neus, en een open laadbak met wanden en een klep
-  const truckMat = makeToonMat(paintHex);
-  const c = buildCarShell('pickup', truckMat);
-  const { body, S } = c;
-  const bedLen = c.zr0 - 0.08 - (-c.half);
-  const bedMid = (-c.half + c.zr0 - 0.08) / 2;
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(S.W - 0.26, 0.04, bedLen), carTrimDark);
-  floor.position.set(0, c.yT + 0.01, bedMid);
-  body.add(floor);
-  [-1, 1].forEach((sd) => {
-    const wall = createOutlinedMesh(new THREE.BoxGeometry(0.12, 0.38, bedLen), truckMat, 0.025, false);
-    wall.position.set(sd * (S.W / 2 - 0.06), c.yT + 0.19, bedMid);
-    body.add(wall);
-  });
-  const tailgate = createOutlinedMesh(new THREE.BoxGeometry(S.W, 0.38, 0.1), truckMat, 0.025, false);
-  tailgate.position.set(0, c.yT + 0.19, -c.half + 0.05);
-  body.add(tailgate);
-  const front = createOutlinedMesh(new THREE.BoxGeometry(S.W, 0.38, 0.1), truckMat, 0.025, false);
-  front.position.set(0, c.yT + 0.19, c.zr0 - 0.08);
-  body.add(front);
-  return {
-    root: c.root, body, wheels: c.wheels, frontPivots: c.frontPivots,
-    name: label,
-    radius: 1.6, rearAxleZ: -1.35, trackHalfW: 1.02,
-    stats: { baseSpeed: 35, maxSpeed: 57, baseAccel: 40, peakAccel: 74, turnRate: 2.55, driftGripMod: 0.9, mass: 1.35 }
-  };
-}
 
-export function buildPoliceCruiserMesh() {
-  // Sedan in politiekleuren: zwart met witte deuren en dak, duwstang voor en zwaailichten op het dak
-  const copBlack = makeToonMat(0x23262b);
-  const copWhite = makeToonMat(0xf5f7fa);
-  const c = buildCarShell('sedan', copBlack, copWhite);
-  const { body, S } = c;
-  [-1, 1].forEach((sd) => {
-    const doors = new THREE.Mesh(new THREE.BoxGeometry(0.03, c.yT - c.yB - 0.16, 1.9), copWhite);
-    doors.position.set(sd * (S.W / 2 + 0.005), (c.yB + c.yT) / 2 + 0.04, 0.05);
-    body.add(doors);
-  });
-  const bullbar = createOutlinedMesh(new THREE.BoxGeometry(1.55, 0.55, 0.3), darkPushbarMat, 0.04, false);
-  bullbar.position.set(0, 0.66, c.half + 0.25);
-  body.add(bullbar);
-  const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.36), carTrimDark);
-  barBase.position.set(0, c.yR + 0.04, c.mid);
-  body.add(barBase);
-  const redBar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.34), redFlashMat);
-  redBar.position.set(-0.36, c.yR + 0.19, c.mid);
-  body.add(redBar);
-  const blueBar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.34), blueFlashMat);
-  blueBar.position.set(0.36, c.yR + 0.19, c.mid);
-  body.add(blueBar);
-  const sirenLight = new THREE.PointLight(0xff2222, 0, 22);
-  sirenLight.position.set(0, 2.6, 0);
-  c.root.add(sirenLight);
-  return {
-    root: c.root, body, wheels: c.wheels, frontPivots: c.frontPivots, redBar, blueBar, sirenLight,
-    isPoliceModel: true, playerSirenOn: true,
-    name: 'Sheriff Interceptor',
-    radius: 1.55, rearAxleZ: -1.3, trackHalfW: 1.0,
-    stats: { baseSpeed: 39, maxSpeed: 63, baseAccel: 45, peakAccel: 85, turnRate: 2.85, driftGripMod: 0.88, mass: 1.25 }
-  };
-}
 
 // Kleine details voor de grote voertuigen (bus, vrachtwagen, sneeuwploeg, ijscowagen): spiegels, nummerplaten
 // en waar nodig een bumper, zodat ze bij de nieuwe auto's passen zonder hun eigen silhouet te verliezen
@@ -396,48 +428,6 @@ export function buildRandomFamilyCar() {
 }
 
 
-export function buildSchoolBusMesh() {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const busYellow = makeToonMat(0xf5a618);
-
-  const nose = createOutlinedMesh(new THREE.BoxGeometry(2.15, 1.15, 1.45), busYellow, 0.055);
-  nose.position.set(0, 1.05, 2.55);
-  body.add(nose);
-
-  const coach = createOutlinedMesh(new THREE.BoxGeometry(2.45, 2.05, 5.2), busYellow, 0.06);
-  coach.position.set(0, 1.55, -0.65);
-  body.add(coach);
-
-  const frontWin = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.72), warmWindowMat);
-  frontWin.position.set(0, 2.02, 1.98);
-  body.add(frontWin);
-
-  const sideWins = new THREE.Mesh(new THREE.BoxGeometry(2.50, 0.58, 4.2), warmWindowMat);
-  sideWins.position.set(0, 1.95, -0.65);
-  body.add(sideWins);
-
-  attachHeadlightBulbs(body, 0.95, 3.2, 0.78);
-  attachHeadlightBeams(body, 3.2, 0.78);
-  attachTailLights(body, 1.0, -3.15, 0.78);
-
-  addVehicleDetails(body, { frontZ: 3.28, rearZ: -3.25, width: 2.45, plateY: 0.75, mirrorY: 2.0, mirrorZ: 2.2, frontBumperY: 0.55, rearBumperY: 0.6 });
-
-  const { wheels, frontPivots } = buildSteerableWheels(root, [
-    { x: -1.16, y: 0.5, z: 2.1, front: true },
-    { x: 1.16, y: 0.5, z: 2.1, front: true },
-    { x: -1.16, y: 0.5, z: -1.95, front: false },
-    { x: 1.16, y: 0.5, z: -1.95, front: false }
-  ]);
-
-  return {
-    root, body, wheels, frontPivots,
-    name: 'US School Bus',
-    radius: 2.15, rearAxleZ: -1.95, trackHalfW: 1.12,
-    stats: { baseSpeed: 30, maxSpeed: 49, baseAccel: 32, peakAccel: 60, turnRate: 2.15, driftGripMod: 0.85, mass: 2.4 }
-  };
-}
 
 export function buildCargoTruckMesh(cabHex = 0x3a6ea5, trailerHex = 0xf2ece1, label = 'Truck') {
   const root = new THREE.Group();
@@ -649,6 +639,513 @@ function extrudeProfile(points, width, bevel = 0.08) {
   geo.rotateY(-Math.PI / 2);
   geo.translate((width - bevel * 2) * 0.5, 0, 0);
   return geo;
+}
+
+// =========================================================
+// PINEWOOD-ONTWERP VOOR VOERTUIGEN (gedeelde onderdelen)
+// Vorm via uitgewerkte zijprofielen met afgeronde randen (zoals de racewagen), donker glas met gelakt dak,
+// en per voertuig sfeer: opschriften, spullen, sneeuw in de winter, uitlaatwolkjes, remlichten en ruitenwissers.
+// =========================================================
+const pwGlassMat = makeToonMat(0x3a5a78);
+const pwDark = makeToonMat(0x1d1d22);
+const pwChrome = makeToonMat(0xc8ccd2);
+const pwPlate = makeToonMat(0xf4f1e6);
+const pwSnowMat = makeToonMat(0xf4f8fb);
+// doorsnede [[x, y], ...] uittrekken over de lengte (z), gecentreerd: voor ronde daken van bussen
+function extrudeCross(points, length, bevel = 0.06) {
+  const shape = new THREE.Shape();
+  points.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: length - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4 });
+  geo.translate(0, 0, -(length - bevel * 2) / 2);
+  return geo;
+}
+function pwBox(body, mat, w, h, d, x, y, z, outline = 0) {
+  const m = outline ? createOutlinedMesh(new THREE.BoxGeometry(w, h, d), mat, outline, false) : new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  body.add(m);
+  return m;
+}
+// tekst op een vlak (opschriften, borden); lit = zelf oplichtend (bordjes die 's nachts branden)
+function pwTextTexture(text, { w = 512, h = 128, bg = null, fg = '#1d1b19', font = 64 } = {}) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  if (bg) {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.fillStyle = fg;
+  ctx.font = `900 ${font}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, w / 2, h / 2 + 3, w - 16);
+  const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
+  tex.needsUpdate = true;
+  return tex;
+}
+function pwDecal(body, tex, w, h, x, y, z, rotY, transparent = true) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  m.position.set(x, y, z);
+  m.rotation.y = rotY;
+  body.add(m);
+  return m;
+}
+// sneeuwlaagje (alleen zichtbaar in de winter)
+function pwSnow(body, w, d, x, y, z, tilt = 0) {
+  const s = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, d), pwSnowMat);
+  s.position.set(x, y + 0.035, z);
+  s.rotation.x = tilt;
+  s.visible = false;
+  body.add(s);
+  pineSnowCapObjects.push(s);
+  return s;
+}
+// uitlaat: chromen pijpje; de plek wordt onthouden voor uitlaatwolkjes bij optrekken
+function pwExhaust(body, x, y, z, dir = -1) {
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.24, 8), pwChrome);
+  pipe.rotation.x = Math.PI / 2;
+  pipe.position.set(x, y, z);
+  body.add(pipe);
+  (body.userData.exhausts = body.userData.exhausts || []).push(new THREE.Vector3(x, y, z + dir * 0.15));
+}
+// ruitenwissers onderaan de voorruit; ze bewegen als het regent
+function pwWipers(body, y, z, tilt, spread = 0.42, len = 0.62) {
+  [-spread, spread * 0.25].forEach((x) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, z);
+    pivot.rotation.x = tilt;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(len, 0.03, 0.03), pwDark);
+    arm.position.x = len / 2;
+    pivot.add(arm);
+    body.add(pivot);
+    (body.userData.wipers = body.userData.wipers || []).push(pivot);
+  });
+}
+function pwWheelArches(body, halfX, wheelZs, y = 0.48, r = 0.58) {
+  const geo = new THREE.CircleGeometry(r, 14, 0, Math.PI);
+  [-1, 1].forEach((sd) => wheelZs.forEach((wz) => {
+    const a = new THREE.Mesh(geo, pwDark);
+    a.rotation.y = sd * Math.PI / 2;
+    a.position.set(sd * halfX, y, wz);
+    body.add(a);
+  }));
+}
+function pwMirrors(body, x, y, z, mat = pwChrome) {
+  [-1, 1].forEach((sd) => {
+    const m = createOutlinedMesh(new THREE.BoxGeometry(0.2, 0.12, 0.14), mat, 0.015, false);
+    m.position.set(sd * x, y, z);
+    body.add(m);
+  });
+}
+function pwBumpers(body, w, y, zf, zr, mat = pwChrome) {
+  [zf, zr].forEach((bz) => {
+    pwBox(body, mat, w, 0.16, 0.16, 0, y, bz, 0.02);
+    pwBox(body, pwPlate, 0.46, 0.14, 0.03, 0, bz > 0 ? y : y + 0.2, bz + Math.sign(bz) * 0.09);
+  });
+}
+// klassieke sedan-romp (taxi, politie): profiel van neus tot kofferklep, glazen koepel en gelakt dak
+const PW_SEDAN = {
+  body: [[2.0, 0.36], [2.06, 0.6], [1.98, 0.82], [1.62, 0.93], [0.78, 0.99], [-1.15, 1.01], [-1.72, 0.99], [-1.98, 0.9], [-2.0, 0.36]],
+  glass: [[0.74, 0.97], [0.26, 1.62], [-0.86, 1.64], [-1.3, 0.99]],
+  roof: [[0.32, 1.6], [-0.9, 1.62], [-0.93, 1.72], [0.28, 1.7]]
+};
+function pwSedanShell(body, paint, roofMat, pillarMat, W = 2.08) {
+  body.add(createOutlinedMesh(extrudeProfile(PW_SEDAN.body, W), paint, 0.05));
+  body.add(createOutlinedMesh(extrudeProfile(PW_SEDAN.glass, W - 0.3, 0.08), pwGlassMat, 0.045));
+  body.add(createOutlinedMesh(extrudeProfile(PW_SEDAN.roof, W - 0.24, 0.05), roofMat, 0.035));
+  // A-, B- en C-stijl
+  [[0.5, 1.3, 0.16, -0.62], [-0.28, 1.31, 0.14, 0], [-1.08, 1.3, 0.16, 0.78]].forEach(([z, y, d, tilt]) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(W - 0.28, 0.66, d), pillarMat);
+    p.position.set(0, y, z);
+    p.rotation.x = tilt;
+    body.add(p);
+  });
+  // deurnaden en grepen
+  [-1, 1].forEach((sd) => {
+    [0.72, -0.3, -1.2].forEach((z) => pwBox(body, pwDark, 0.02, 0.5, 0.03, sd * (W / 2 + 0.005), 0.72, z));
+    [0.5, -0.5].forEach((z) => pwBox(body, pwChrome, 0.04, 0.04, 0.16, sd * (W / 2 + 0.01), 0.9, z));
+  });
+  pwWheelArches(body, W / 2 + 0.005, [1.2, -1.2], 0.46);
+  pwMirrors(body, W / 2 + 0.06, 1.06, 0.68);
+  pwBumpers(body, W + 0.06, 0.42, 2.08, -2.06);
+  // grille
+  pwBox(body, pwDark, 0.9, 0.24, 0.05, 0, 0.66, 2.05);
+  [-0.3, -0.1, 0.1, 0.3].forEach((x) => pwBox(body, pwChrome, 0.04, 0.22, 0.06, x, 0.66, 2.07));
+  pwWipers(body, 1.0, 0.74, -0.15);
+  pwExhaust(body, -0.6, 0.38, -2.06);
+  // sneeuw op dak, motorkap en kofferklep
+  pwSnow(body, W - 0.36, 1.12, 0, 1.78, -0.3);
+  pwSnow(body, W - 0.4, 0.8, 0, 1.05, 1.25, -0.06);
+  pwSnow(body, W - 0.4, 0.5, 0, 1.08, -1.45);
+}
+
+export function buildYellowTaxiMesh() {
+  // Klassieke gele taxi: geblokte streep, verlicht TAXI-bord en "PINE CAB" op de achterdeuren
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const yellow = makeToonMat(0xffbe19);
+  pwSedanShell(body, yellow, yellow, yellow);
+  const checkDark = makeToonMat(0x26211e);
+  const checkLight = makeToonMat(0xf6f2ea);
+  [-1, 1].forEach((sd) => {
+    for (let k = 0; k < 16; k++) {
+      for (let row = 0; row < 2; row++) {
+        pwBox(body, (k + row) % 2 ? checkLight : checkDark, 0.02, 0.09, 0.2, sd * 1.045, 0.58 + row * 0.09, -1.55 + k * 0.2);
+      }
+    }
+    pwDecal(body, pwTextTexture('PINE CAB  555-0142', { w: 512, h: 64, font: 40 }), 0.9, 0.11, sd * 1.05, 0.86, -0.75, sd * Math.PI / 2);
+  });
+  // verlicht TAXI-bord op het dak
+  const sign = createOutlinedMesh(new THREE.BoxGeometry(0.72, 0.24, 0.3), headLightGlow, 0.03, false, false);
+  sign.position.set(0, 1.84, -0.3);
+  body.add(sign);
+  [1, -1].forEach((f) => pwDecal(body, pwTextTexture('TAXI', { w: 256, h: 96, bg: '#ffe38a', font: 70 }), 0.62, 0.2, 0, 1.84, -0.3 + f * 0.152, f > 0 ? 0 : Math.PI, false));
+  attachHeadlightBulbs(body, 0.74, 1.98, 0.66);
+  attachHeadlightBeams(body, 2.0, 0.66);
+  attachTailLights(body, 0.8, -1.98, 0.7);
+  const { wheels, frontPivots } = buildSteerableWheels(root, [
+    { x: -1.02, y: 0.46, z: 1.2, front: true },
+    { x: 1.02, y: 0.46, z: 1.2, front: true },
+    { x: -1.02, y: 0.46, z: -1.2, front: false },
+    { x: 1.02, y: 0.46, z: -1.2, front: false }
+  ]);
+  return {
+    root, body, wheels, frontPivots,
+    name: 'Yellow Cab Taxi',
+    radius: 1.45, rearAxleZ: -1.2, trackHalfW: 0.96,
+    stats: { baseSpeed: 37, maxSpeed: 59, baseAccel: 42, peakAccel: 78, turnRate: 2.95, driftGripMod: 0.82, mass: 0.95 }
+  };
+}
+
+export function buildPoliceCruiserMesh() {
+  // Sheriff-wagen: zwart met witte deuren en dak, SHERIFF met gouden ster, zwaailichtbalk, zoeklicht,
+  // antenne en een duwstang voorop
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const copBlack = makeToonMat(0x23262b);
+  const copWhite = makeToonMat(0xf5f7fa);
+  pwSedanShell(body, copBlack, copWhite, copWhite);
+  [-1, 1].forEach((sd) => {
+    pwBox(body, copWhite, 0.02, 0.5, 1.95, sd * 1.045, 0.7, 0.2);
+    pwDecal(body, pwTextTexture('★ SHERIFF', { w: 512, h: 96, fg: '#1d1d22', font: 64 }), 1.2, 0.22, sd * 1.06, 0.74, 0.2, sd * Math.PI / 2);
+  });
+  // ster op de voorportieren (goud) en motorkap-embleem
+  const goldMat = makeToonMat(0xe0b23a);
+  [-1, 1].forEach((sd) => {
+    const star = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 5), goldMat);
+    star.rotation.z = Math.PI / 2;
+    star.position.set(sd * 1.065, 0.98, 0.95);
+    body.add(star);
+  });
+  const bullbar = createOutlinedMesh(new THREE.BoxGeometry(1.5, 0.5, 0.12), darkPushbarMat, 0.03, false);
+  bullbar.position.set(0, 0.62, 2.26);
+  body.add(bullbar);
+  [-0.55, 0.55].forEach((x) => pwBox(body, darkPushbarMat, 0.08, 0.5, 0.3, x, 0.62, 2.14));
+  // zwaailichtbalk op een voetje
+  pwBox(body, pwDark, 1.4, 0.07, 0.34, 0, 1.75, -0.3);
+  const redBar = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.2, 0.3), redFlashMat);
+  redBar.position.set(-0.34, 1.88, -0.3);
+  body.add(redBar);
+  const blueBar = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.2, 0.3), blueFlashMat);
+  blueBar.position.set(0.34, 1.88, -0.3);
+  body.add(blueBar);
+  const sirenLight = new THREE.PointLight(0xff2222, 0, 22);
+  sirenLight.position.set(0, 2.6, 0);
+  root.add(sirenLight);
+  // zoeklicht bij de voorruit en een antenne op de kofferklep
+  const spot = createOutlinedMesh(new THREE.CylinderGeometry(0.09, 0.11, 0.18, 8), pwChrome, 0.012, false);
+  spot.rotation.x = Math.PI / 2;
+  spot.position.set(-1.12, 1.12, 0.62);
+  body.add(spot);
+  pwBox(body, pwDark, 0.025, 0.9, 0.025, 0.6, 1.45, -1.7);
+  attachHeadlightBulbs(body, 0.74, 1.98, 0.66);
+  attachHeadlightBeams(body, 2.0, 0.66);
+  attachTailLights(body, 0.8, -1.98, 0.7);
+  const { wheels, frontPivots } = buildSteerableWheels(root, [
+    { x: -1.06, y: 0.46, z: 1.25, front: true },
+    { x: 1.06, y: 0.46, z: 1.25, front: true },
+    { x: -1.06, y: 0.46, z: -1.25, front: false },
+    { x: 1.06, y: 0.46, z: -1.25, front: false }
+  ]);
+  return {
+    root, body, wheels, frontPivots, redBar, blueBar, sirenLight,
+    isPoliceModel: true, playerSirenOn: true,
+    name: 'Sheriff Interceptor',
+    radius: 1.55, rearAxleZ: -1.25, trackHalfW: 1.0,
+    stats: { baseSpeed: 39, maxSpeed: 63, baseAccel: 45, peakAccel: 85, turnRate: 2.85, driftGripMod: 0.88, mass: 1.25 }
+  };
+}
+
+// Lading in de laadbak van een pickup: elke pickup krijgt iets eigens
+function pwPickupCargo(body, bedMid, bedLen, y) {
+  const r = Math.random();
+  const woodMat = makeToonMat(0x9a6a3e);
+  if (r < 0.2) {
+    // hooibalen
+    const hay = makeToonMat(0xd9b45a);
+    [[-0.45, -0.5], [0.45, -0.5], [0, 0.45]].forEach(([x, dz]) => pwBox(body, hay, 0.8, 0.5, 0.95, x, y + 0.25, bedMid + dz, 0.02));
+  } else if (r < 0.4) {
+    // gereedschapskist dwars voorin en een ladder erop
+    pwBox(body, makeToonMat(0xb8bcc2), 1.9, 0.32, 0.5, 0, y + 0.16, bedMid + bedLen / 2 - 0.3, 0.02);
+    [-0.3, 0.3].forEach((x) => pwBox(body, makeToonMat(0xd8d2c4), 0.06, 0.06, bedLen + 0.6, x, y + 0.62, bedMid + 0.2));
+    for (let k = 0; k < 5; k++) pwBox(body, makeToonMat(0xd8d2c4), 0.6, 0.05, 0.05, 0, y + 0.62, bedMid - 0.6 + k * 0.4);
+  } else if (r < 0.55) {
+    // kerstbomen (alleen in de winter) en anders een paar kisten
+    const tree = new THREE.Group();
+    [-0.4, 0.4].forEach((x) => {
+      const cone = createOutlinedMesh(new THREE.ConeGeometry(0.35, 1.6, 7), makeToonMat(0x2f5e3a), 0.02, false);
+      cone.rotation.x = Math.PI / 2;
+      cone.position.set(x, y + 0.35, bedMid);
+      tree.add(cone);
+    });
+    tree.visible = false;
+    body.add(tree);
+    pineSnowCapObjects.push(tree);
+    [[-0.45, 0], [0.4, 0.3]].forEach(([x, dz]) => pwBox(body, woodMat, 0.6, 0.4, 0.5, x, y + 0.2, bedMid + dz, 0.02));
+  } else if (r < 0.7) {
+    // de hond van de boer, zittend in de laadbak
+    const dog = new THREE.Group();
+    const fur = makeToonMat(0x8a5a32);
+    const b = createOutlinedMesh(new THREE.BoxGeometry(0.32, 0.36, 0.55), fur, 0.015, false);
+    b.position.y = 0.3;
+    dog.add(b);
+    const h = createOutlinedMesh(new THREE.BoxGeometry(0.28, 0.26, 0.3), fur, 0.015, false);
+    h.position.set(0, 0.62, 0.22);
+    dog.add(h);
+    [-0.1, 0.1].forEach((x) => {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.08), makeToonMat(0x5c3a20));
+      ear.position.set(x, 0.78, 0.2);
+      dog.add(ear);
+    });
+    dog.position.set(0.3, y, bedMid + 0.3);
+    body.add(dog);
+  } else if (r < 0.85) {
+    // melkbussen / tonnen
+    const can = makeToonMat(0xc9ced4);
+    [[-0.5, -0.4], [0, -0.4], [0.5, -0.4], [-0.25, 0.3]].forEach(([x, dz]) => {
+      const c = createOutlinedMesh(new THREE.CylinderGeometry(0.2, 0.2, 0.55, 10), can, 0.015, false);
+      c.position.set(x, y + 0.28, bedMid + dz);
+      body.add(c);
+    });
+  }
+  // anders: lege laadbak
+}
+
+export function buildPickupTruckMesh(paintHex = 0x3f78a8, label = 'V8 Pickup') {
+  // Pickup: lange neus met spatborden, cabine met donker glas, laadbak met wanden en klep, trekhaak,
+  // spatlappen en wisselende lading
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const paint = makeToonMat(paintHex);
+  const W = 2.2;
+  const bodyProfile = [[2.15, 0.42], [2.2, 0.68], [2.1, 0.96], [1.7, 1.1], [1.0, 1.14], [-2.12, 1.14], [-2.18, 0.92], [-2.16, 0.42]];
+  body.add(createOutlinedMesh(extrudeProfile(bodyProfile, W), paint, 0.055));
+  body.add(createOutlinedMesh(extrudeProfile([[0.98, 1.12], [0.6, 1.84], [-0.42, 1.86], [-0.56, 1.12]], W - 0.3, 0.08), pwGlassMat, 0.045));
+  body.add(createOutlinedMesh(extrudeProfile([[0.64, 1.82], [-0.44, 1.84], [-0.46, 1.95], [0.6, 1.93]], W - 0.24, 0.05), paint, 0.035));
+  [[0.78, 1.48, 0.16, -0.5], [-0.5, 1.49, 0.16, 0]].forEach(([z, y, d, tilt]) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(W - 0.28, 0.72, d), paint);
+    p.position.set(0, y, z);
+    p.rotation.x = tilt;
+    body.add(p);
+  });
+  // laadbak
+  const bedFront = -0.66;
+  const bedBack = -2.12;
+  const bedLen = bedFront - bedBack;
+  const bedMid = (bedFront + bedBack) / 2;
+  pwBox(body, pwDark, W - 0.26, 0.04, bedLen, 0, 1.16, bedMid);
+  [-1, 1].forEach((sd) => {
+    pwBox(body, paint, 0.12, 0.4, bedLen, sd * (W / 2 - 0.06), 1.34, bedMid, 0.025);
+    pwBox(body, pwDark, 0.13, 0.05, bedLen, sd * (W / 2 - 0.06), 1.55, bedMid);
+  });
+  pwBox(body, paint, W, 0.4, 0.1, 0, 1.34, bedBack + 0.05, 0.025);
+  pwBox(body, paint, W, 0.4, 0.1, 0, 1.34, bedFront, 0.025);
+  pwBox(body, pwChrome, 0.34, 0.05, 0.04, 0, 1.44, bedBack - 0.01);
+  pwPickupCargo(body, bedMid, bedLen, 1.16);
+  // deuren, wielkasten, spiegels, bumpers, grille, trekhaak en spatlappen
+  [-1, 1].forEach((sd) => {
+    [0.95, -0.55].forEach((z) => pwBox(body, pwDark, 0.02, 0.6, 0.03, sd * (W / 2 + 0.005), 0.82, z));
+    pwBox(body, pwChrome, 0.04, 0.04, 0.16, sd * (W / 2 + 0.01), 1.0, -0.3);
+    pwBox(body, pwDark, 0.04, 0.32, 0.22, sd * 0.95, 0.42, -1.72);
+  });
+  pwWheelArches(body, W / 2 + 0.005, [1.35, -1.35], 0.48, 0.6);
+  pwMirrors(body, W / 2 + 0.1, 1.2, 0.85);
+  pwBumpers(body, W + 0.04, 0.46, 2.27, -2.24);
+  pwBox(body, pwDark, 1.1, 0.3, 0.05, 0, 0.74, 2.2);
+  [-0.4, -0.2, 0, 0.2, 0.4].forEach((x) => pwBox(body, pwChrome, 0.05, 0.28, 0.06, x, 0.74, 2.22));
+  const hitch = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), pwChrome);
+  hitch.position.set(0, 0.42, -2.42);
+  body.add(hitch);
+  pwWipers(body, 1.14, 0.98, -0.3, 0.45, 0.66);
+  pwExhaust(body, 0.7, 0.4, -2.16);
+  pwSnow(body, W - 0.4, 0.95, 0, 2.0, 0.08);
+  pwSnow(body, W - 0.4, 1.0, 0, 1.18, 1.6, -0.08);
+  attachHeadlightBulbs(body, 0.82, 2.12, 0.74);
+  attachHeadlightBeams(body, 2.15, 0.74);
+  attachTailLights(body, 0.9, -2.17, 0.84);
+  const { wheels, frontPivots } = buildSteerableWheels(root, [
+    { x: -1.08, y: 0.48, z: 1.35, front: true },
+    { x: 1.08, y: 0.48, z: 1.35, front: true },
+    { x: -1.08, y: 0.48, z: -1.35, front: false },
+    { x: 1.08, y: 0.48, z: -1.35, front: false }
+  ]);
+  return {
+    root, body, wheels, frontPivots,
+    name: label,
+    radius: 1.6, rearAxleZ: -1.35, trackHalfW: 1.02,
+    stats: { baseSpeed: 35, maxSpeed: 57, baseAccel: 40, peakAccel: 74, turnRate: 2.55, driftGripMod: 0.9, mass: 1.35 }
+  };
+}
+
+export function buildSchoolBusMesh() {
+  // Klassieke gele schoolbus: neus met bolle spatborden, bak met ronde daklijn, rij donkere ruiten met gele
+  // stijlen, zwarte sierlijsten, opschrift, verlicht SCHOOL BUS-bord met knipperlichten, uitklapbaar stopbord,
+  // klapdeur, spiegels op armen, nooddeur en zwarte bumpers
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const busYellow = makeToonMat(0xf5a618);
+  const black = makeToonMat(0x1d1b19);
+  // neus: zijprofiel met ronde motorkap
+  body.add(createOutlinedMesh(extrudeProfile([[3.3, 0.5], [3.34, 0.95], [3.2, 1.38], [2.8, 1.58], [1.9, 1.62], [1.9, 0.5]], 2.2), busYellow, 0.055));
+  // bak: doorsnede met ronde dakranden, uitgetrokken over de lengte
+  const cross = [[-1.22, 0.55], [1.22, 0.55], [1.24, 2.35], [1.05, 2.6], [-1.05, 2.6], [-1.24, 2.35]];
+  const coach = createOutlinedMesh(extrudeCross(cross, 5.2, 0.06), busYellow, 0.06);
+  coach.position.z = -0.65;
+  body.add(coach);
+  // zijruiten (donker glas) met gele stijlen, sierlijsten en opschrift
+  [-1, 1].forEach((sd) => {
+    for (let k = 0; k < 7; k++) {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.6), pwGlassMat);
+      pane.rotation.y = sd * Math.PI / 2;
+      pane.position.set(sd * 1.305, 1.95, 1.25 - k * 0.62);
+      body.add(pane);
+    }
+    [2.36, 1.56, 0.98].forEach((y) => pwBox(body, black, 0.03, 0.07, 5.1, sd * 1.305, y, -0.65));
+    pwDecal(body, pwTextTexture('PINEWOOD SCHOOL DISTRICT', { w: 1024, h: 96, font: 62 }), 3.6, 0.34, sd * 1.312, 1.27, -1.0, sd * Math.PI / 2);
+  });
+  // voorkant van de bak: voorruit in twee delen, verlicht bord en knipperlichten
+  [-0.5, 0.5].forEach((x) => {
+    const ws = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.72), pwGlassMat);
+    ws.position.set(x, 2.0, 1.962);
+    body.add(ws);
+  });
+  pwBox(body, busYellow, 0.08, 0.74, 0.03, 0, 2.0, 1.965);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.28), new THREE.MeshBasicMaterial({ map: pwTextTexture('SCHOOL BUS', { w: 256, h: 64, bg: '#1d1b19', fg: '#ffcf3a', font: 42 }), toneMapped: false }));
+  sign.position.set(0, 2.42, 1.965);
+  body.add(sign);
+  const flashers = [];
+  [[-1.0, redFlashMat], [-0.76, amberFlashMat], [0.76, amberFlashMat], [1.0, redFlashMat]].forEach(([x, m]) => flashers.push(pwBox(body, m, 0.16, 0.16, 0.06, x, 2.42, 1.975)));
+  // neus: grille, bumper, koplampen in de spatborden
+  pwBox(body, black, 1.1, 0.5, 0.05, 0, 0.98, 3.33);
+  [-0.4, -0.2, 0, 0.2, 0.4].forEach((x) => pwBox(body, pwChrome, 0.05, 0.46, 0.06, x, 0.98, 3.35));
+  pwBox(body, black, 2.3, 0.24, 0.2, 0, 0.55, 3.42, 0.02);
+  pwBox(body, pwPlate, 0.5, 0.14, 0.03, 0, 0.55, 3.53);
+  // klapdeur rechtsvoor
+  [1.6, 1.25].forEach((z) => {
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 1.5), pwGlassMat);
+    d.rotation.y = Math.PI / 2;
+    d.position.set(1.306, 1.35, z);
+    body.add(d);
+  });
+  pwBox(body, black, 0.03, 1.6, 0.05, 1.31, 1.35, 1.42);
+  // stopbord links op een scharnier (klapt uit als de bus stilstaat)
+  const stopArm = new THREE.Group();
+  stopArm.position.set(-1.33, 1.75, 1.15);
+  const stopSign = createOutlinedMesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 8), makeToonMat(0xc8262f), 0.015, false);
+  stopSign.rotation.z = Math.PI / 2;
+  stopSign.rotation.x = Math.PI / 8;
+  stopSign.position.z = -0.3;
+  stopArm.add(stopSign);
+  pwDecal(stopArm, pwTextTexture('STOP', { w: 128, h: 64, fg: '#ffffff', font: 46 }), 0.34, 0.17, -0.025, 0, -0.3, -Math.PI / 2);
+  body.add(stopArm);
+  // spiegels op armen
+  [-1, 1].forEach((sd) => {
+    pwBox(body, black, 0.3, 0.04, 0.04, sd * 1.38, 1.95, 2.2);
+    pwBox(body, black, 0.08, 0.38, 0.18, sd * 1.53, 1.85, 2.2, 0.012);
+  });
+  // achterkant: nooddeur, ruiten, bumper, nummerplaat
+  pwBox(body, black, 1.0, 1.75, 0.03, 0, 1.45, -3.27);
+  pwBox(body, busYellow, 0.92, 1.67, 0.03, 0, 1.45, -3.28);
+  [[0, 0.7], [-0.85, 0.4], [0.85, 0.4]].forEach(([x, w]) => {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.55), pwGlassMat);
+    p.rotation.y = Math.PI;
+    p.position.set(x, 1.95, -3.3);
+    body.add(p);
+  });
+  pwBox(body, black, 2.5, 0.24, 0.2, 0, 0.6, -3.33, 0.02);
+  pwBox(body, pwPlate, 0.5, 0.14, 0.03, 0, 0.6, -3.44);
+  pwWipers(body, 1.66, 1.97, 0, 0.55, 0.8);
+  pwExhaust(body, 0.9, 0.5, -3.3);
+  pwSnow(body, 2.0, 5.0, 0, 2.6, -0.65);
+  pwSnow(body, 1.9, 1.0, 0, 1.6, 2.4, -0.05);
+  attachHeadlightBulbs(body, 1.05, 3.25, 0.82);
+  attachHeadlightBeams(body, 3.3, 0.82);
+  attachTailLights(body, 1.0, -3.3, 0.85);
+  body.userData.schoolBus = { stopArm, flashers };
+  const { wheels, frontPivots } = buildSteerableWheels(root, [
+    { x: -1.16, y: 0.5, z: 2.1, front: true },
+    { x: 1.16, y: 0.5, z: 2.1, front: true },
+    { x: -1.16, y: 0.5, z: -1.95, front: false },
+    { x: 1.16, y: 0.5, z: -1.95, front: false }
+  ]);
+  return {
+    root, body, wheels, frontPivots,
+    name: 'US School Bus',
+    radius: 2.15, rearAxleZ: -1.95, trackHalfW: 1.12,
+    stats: { baseSpeed: 30, maxSpeed: 49, baseAccel: 32, peakAccel: 60, turnRate: 2.15, driftGripMod: 0.85, mass: 2.4 }
+  };
+}
+
+// Sfeer per frame voor een voertuig: remlichten, uitlaatwolkjes, ruitenwissers en (schoolbus) stopbord en knipperlichten.
+// speed: huidige snelheid, prevSpeed: die van het vorige frame, raining: regent het
+const pwBrakeMat = new THREE.MeshBasicMaterial({ color: 0xff3a2a });
+const pwTmp = new THREE.Vector3();
+export function updateVehicleMood(veh, dt, elapsed, speed, prevSpeed, raining, spawnSmoke) {
+  const ud = veh.body.userData;
+  const accel = (speed - prevSpeed) / Math.max(dt, 1e-4);
+  // remlichten: feller en iets groter bij afremmen
+  const braking = accel < -3 && speed > 0.5;
+  (ud.tails || []).forEach((t) => {
+    if (braking) {
+      if (!t.userData.prevMat) t.userData.prevMat = t.material;
+      t.material = pwBrakeMat;
+      t.scale.setScalar(1.35);
+    } else if (t.userData.prevMat) {
+      t.material = t.userData.prevMat;
+      t.userData.prevMat = null;
+      t.scale.setScalar(1);
+    }
+  });
+  // uitlaatwolkje bij optrekken
+  if (accel > 2.5 && speed < 14 && ud.exhausts) {
+    ud.smokeT = (ud.smokeT || 0) - dt;
+    if (ud.smokeT <= 0) {
+      ud.smokeT = 0.14;
+      ud.exhausts.forEach((e) => {
+        pwTmp.copy(e).applyMatrix4(veh.body.matrixWorld);
+        spawnSmoke(pwTmp);
+      });
+    }
+  }
+  // ruitenwissers
+  if (ud.wipers) {
+    const a = raining ? Math.sin(elapsed * 5.5) * 0.7 + 0.7 : 0;
+    ud.wipers.forEach((w, i) => { w.rotation.z = i % 2 ? a : a; });
+  }
+  // schoolbus: stopbord uit en knipperen bij stilstand
+  if (ud.schoolBus) {
+    const stopped = speed < 0.4;
+    const target = stopped ? -Math.PI / 2 : 0;
+    ud.schoolBus.stopArm.rotation.y = THREE.MathUtils.lerp(ud.schoolBus.stopArm.rotation.y, target, Math.min(1, 4 * dt));
+    const on = stopped && Math.floor(elapsed * 3) % 2 === 0;
+    ud.schoolBus.flashers.forEach((f, i) => { f.visible = !stopped || (i % 2 === 0 ? on : !on); });
+  }
 }
 
 export function buildSportsCarMesh(paintHex = 0xd62839, label = 'Pine Racer GT', number = 7) {
