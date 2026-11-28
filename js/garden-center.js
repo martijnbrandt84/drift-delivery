@@ -305,24 +305,39 @@ function buildGardenCenter() {
   fenceRun(-31, -21, -16.5, -21);
   fenceRun(-31, -21, -31, -4);
   fenceRun(-31, -4, -21, -4); // opening naar het voorplein tussen x -21 en -16
+  // Plantentafels: vijf korte tafels per rij, elk met potten bloemen en planten erop. Elke tafel is los:
+  // rijd je ertegenaan, dan vliegen tafel en bloemen weg (en staan ze na een tijdje weer)
+  const tableGeo = new THREE.BoxGeometry(1.95, 0.75, 1.3);
+  const potGeo = new THREE.CylinderGeometry(0.22, 0.17, 0.3, 7);
   for (let z = -19.2; z < -6; z += 3.0) {
-    const t = createOutlinedMesh(new THREE.BoxGeometry(10.5, 0.75, 1.3), tableMat, 0.02, false);
-    t.position.set(-24.5, 0.38, z);
-    g.add(t);
-    for (let x = -29.3; x <= -19.8; x += 0.8) {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.3, 7), potMat);
-      pot.position.set(x, 0.9, z);
-      g.add(pot);
-      const isFlower = Math.random() < 0.45;
-      const pl = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(isFlower ? 0.26 : 0.32, 0),
-        isFlower ? flowerMats[Math.floor(Math.random() * 4)] : plantMats[Math.floor(Math.random() * 3)]
-      );
-      pl.position.set(x, 1.2, z);
-      g.add(pl);
+    for (let k = 0; k < 5; k++) {
+      const tx = -28.7 + k * 2.1;
+      const table = new THREE.Group();
+      const top = createOutlinedMesh(tableGeo, tableMat, 0.02, false);
+      top.position.y = 0.38;
+      table.add(top);
+      for (let i = 0; i < 3; i++) {
+        for (const oz of [-0.3, 0.3]) {
+          const ox = -0.65 + i * 0.65;
+          const pot = new THREE.Mesh(potGeo, potMat);
+          pot.position.set(ox, 0.9, oz);
+          table.add(pot);
+          const isFlower = Math.random() < 0.55;
+          const pl = createOutlinedMesh(
+            new THREE.IcosahedronGeometry(isFlower ? 0.24 : 0.3, 0),
+            isFlower ? flowerMats[Math.floor(Math.random() * 4)] : plantMats[Math.floor(Math.random() * 3)],
+            0.012, false
+          );
+          pl.position.set(ox, 1.2, oz);
+          table.add(pl);
+        }
+      }
+      const p = toWorld(tx, z);
+      table.position.set(p.x, surfaceY, p.z);
+      table.rotation.y = lot.yaw;
+      scene.add(table);
+      registerDestructible(table, p.x, surfaceY, p.z, 1.0, 'small', 4, 'Flower table');
     }
-    collide(-27, z, 0.8);
-    collide(-22, z, 0.8);
   }
   // jonge boompjes in grote potten langs het voorplein
   [[-14.5, -6.6], [-11.5, -6.6], [9.5, -6.6], [12.0, -6.6]].forEach(([tx, tz]) => {
@@ -666,9 +681,9 @@ function buildGardenCenter() {
     );
     face.position.y = 1.45;
     board.add(face);
-    const p = toWorld(-17.9, 12.6);
+    const p = toWorld(-17.6, 4.6);
     board.position.set(p.x, surfaceY + 0.05, p.z);
-    board.rotation.y = lot.yaw + 0.5;
+    board.rotation.y = lot.yaw + Math.PI / 2; // recht, met de tekst naar de parkeerplaats
     scene.add(board);
   }
 }

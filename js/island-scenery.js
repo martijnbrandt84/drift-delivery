@@ -318,7 +318,8 @@ export function plantForestPatch({
     const n = valueNoise(x * noiseScale, z * noiseScale, seed) * 0.68 + valueNoise(x * noiseScale * 2.3, z * noiseScale * 2.3, seed + 7) * 0.32;
     const character = forestCharacter(x, z);
     const thr = 1 - THREE.MathUtils.clamp(coverage * character, 0.1, 0.85);
-    let mask = THREE.MathUtils.smoothstep(n, thr - 0.12, thr + 0.14);
+    // brede overgang: het bos wordt geleidelijk dichter en dunner, geen egale vlek met een scherpe rand
+    let mask = THREE.MathUtils.smoothstep(n, thr - 0.24, thr + 0.22);
     mask *= 1 - THREE.MathUtils.smoothstep(rr, r * 0.72, r);
     const ed = edgeDist(x, z);
     mask *= 0.3 + 0.7 * THREE.MathUtils.smoothstep(ed, 0, edgeWidth); // bosrand bij gebouwen: luchtiger
@@ -330,9 +331,26 @@ export function plantForestPatch({
     if (getClosestNetworkRoad(x, z).marginDist < 4.5) continue;
     if (getDistToRivers(x, z) < 4.0) continue;
     if (isInsideTownFootprint(x, z, 6) || isNearAnyDriveway(x, z, 3)) continue;
-    const gap = THREE.MathUtils.lerp(edgeGap, coreGap, mask) * (0.9 + Math.random() * 0.25) / Math.sqrt(Math.max(0.5, character));
+    // Afgesteld op het wilde bos van het eiland (mediaan ~4,6 m tussen bomen): GAP_CAL schaalt de opgegeven afstanden
+    const GAP_CAL = 1.35;
+    const gap = THREE.MathUtils.lerp(edgeGap, coreGap, mask) * GAP_CAL * (0.9 + Math.random() * 0.3) / Math.sqrt(Math.max(0.5, character));
     if (tooClose(x, z, gap)) continue;
     addToGrid(x, z);
+    // Bomen staan vaak in groepjes van twee of drie dicht bij elkaar (zelfde gemiddelde dichtheid, natuurlijker beeld)
+    if (mask > 0.3 && Math.random() < 0.3) {
+      const extra = Math.random() < 0.35 ? 2 : 1;
+      for (let e = 0; e < extra; e++) {
+        const ea = Math.random() * Math.PI * 2;
+        const ed = 1.9 + Math.random() * 0.8;
+        const ex = x + Math.cos(ea) * ed;
+        const ez = z + Math.sin(ea) * ed;
+        if (blocked(ex, ez) || tooClose(ex, ez, 1.8)) continue;
+        const ey = getTerrainHeight(ex, ez);
+        if (ey < 0.75 || getLocalSlope(ex, ez) > maxSlope || getClosestNetworkRoad(ex, ez).marginDist < 4.5) continue;
+        addToGrid(ex, ez);
+        spots.push({ x: ex, y: ey, z: ez, scale: 0.5 + mask * 0.5 + Math.random() * 0.3, rot: Math.random() * Math.PI * 2, isPine: Math.random() < pineShare });
+      }
+    }
     // rand: jonger, vaker loofboom of struik; kern: groter, vooral dennen
     if (mask < 0.45 && Math.random() < 0.28) {
       const sc = 0.6 + Math.random() * 0.5;
@@ -399,6 +417,26 @@ function buildMountainBoulders() {
 
 const forestCount = buildOuterForest();
 buildMountainBoulders();
+// De berg met het uitkijkpunt: dicht bos op alle flanken (noord, oost, zuid, west en tussen de haarspeldbochten).
+// Boven ~20 m is de top rotsig: daar dunt het bos uit tot losse bomen (een natuurlijke boomgrens).
+// De brandtoren en de paden blijven vrij.
+// plus het bos dat ten noorden en oosten van de berg doorloopt (naar de noordkust en richting de rivier)
+[[-140, -170, 95, 61], [-75, -170, 55, 62], [-150, -245, 55, 63], [-215, -150, 55, 64],
+  [-25, -200, 55, 65], [-60, -262, 45, 66], [-20, -135, 45, 67], [-95, -255, 40, 68]].forEach(([hx, hz, r, seed]) => {
+  plantForestPatch({
+    cx: hx, cz: hz, r, seed, coverage: 0.8, coreGap: 2.9, edgeGap: 4.4, maxSlope: 0.75,
+    blocked: (x, z) => {
+      if (Math.hypot(x - LOOKOUT_HILL.x, z - LOOKOUT_HILL.z) < 11 || isInsideSpecialLot(x, z)) return true;
+      // de kuststrook bij het motel hoort niet bij de berg (daar staat al een losser bos)
+      const motel = ruralLots.find((o) => o.type === 'motel');
+      if (motel && Math.hypot(x - motel.x, z - motel.z) < 70) return true;
+      const y = getTerrainHeight(x, z);
+      return y > 19 + Math.random() * 4.5; // boomgrens: hoe hoger, hoe minder bomen
+    },
+    edgeDist: (x, z) => Math.hypot(x - LOOKOUT_HILL.x, z - LOOKOUT_HILL.z) - 11,
+    edgeWidth: 6
+  });
+});
 
 // =========================================================
 // UITKIJKTOREN OP DE HOOGSTE BOSHEUVEL (langs het Timber Trail)
@@ -663,15 +701,15 @@ branchRoads.forEach((road) => {
   if (lot) {
     const c0 = { x: lot.x + -14 * Math.sin(lot.yaw), z: lot.z - 14 * Math.cos(lot.yaw) };
     plantForestPatch({
-      cx: c0.x, cz: c0.z, r: 48, seed: 17, coverage: 0.6, coreGap: 3.0, edgeGap: 5.0,
+      cx: c0.x, cz: c0.z, r: 50, seed: 17, coverage: 0.72, coreGap: 2.8, edgeGap: 3.6,
       blocked: (x, z) => {
-        if (lotBoxDist(lot, x, z, lot.flatBox, 1.5) === 0) return true;
+        if (lotBoxDist(lot, x, z, lot.flatBox, 0.8) === 0) return true;
         const [lx, lz] = lotLocal(lot, x, z);
-        if (lz > 4 && Math.abs(lx) < 22) return true; // de voorkant en de inrit open
+        if (lz > 6 && Math.abs(lx) < 16) return true; // de voorkant en de inrit open
         return ruralLots.some((o) => o !== lot && o.flatBox && lotBoxDist(o, x, z, o.flatBox, 6) === 0);
       },
       edgeDist: (x, z) => lotBoxDist(lot, x, z),
-      edgeWidth: 9
+      edgeWidth: 3
     });
   }
 }

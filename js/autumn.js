@@ -87,6 +87,9 @@ ruralLots.forEach((lot) => {
 
 // Pompoenveld op de plek die de boerderij ervoor heeft ingericht: pompoenen liggen op de rijen ranken
 // (de omgeploegde grond en de ranken maakt farm.js; hier alleen de pompoenen)
+Object.values(farmDecor).forEach(({ pumpkinExtras }) => {
+  (pumpkinExtras || []).forEach((p) => addPumpkin(p.x, p.z, p.scale, p.y));
+});
 Object.values(farmDecor).forEach(({ lot: farm, pumpkinRows }) => {
   if (!pumpkinRows) return;
   pumpkinRows.forEach(([x0, x1, rz]) => {

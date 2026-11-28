@@ -8,6 +8,7 @@ import { hardColliders, registerDestructible } from './demolition.js';
 import { getTerrainHeight } from './terrain.js';
 import { spawnParticle } from './effects.js';
 import { tagMap } from './map-tags.js';
+import { deciduousFoliageObjects } from './scene-setup.js';
 import { plantForestPatch, lotBoxDist, lotLocal } from './island-scenery.js';
 
 // =========================================================
@@ -832,7 +833,119 @@ function buildFarm(farmLot) {
     }
     addInstanced(leafGeo, leafMat, leaves);
   }
-  farmDecor[farmLot.name] = { lot: farmLot, scarecrows: L.scarecrows, pumpkinRows };
+  // Aankleding van het pompoenveld: een houten wagen en kisten vol pompoenen, hooibalen en een bord
+  const pumpkinExtras = [];
+  if (L.pumpkinPatch) {
+    const [px0, px1, pz0, pz1] = L.pumpkinPatch;
+    const autumnOnly = new THREE.Group();
+    scene.add(autumnOnly);
+    deciduousFoliageObjects.push(autumnOnly); // in de winter is het veld leeg
+    const woodMat = makeToonMat(0x8a5a36);
+    const woodDark = makeToonMat(0x5e3a22);
+    // houten wagen naast het veld
+    {
+      const wx = px0 - 2.6;
+      const wz = (pz0 + pz1) / 2;
+      const w = toWorld(wx, wz);
+      const wy = getTerrainHeight(w.x, w.z);
+      const wagon = new THREE.Group();
+      const bed = createOutlinedMesh(new THREE.BoxGeometry(1.7, 0.18, 3.0), woodMat, 0.02, false);
+      bed.position.y = 0.85;
+      wagon.add(bed);
+      [[-0.85, 0], [0.85, 0]].forEach(([sx]) => {
+        const side = createOutlinedMesh(new THREE.BoxGeometry(0.08, 0.35, 3.0), woodDark, 0.012, false);
+        side.position.set(sx, 1.1, 0);
+        wagon.add(side);
+      });
+      [[-0.95, 1.0], [0.95, 1.0], [-0.95, -1.0], [0.95, -1.0]].forEach(([ox, oz]) => {
+        const wheel = createOutlinedMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 12), woodDark, 0.015, false);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(ox, 0.42, oz);
+        wagon.add(wheel);
+      });
+      const pole = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.6), woodDark);
+      pole.position.set(0, 0.7, 2.2);
+      pole.rotation.x = 0.25;
+      wagon.add(pole);
+      wagon.position.set(w.x, wy, w.z);
+      wagon.rotation.y = yaw + 0.15;
+      scene.add(wagon);
+      hardColliders.push({ x: w.x, z: w.z, r: 1.4 });
+      // pompoenen op de wagen
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) {
+        const q = toWorld(wx - 0.4 + i * 0.8, wz - 1.1 + j * 0.72);
+        pumpkinExtras.push({ x: q.x, z: q.z, y: wy + 0.94, scale: 0.8 + Math.random() * 0.25 });
+      }
+    }
+    // houten kisten met pompoenen langs de rand van het veld
+    [[px0 + 1.0, pz1 + 1.3], [px0 + 2.4, pz1 + 1.5], [px1 - 1.5, pz1 + 1.3]].forEach(([cx, cz]) => {
+      const w = toWorld(cx, cz);
+      const y = getTerrainHeight(w.x, w.z);
+      const crate = createOutlinedMesh(new THREE.BoxGeometry(1.1, 0.5, 0.9), woodMat, 0.015, false);
+      crate.position.set(w.x, y + 0.25, w.z);
+      crate.rotation.y = yaw + (Math.random() - 0.5) * 0.4;
+      autumnOnly.add(crate);
+      for (let k = 0; k < 2; k++) {
+        const q = toWorld(cx - 0.25 + k * 0.5, cz);
+        pumpkinExtras.push({ x: q.x, z: q.z, y: y + 0.5, scale: 0.7 + Math.random() * 0.2 });
+      }
+    });
+    // hooibalen op de hoeken, één met een paar pompoenen erop
+    [[px1 + 1.3, pz0 + 0.8, 0], [px1 + 1.3, pz0 + 2.3, 0], [px1 + 1.3, pz0 + 1.55, 1.18]].forEach(([hx, hz, ey]) => {
+      const w = toWorld(hx, hz);
+      const bale = createHayBale();
+      const by = getTerrainHeight(w.x, w.z) + 0.64 + ey;
+      bale.position.set(w.x, by, w.z);
+      bale.rotation.y = yaw + Math.PI / 2;
+      scene.add(bale);
+      registerDestructible(bale, w.x, by, w.z, 0.8, 'small', 8, 'Hay bale');
+    });
+    {
+      const q = toWorld(px1 + 1.3, pz0 + 1.55);
+      pumpkinExtras.push({ x: q.x, z: q.z, y: getTerrainHeight(q.x, q.z) + 1.95, scale: 1.0 });
+    }
+    // bord "PUMPKIN PATCH" aan de kant van het erf
+    {
+      const sx = (px0 + px1) / 2;
+      const sz = pz1 + 2.6;
+      const w = toWorld(sx, sz);
+      const y = getTerrainHeight(w.x, w.z);
+      const sign = new THREE.Group();
+      [-1.1, 1.1].forEach((ox) => {
+        const post = createOutlinedMesh(new THREE.BoxGeometry(0.12, 1.8, 0.12), woodDark, 0.012, false);
+        post.position.set(ox, 0.9, 0);
+        sign.add(post);
+      });
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#e8741c';
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 64px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('PUMPKIN PATCH', 256, 68);
+      const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
+      const board = createOutlinedMesh(new THREE.BoxGeometry(2.6, 0.7, 0.08), woodDark, 0.015, false);
+      board.position.y = 1.5;
+      sign.add(board);
+      [-1, 1].forEach((side) => {
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.62), new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -4 }));
+        face.position.set(0, 1.5, side * 0.045);
+        if (side < 0) face.rotation.y = Math.PI;
+        sign.add(face);
+      });
+      sign.position.set(w.x, y, w.z);
+      sign.rotation.y = yaw;
+      autumnOnly.add(sign);
+    }
+  }
+  const scarecrows = L.pumpkinPatch
+    ? [...L.scarecrows, [(L.pumpkinPatch[0] + L.pumpkinPatch[1]) / 2 + 2.0, (L.pumpkinPatch[2] + L.pumpkinPatch[3]) / 2]]
+    : L.scarecrows;
+  farmDecor[farmLot.name] = { lot: farmLot, scarecrows, pumpkinRows, pumpkinExtras };
 
   // 3. Sloopbare hekken langs de oprit (niet waar een wei zelf aan de oprit grenst)
   const drivewayLen = farmLot.dist - 5.0;
