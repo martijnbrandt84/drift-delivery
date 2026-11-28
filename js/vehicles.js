@@ -204,6 +204,136 @@ export function buildYellowTaxiMesh() {
   };
 }
 
+// =========================================================
+// GEWONE AUTO'S (geen raceauto's): sedan, hatchback, SUV en busje, in veel kleuren.
+// Carrosserie en cabine zijn zijprofielen die over de breedte zijn uitgetrokken, zodat voor- en achterruit
+// schuin lopen; ramen rondom met stijlen, chromen bumpers, grille, spiegels, deurnaden en nummerplaten.
+// =========================================================
+export const FAMILY_CAR_COLORS = [
+  0x6fb7a8, 0xf0e2c0, 0xc8373b, 0x2f4a6d, 0x7fb3d9, 0xd9a93a, 0x3f6b4a, 0xb9bdc2, 0x7a2f3a, 0xe0783a, 0x8a6a9a, 0x2b2f36
+];
+const carTrimDark = makeToonMat(0x2a2a2e);
+const plateMat = makeToonMat(0xf4f1e6);
+const roofWhiteMat = makeToonMat(0xf4f1ea);
+// zijprofiel [[z, y], ...] (tegen de klok in) uittrekken over de breedte (x)
+function profileMesh(points, width, mat, outline = 0.045) {
+  const shape = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
+  geo.translate(0, 0, -width / 2);
+  geo.rotateY(-Math.PI / 2);
+  return outline ? createOutlinedMesh(geo, mat, outline) : new THREE.Mesh(geo, mat);
+}
+const CAR_STYLES = {
+  // L: lengte, W: breedte, low: [onderkant, bovenkant carrosserie, hoogte neus],
+  // cab: [z achter-onder, z achter-dak, z voor-dak, z voor-onder, y dak]
+  sedan: { L: 4.2, W: 2.0, low: [0.38, 0.98, 0.78], cab: [-1.45, -0.85, 0.45, 1.1, 1.66], wheelZ: 1.3, radius: 1.5, mass: 1.0 },
+  hatch: { L: 3.6, W: 1.95, low: [0.38, 0.96, 0.78], cab: [-1.72, -1.55, 0.35, 0.95, 1.68], wheelZ: 1.1, radius: 1.32, mass: 0.85 },
+  suv: { L: 4.3, W: 2.1, low: [0.42, 1.12, 0.95], cab: [-2.05, -1.95, 0.6, 1.15, 1.95], wheelZ: 1.35, radius: 1.6, mass: 1.35 },
+  van: { L: 4.4, W: 2.1, low: [0.4, 1.0, 0.85], cab: [-2.18, -2.12, 1.0, 1.7, 2.15], wheelZ: 1.42, radius: 1.62, mass: 1.4 }
+};
+export function buildFamilyCarMesh(style = 'sedan', paintHex = 0x6fb7a8, name = 'Family Car', twoTone = false) {
+  const S = CAR_STYLES[style] || CAR_STYLES.sedan;
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const paint = makeToonMat(paintHex);
+  const half = S.L / 2;
+  const [yB, yT, yN] = S.low;
+  // carrosserie: schuin aflopende neus en een iets afgeronde achterkant
+  body.add(profileMesh([[-half, yB], [half, yB], [half, yN], [half - 0.55, yT], [-half + 0.12, yT], [-half, yT - 0.12]], S.W, paint, 0.05));
+  // cabine (bij twee kleuren een wit dak)
+  const [zr0, zr1, zf1, zf0, yR] = S.cab;
+  const cabMat = twoTone ? roofWhiteMat : paint;
+  body.add(profileMesh([[zr0, yT - 0.02], [zf0, yT - 0.02], [zf1, yR], [zr1, yR]], S.W - 0.22, cabMat, 0.045));
+  // ramen rondom: een glasband die net buiten de cabine uitsteekt
+  const g0 = yT + 0.06;
+  const g1 = yR - 0.1;
+  const yBase = yT - 0.02;
+  const lerpZ = (za, zb, y) => za + ((zb - za) * (y - yBase)) / (yR - yBase);
+  body.add(profileMesh([
+    [lerpZ(zr0, zr1, g0) - 0.03, g0], [lerpZ(zf0, zf1, g0) + 0.03, g0], [lerpZ(zf0, zf1, g1) + 0.03, g1], [lerpZ(zr0, zr1, g1) - 0.03, g1]
+  ], S.W - 0.16, winBlueMat, 0));
+  // stijlen tussen de zijramen (B-stijl; bij SUV en busje ook een C-stijl)
+  const mid = (zr1 + zf1) / 2;
+  const pillarZs = style === 'van' || style === 'suv' ? [mid + 0.3, mid - 0.9] : [mid - 0.05];
+  pillarZs.forEach((pz) => {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(S.W - 0.12, g1 - g0 + 0.04, 0.16), cabMat);
+    pil.position.set(0, (g0 + g1) / 2, pz);
+    body.add(pil);
+  });
+  // deurnaden en handgrepen
+  const doorZs = style === 'hatch' ? [0.25] : style === 'van' ? [0.85, -0.45] : [0.55, -0.45];
+  doorZs.forEach((dz) => {
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(S.W + 0.02, yT - yB - 0.2, 0.03), carTrimDark);
+    seam.position.set(0, (yB + yT) / 2 + 0.05, dz);
+    body.add(seam);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(S.W + 0.04, 0.05, 0.18), chromeMat);
+    handle.position.set(0, yT - 0.18, dz - 0.25);
+    body.add(handle);
+  });
+  if (style === 'van') {
+    // rail van de schuifdeur
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(S.W + 0.03, 0.04, 1.4), carTrimDark);
+    rail.position.set(0, yT + 0.05, -0.6);
+    body.add(rail);
+  }
+  // bumpers en nummerplaten voor en achter, grille voor
+  [half + 0.06, -half - 0.06].forEach((bz) => {
+    const bumper = createOutlinedMesh(new THREE.BoxGeometry(S.W + 0.06, 0.2, 0.2), chromeMat, 0.025, false);
+    bumper.position.set(0, yB + 0.12, bz);
+    body.add(bumper);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.04), plateMat);
+    plate.position.set(0, yB + 0.32, bz + Math.sign(bz) * 0.02);
+    body.add(plate);
+  });
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(S.W * 0.5, 0.18, 0.06), carTrimDark);
+  grille.position.set(0, (yB + yN) / 2 + 0.08, half + 0.01);
+  body.add(grille);
+  // spiegels
+  [-1, 1].forEach((sd) => {
+    const mirror = createOutlinedMesh(new THREE.BoxGeometry(0.22, 0.14, 0.12), paint, 0.015, false);
+    mirror.position.set(sd * (S.W / 2 + 0.08), yT + 0.12, zf0 - 0.1);
+    body.add(mirror);
+  });
+  // SUV: dakrails en een reservewiel achterop
+  if (style === 'suv') {
+    [-1, 1].forEach((sd) => {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, (zf1 - zr1) * 0.9), carTrimDark);
+      r.position.set(sd * (S.W / 2 - 0.25), yR + 0.05, mid);
+      body.add(r);
+    });
+    const spare = createOutlinedMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 12), tireMat, 0.03, false);
+    spare.rotation.x = Math.PI / 2;
+    spare.position.set(0, yT - 0.05, -half - 0.14);
+    body.add(spare);
+  }
+  attachHeadlightBulbs(body, yN - 0.12, half - 0.02, S.W / 2 - 0.32);
+  attachHeadlightBeams(body, half, S.W / 2 - 0.32);
+  attachTailLights(body, yT - 0.18, -half - 0.02, S.W / 2 - 0.3);
+  const wx = S.W / 2 + 0.03;
+  const wy = style === 'suv' ? 0.5 : 0.46;
+  const { wheels, frontPivots } = buildSteerableWheels(root, [
+    { x: -wx, y: wy, z: S.wheelZ, front: true },
+    { x: wx, y: wy, z: S.wheelZ, front: true },
+    { x: -wx, y: wy, z: -S.wheelZ, front: false },
+    { x: wx, y: wy, z: -S.wheelZ, front: false }
+  ]);
+  return {
+    root, body, wheels, frontPivots,
+    name,
+    radius: S.radius, rearAxleZ: -S.wheelZ, trackHalfW: S.W / 2 - 0.05,
+    stats: { baseSpeed: 33, maxSpeed: 54, baseAccel: 36, peakAccel: 66, turnRate: 2.6, driftGripMod: 1.0, mass: S.mass }
+  };
+}
+// Willekeurige gewone auto (voor verkeer en parkeervakken)
+const FAMILY_NAMES = { sedan: 'Sedan', hatch: 'Hatchback', suv: 'SUV', van: 'Minivan' };
+export function buildRandomFamilyCar() {
+  const styles = ['sedan', 'sedan', 'hatch', 'hatch', 'suv', 'van'];
+  const style = styles[Math.floor(Math.random() * styles.length)];
+  const hex = FAMILY_CAR_COLORS[Math.floor(Math.random() * FAMILY_CAR_COLORS.length)];
+  return buildFamilyCarMesh(style, hex, FAMILY_NAMES[style], style !== 'suv' && Math.random() < 0.25);
+}
+
 export function buildPickupTruckMesh(paintHex = 0x3f78a8, label = 'V8 Pickup') {
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -797,20 +927,15 @@ spawnTrafficVehicle(buildYellowTaxiMesh(), ringCurve, getRingBaseElev, getRingBr
 spawnTrafficVehicle(buildPickupTruckMesh(0x8a5a3c, 'Coast Guard Pickup'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.52, 1, 18.5, 2.2, true);
 spawnTrafficVehicle(buildSchoolBusMesh(), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.71, -1, 14.0, -2.2, true);
 spawnTrafficVehicle(buildPickupTruckMesh(0xd9b23a, 'Yellow Beach Pickup'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.90, 1, 17.0, 2.2, true);
-// Meer gewoon verkeer: personenauto's en pickups (geen raceauto's)
+// Meer gewoon verkeer: gewone auto's (sedan, hatchback, SUV, busje) en een stationwagen, geen raceauto's
 {
-  const calm = (hex, name) => {
-    const car = buildSportsCarMesh(hex, name, 0);
-    car.isRaceCar = false;
-    return car;
-  };
   spawnTrafficVehicle(buildWoodyWagonMesh(), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.18, -1, 16.0, -2.2, true);
-  spawnTrafficVehicle(calm(0x4f6d8a, 'Blue Coupe'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.43, 1, 19.0, 2.2, true);
-  spawnTrafficVehicle(buildPickupTruckMesh(0x7a8a6a, 'Olive Pickup'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.62, 1, 16.5, 2.2, true);
-  spawnTrafficVehicle(calm(0xb8b2a6, 'Silver Coupe'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.81, -1, 18.0, -2.2, true);
-  spawnTrafficVehicle(buildWoodyWagonMesh(), lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, 0.70, 1, 14.5, 2.2, true);
-  spawnTrafficVehicle(calm(0x8a3b3b, 'Burgundy Coupe'), lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, 0.95, -1, 16.5, -2.2, true);
-  spawnTrafficVehicle(buildPickupTruckMesh(0x5c6f8a, 'Valley Pickup'), valleyCurve, getValleyBaseElev, getValleyBridgeAtU, 0.12, -1, 15.0, -2.15, false);
+  spawnTrafficVehicle(buildFamilyCarMesh('sedan', 0x2f4a6d, 'Sedan'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.43, 1, 19.0, 2.2, true);
+  spawnTrafficVehicle(buildFamilyCarMesh('suv', 0x3f6b4a, 'SUV'), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.62, 1, 16.5, 2.2, true);
+  spawnTrafficVehicle(buildFamilyCarMesh('hatch', 0x6fb7a8, 'Hatchback', true), ringCurve, getRingBaseElev, getRingBridgeAtU, 0.81, -1, 18.0, -2.2, true);
+  spawnTrafficVehicle(buildFamilyCarMesh('van', 0xf0e2c0, 'Minivan'), lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, 0.70, 1, 14.5, 2.2, true);
+  spawnTrafficVehicle(buildFamilyCarMesh('sedan', 0x7a2f3a, 'Sedan', true), lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, 0.95, -1, 16.5, -2.2, true);
+  spawnTrafficVehicle(buildFamilyCarMesh('hatch', 0xe0783a, 'Hatchback'), valleyCurve, getValleyBaseElev, getValleyBridgeAtU, 0.12, -1, 15.0, -2.15, false);
 }
 
 {

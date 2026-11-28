@@ -12,7 +12,7 @@ import { ruralLots, driveways } from './water-lots.js';
 import { hardColliders, destructibles, syncInstancedDestructible } from './demolition.js';
 import { dropTireMark, spawnParticle, particlePool, PARTICLE_POOL_SIZE, updateFireflies, updateFallingLeaves } from './effects.js';
 import {
-  buildWoodyWagonMesh, buildYellowTaxiMesh, buildPickupTruckMesh, buildPoliceCruiserMesh, buildSportsCarMesh,
+  buildWoodyWagonMesh, buildYellowTaxiMesh, buildPickupTruckMesh, buildPoliceCruiserMesh, buildRandomFamilyCar,
   beamConeGeo, trafficVehicles, parkedCars, policePool, setVehicleLights
 } from './vehicles.js';
 import { chimneySmokes, giantStarMesh, houseWindows, townClockHands, clearPaths, bayMarkers } from './town.js';
@@ -510,16 +510,13 @@ buildLookoutCampfire();
   const quat = new THREE.Quaternion();
   const eul = new THREE.Euler();
   const colors = [0x4f6d8a, 0xb8b2a6, 0x8a3b3b, 0x3f5f4a, 0xe8e2d4, 0x2b2f36, 0x6a7a8a, 0xc9a227];
+  // vooral gewone auto's (sedan, hatchback, SUV, busje), af en toe een pickup, stationwagen of taxi
   const makeCar = () => {
     const r = Math.random();
     const hex = colors[Math.floor(Math.random() * colors.length)];
-    if (r < 0.35) return buildPickupTruckMesh(hex, 'Parked Pickup');
-    if (r < 0.6) return buildWoodyWagonMesh();
-    if (r < 0.92) {
-      const car = buildSportsCarMesh(hex, 'Parked Coupe', 0);
-      car.isRaceCar = false;
-      return car;
-    }
+    if (r < 0.72) return buildRandomFamilyCar();
+    if (r < 0.86) return buildPickupTruckMesh(hex, 'Pickup');
+    if (r < 0.95) return buildWoodyWagonMesh();
     return buildYellowTaxiMesh();
   };
   bayMarkers.forEach((m) => {
