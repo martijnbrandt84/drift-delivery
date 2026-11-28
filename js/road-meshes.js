@@ -287,6 +287,11 @@ function renderRoadSampleRuns(sampleArray, isClosed, halfW, showYellowCenter = t
 }
 
 const drivewayMat = registerSeasonalMat(0xd6a772, 0xdce6f0);
+const gravelMats = new Map();
+function gravelMatFor(color) {
+  if (!gravelMats.has(color)) gravelMats.set(color, registerSeasonalMat(color, 0xe8eff6));
+  return gravelMats.get(color);
+}
 
 function buildCompleteRoadSystem() {
   renderRoadSampleRuns(lakeSamples, true, MAIN_HALF_WIDTH, true);
@@ -318,9 +323,59 @@ function buildCompleteRoadSystem() {
   if (allDashOutlineGeos.length) scene.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(allDashOutlineGeos), outlineRoadMat));
   if (allYellowDashGeos.length) scene.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(allYellowDashGeos), yellowStripeMat));
 
-  // Opritten: een dunne laag die het terrein volgt (geen starre schuine plaat meer), zodat ze overal naadloos
-  // aansluiten op de weg, de berm en het perceel. Bij de weg wijken ze trechtervormig uit.
-  const surfY = (x, z) => Math.max(getTerrainHeight(x, z) + 0.07, getDriveHeightAndWaterState(x, z).height - 0.02);
+  // Opritten: een dunne laag die het terrein volgt, zodat ze overal naadloos aansluiten op de weg, de berm en
+  // het perceel. Bij de weg wijken ze trechtervormig uit, per kant gemeten vanaf de wegrand (ook in een bocht
+  // dus symmetrisch). Fijn opgedeeld (~0,5 m) en altijd net boven het hoogste terrein in de buurt, zodat er geen
+  // gras door de oprit prikt. Over de weg zelf ligt de laag net onder het asfalt.
+  const roadMargin = (x, z) => getClosestNetworkRoad(x, z).marginDist;
+  const terrainTop = (x, z) => Math.max(
+    getTerrainHeight(x, z),
+    getTerrainHeight(x + 0.6, z), getTerrainHeight(x - 0.6, z),
+    getTerrainHeight(x, z + 0.6), getTerrainHeight(x, z - 0.6)
+  );
+  // Lagen van de wegrand (t.o.v. de weghoogte y, m = afstand buiten de rijbaan):
+  //   asfalt y+0,085 tot m -0,10 · berm y+0,055 tot m +0,15 · omtreklijn y+0,03 tot m +0,46
+  // In de monding ligt de oprit op y+0,07: boven berm en omtreklijn (die verdwijnen netjes), onder het asfalt.
+  // Weghoogte en afstand tot de rand, doorlopend tussen de meetpunten van de weg (niet per punt verspringend)
+  const roadAt = (x, z, d) => {
+    let s;
+    let sk = -1;
+    if (d && d.roadSamples) {
+      // alleen de weg waar deze oprit op aansluit (bij een kruispunt niet de zijweg)
+      let best = Infinity;
+      const n = d.roadSamples.length;
+      for (let k = Math.max(0, d.roadIdx - 30); k <= Math.min(n - 1, d.roadIdx + 30); k++) {
+        const c = d.roadSamples[k];
+        const dd = (c.x - x) ** 2 + (c.z - z) ** 2;
+        if (dd < best) { best = dd; s = c; sk = k; }
+      }
+    } else s = getClosestNetworkRoad(x, z).sample;
+    const along = (x - s.x) * s.tx + (z - s.z) * s.tz;
+    const m = Math.abs((x - s.x) * s.nx + (z - s.z) * s.nz) - s.halfWidth;
+    const dir = along >= 0 ? 1 : -1;
+    let o = null;
+    if (d && d.roadSamples) {
+      const k = sk + dir;
+      o = d.roadSamples[Math.max(0, Math.min(d.roadSamples.length - 1, k))];
+    } else o = getClosestNetworkRoad(s.x + s.tx * dir * 1.4, s.z + s.tz * dir * 1.4).sample;
+    let y = s.y;
+    if (o && o !== s && o.roadId === s.roadId) {
+      const run = (o.x - s.x) * s.tx + (o.z - s.z) * s.tz;
+      if (Math.abs(run) > 0.2) y = s.y + ((o.y - s.y) * along) / run;
+    }
+    return { y, m };
+  };
+  const surfY = (x, z, d) => {
+    const { y: ry, m } = roadAt(x, z, d);
+    if (m < -0.12) return ry - 0.02; // onder het asfalt
+    const mouth = ry + 0.07;
+    if (m < 0.15) return mouth;
+    // buiten de berm nooit onder het terrein (anders prikt het gras erdoor waar de grond naast de weg hoger ligt)
+    const ground = terrainTop(x, z) + 0.06;
+    if (m < 0.55) return Math.max(mouth, ground);
+    const free = Math.max(ground, getDriveHeightAndWaterState(x, z).height - 0.02);
+    return Math.max(ground, THREE.MathUtils.lerp(mouth, free, THREE.MathUtils.smoothstep(m, 0.55, 1.6)));
+  };
   driveways.forEach((d) => {
     if (d.noMesh) return; // (de villa tekent haar eigen grindstrook)
     const L = Math.hypot(d.x2 - d.x1, d.z2 - d.z1);
@@ -329,27 +384,32 @@ function buildCompleteRoadSystem() {
     const uz = (d.z2 - d.z1) / L;
     const nx = -uz;
     const nz = ux;
+    const F = Math.min(1.4, d.halfWidth * 0.4); // hoe ver de trechter aan elke kant uitwaaiert
     const rows = [];
-    for (let s = -3; s <= L + 0.6; s += 0.5) {
+    for (let s = -3; s <= L + 0.6; ) {
       const cx = d.x1 + ux * s;
       const cz = d.z1 + uz * s;
-      const m = getClosestNetworkRoad(cx, cz).marginDist;
-      if (m < -0.3) continue; // niet over de weg heen
-      const hw = d.halfWidth + Math.min(2.0, d.halfWidth * 0.6) * (1 - THREE.MathUtils.smoothstep(m, -0.3, 3.0));
-      rows.push({ cx, cz, hw });
+      // rond de wegrand fijner (de rand loopt dwars over de oprit)
+      s += Math.abs(roadMargin(cx, cz)) < 2.2 + F ? 0.15 : 0.5;
+      const side = [-1, 1].map((sd) => {
+        const m = roadMargin(cx + nx * sd * d.halfWidth, cz + nz * sd * d.halfWidth);
+        return { m, hw: d.halfWidth + F * (1 - THREE.MathUtils.smoothstep(m, 0, 2.6)) };
+      });
+      if (side[0].m < -1.0 && side[1].m < -1.0) continue; // helemaal onder de weg
+      rows.push({ cx, cz, hwL: side[0].hw, hwR: side[1].hw });
     }
     if (rows.length < 2) return;
-    const ACROSS = 6;
+    const ACROSS = Math.max(8, Math.ceil((2 * (d.halfWidth + F)) / 0.5));
     const pos = [];
     const idx = [];
-    rows.forEach(({ cx, cz, hw }) => {
+    rows.forEach(({ cx, cz, hwL, hwR }) => {
       for (let j = 0; j <= ACROSS; j++) {
-        const o = -hw + (2 * hw * j) / ACROSS;
+        const o = -hwL + ((hwL + hwR) * j) / ACROSS;
         const x = cx + nx * o;
         const z = cz + nz * o;
-        pos.push(x, surfY(x, z), z);
+        pos.push(x, surfY(x, z, d), z);
       }
-      [-hw, hw].forEach((o) => {
+      [-hwL, hwR].forEach((o) => {
         const x = cx + nx * o;
         const z = cz + nz * o;
         pos.push(x, getTerrainHeight(x, z) - 0.3, z); // zijrand tot onder de grond (ook naast de lagere berm)
@@ -368,7 +428,8 @@ function buildCompleteRoadSystem() {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
-    const strip = new THREE.Mesh(geo, d.asphalt ? asphaltMat : drivewayMat);
+    const strip = new THREE.Mesh(geo, d.asphalt ? asphaltMat : d.color !== undefined ? gravelMatFor(d.color) : drivewayMat);
+    strip.userData.driveway = d;
     strip.receiveShadow = true;
     scene.add(strip);
   });

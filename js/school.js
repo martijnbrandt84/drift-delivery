@@ -11,9 +11,9 @@ import { plantForestPatch, lotBoxDist, edgeWobble } from './island-scenery.js';
 // =========================================================
 // PINEWOOD SCHOOL: klein bakstenen schooltje naast het politiebureau, met een basketbalveld,
 // vier parkeervakken en de gele schoolbus voor de deur.
-// Lokaal: lx langs de weg, lz richting de weg (+). De inrit komt binnen op lx = 0.
+// Lokaal: lx langs de weg, lz richting de weg (+). De inrit komt binnen op lx = -2 (drivewayLX), tussen het busvak en het basketbalveld.
 //   gebouw        x -17,5 .. -2,5   z -15,5 .. -7
-//   parkeerplein  x -18,5 .. 2,6    z -5 .. 13,5   (vier vakken tegen de stoep, bus langs de voorkant)
+//   parkeerplein  x -18,5 .. 2,6    z -5 .. 13,5   (vier vakken tegen de stoep, busvak x -17,5 .. -8,5 langs de voorkant)
 //   basketbalveld x 3,5 .. 18,5     z -14 .. 12
 // =========================================================
 const lot = ruralLots.find((l) => l.type === 'school');
@@ -182,7 +182,7 @@ function buildSchool() {
   });
   // Bushalte-vak langs de voorkant van het plein (gele strepen)
   const busLineMat = makeToonMat(0xf4c430);
-  [[-11.0, 7.95, 9.0, 0.16], [-11.0, 11.05, 9.0, 0.16], [-15.5, 9.5, 0.16, 3.1], [-6.5, 9.5, 0.16, 3.1]].forEach(([bx, bz, bw, bd]) => {
+  [[-13.0, 7.95, 9.0, 0.16], [-13.0, 11.05, 9.0, 0.16], [-17.5, 9.5, 0.16, 3.1], [-8.5, 9.5, 0.16, 3.1]].forEach(([bx, bz, bw, bd]) => {
     const l = new THREE.Mesh(new THREE.PlaneGeometry(bw, bd), busLineMat);
     l.rotation.x = -Math.PI / 2;
     l.position.set(bx, 0.02, bz);
@@ -326,7 +326,7 @@ function buildSchool() {
 
   // ---- De gele schoolbus in het busvak ----
   const bus = buildSchoolBusMesh();
-  const bp = toWorld(-11.0, 9.5);
+  const bp = toWorld(-13.0, 9.5);
   bus.root.position.set(bp.x, surfaceY + 0.08, bp.z);
   bus.root.rotation.y = lot.yaw + Math.PI / 2; // met de neus richting de inrit (+lx)
   scene.add(bus.root);

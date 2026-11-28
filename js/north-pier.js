@@ -157,10 +157,11 @@ function buildFishStall() {
       half.rotation.x = sd * 0.42;
       shack.add(half);
     });
-    const gable = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 1.55, 0.7, 3), makeToonMat(0x3f6b8a));
-    gable.rotation.z = Math.PI / 2;
-    gable.scale.set(1, 3.2, 1);
-    gable.position.set(0, 3.12, -0.6);
+    // driehoekige gevels onder het zadeldak
+    const gableShape = new THREE.Shape([new THREE.Vector2(-1.5, 0), new THREE.Vector2(1.5, 0), new THREE.Vector2(0, 0.62)]);
+    const gable = createOutlinedMesh(new THREE.ExtrudeGeometry(gableShape, { depth: 4.5, bevelEnabled: false }), makeToonMat(0x3f6b8a), 0.02, false);
+    gable.rotation.y = Math.PI / 2;
+    gable.position.set(-2.25, 2.94, -0.6);
     shack.add(gable);
     // gestreepte luifel boven het loket
     for (let k = 0; k < 7; k++) {

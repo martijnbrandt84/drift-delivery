@@ -72,7 +72,7 @@ export const ruralLots = [
   // Pinewood School met basketbalveld, naast het politiebureau (aan de kant van het dorp)
   {
     netSamples: valleySamples, u: 0.418, outward: true, dist: 26.0, type: 'school', name: 'PINEWOOD SCHOOL', yawOff: 0,
-    drivewayStopShort: 13.2, flatElevOffset: -0.12,
+    drivewayStopShort: 13.2, flatElevOffset: -0.12, drivewayLX: -2.0, // inrit tussen het busvak en het basketbalveld
     flatBox: { minLX: -20.5, maxLX: 20.5, minLZ: -18, maxLZ: 15, blend: 26 }
   },
 
@@ -259,9 +259,13 @@ export const ruralLots = [
 // Vaste opritbreedtes (afspraak):
 //  - 5,0 m  woonhuizen en blokhutten (privé, één auto tegelijk); de villa is met haar poorten een uitzondering (5,6 m)
 //  - 6,8 m  publieke bestemmingen: twee auto's kunnen elkaar passeren
-//  - 8,8 m  groot verkeer: mall, zagerij (vrachtwagens) en boerderijen (tractor met aanhanger)
-const DRIVEWAY_WIDE = ['store', 'sawmill', 'farm'];
-const DRIVEWAY_PUBLIC = ['cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall', 'airfield', 'fair'];
+//  - 6,8 m  ook de boerderijen (breder oogde te groot op het erf)
+//  - 8,8 m  groot verkeer: mall en zagerij (vrachtwagens)
+// Een perceel kan de inrit opzij schuiven met drivewayLX (lokaal, langs de weg), bv. naar het midden van een parkeerplein.
+const DRIVEWAY_WIDE = ['store', 'sawmill'];
+const DRIVEWAY_PUBLIC = ['cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall', 'airfield', 'fair', 'farm'];
+// Grindopritten krijgen de kleur van het erf/plein waar ze op uitkomen (geen naad tussen oprit en erf)
+const DRIVEWAY_COLOR = { farm: 0xb8a386, sawmill: 0xc2ab88, fair: 0xc2ab88, airfield: 0xb8b4ac, fishstall: 0xcdb894 };
 export function drivewayHalfWidth(type) {
   if (DRIVEWAY_WIDE.includes(type)) return 4.4;
   if (DRIVEWAY_PUBLIC.includes(type)) return 3.4;
@@ -350,15 +354,21 @@ ruralLots.forEach((lot) => {
       });
     });
   } else if (!lot.noDriveway) {
+    // inrit eventueel opzij geschoven langs de lokale lx-as (cos(yaw), -sin(yaw))
+    const offX = Math.cos(lot.yaw) * (lot.drivewayLX ?? 0);
+    const offZ = -Math.sin(lot.yaw) * (lot.drivewayLX ?? 0);
     driveways.push({
-      x1: lot.roadX,
+      x1: lot.roadX + offX,
       y1: lot.roadY,
-      z1: lot.roadZ,
-      x2: rs.x + rs.nx * side * (lot.dist - (lot.drivewayStopShort ?? 0)),
+      z1: lot.roadZ + offZ,
+      x2: rs.x + rs.nx * side * (lot.dist - (lot.drivewayStopShort ?? 0)) + offX,
       y2: lot.y,
-      z2: rs.z + rs.nz * side * (lot.dist - (lot.drivewayStopShort ?? 0)),
+      z2: rs.z + rs.nz * side * (lot.dist - (lot.drivewayStopShort ?? 0)) + offZ,
       halfWidth: drivewayHalfWidth(lot.type),
-      asphalt: lot.type === 'store' || lot.type === 'cinema' || lot.type === 'airfield' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'diner' || lot.type === 'motel' || lot.type === 'school' || lot.type === 'garden'
+      color: DRIVEWAY_COLOR[lot.type],
+      roadSamples: lot.netSamples, // de weg waar de oprit op aansluit (voor een nette monding, ook vlak bij een kruispunt)
+      roadIdx: idx,
+      asphalt: lot.type === 'store' || lot.type === 'cinema' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'diner' || lot.type === 'motel' || lot.type === 'school' || lot.type === 'garden'
     });
   }
 });

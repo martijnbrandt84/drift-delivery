@@ -140,7 +140,7 @@ function getRawTerrainHeight(x, z) {
         const drvTargetY = THREE.MathUtils.lerp(d.y1, d.y2, proj) - 0.02;
         const w = THREE.MathUtils.smoothstep(dDrv, d.halfWidth + 1.2, d.halfWidth + 7.5);
         // De oprit zelf en een smalle berm ernaast altijd volledig vlak (anders groeit een heuvel over de oprit heen)
-        const onDriveway = 1 - THREE.MathUtils.smoothstep(dDrv, d.halfWidth + 1.2, d.halfWidth + 4.0);
+        const onDriveway = 1 - THREE.MathUtils.smoothstep(dDrv, d.halfWidth + 1.6, d.halfWidth + 4.0);
         const allowFactor = Math.max(specialFlatBlend, 1 - proj, onDriveway);
         if (onDriveway > gravelW) { gravelW = onDriveway; gravelTarget = drvTargetY; }
         h = THREE.MathUtils.lerp(h, THREE.MathUtils.lerp(drvTargetY, h, w), allowFactor);

@@ -581,7 +581,7 @@ function buildCropField(baseX, baseY, baseZ, yaw, centerLX, centerLZ, width, dep
       const lx = centerLX + (c - (cols - 1) * 0.5) * spacing + (Math.random() - 0.5) * 0.14;
       const lz = centerLZ + (r - (rows - 1) * 0.5) * spacing + (Math.random() - 0.5) * 0.14;
       // De oprit (lx = 0) altijd ruim vrijhouden
-      if (Math.abs(lx) < 6.2 && lz > -2.0) continue;
+      if (Math.abs(lx) < 5.8 && lz > -2.0) continue;
       const off = localToWorld(lx, lz, yaw);
       const wx = baseX + off.x;
       const wz = baseZ + off.z;
@@ -889,7 +889,7 @@ function buildFarm(farmLot) {
   for (let fz = 8.5; fz < drivewayLen - 2; fz += 5.0) {
     [-1, 1].forEach((side) => {
       if (L.noDriveFence.includes(side)) return;
-      const w = toWorld(side * 6.3, fz);
+      const w = toWorld(side * 5.4, fz);
       const wy = getTerrainHeight(w.x, w.z);
       const fence = createWoodenFenceSection(4.4);
       fence.position.set(w.x, wy, w.z);
