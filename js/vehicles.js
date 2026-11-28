@@ -46,13 +46,38 @@ const headlightBulbGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.08, 14);
 headlightBulbGeo.rotateX(Math.PI / 2); // vlakke ronde lens die naar voren kijkt
 const headlightRimGeo = new THREE.TorusGeometry(0.18, 0.03, 6, 16);
 const headlightRimMat = makeToonMat(0xc8ccd2);
+// De lens komt precies op de voorkant van de carrosserie te zitten: we zoeken die vlak bij de opgegeven z
+// (afgeronde neuzen lopen vaak iets verder door dan de oude, hoekige maten)
+const headlightRay = new THREE.Raycaster();
+const headlightRayDir = new THREE.Vector3(0, 0, -1);
+function frontSurfaceHit(bodyGroup, x, y, z) {
+  bodyGroup.updateMatrixWorld(true);
+  headlightRay.set(new THREE.Vector3(x, y, z + 3), headlightRayDir);
+  const hits = headlightRay.intersectObjects(bodyGroup.children, true);
+  for (const h of hits) {
+    if (h.point.z < z - 0.6 || h.point.z > z + 0.6) continue; // niet de schuif van de sneeuwploeg e.d.
+    const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new THREE.Vector3(0, 0, 1);
+    if (n.z < 0.2) n.set(0, 0, 1);
+    return { z: h.point.z, normal: n };
+  }
+  return { z, normal: new THREE.Vector3(0, 0, 1) };
+}
+function frontSurfaceZ(bodyGroup, x, y, z) {
+  return frontSurfaceHit(bodyGroup, x, y, z).z;
+}
+const lensAxis = new THREE.Vector3(0, 0, 1);
 function attachHeadlightBulbs(bodyGroup, y, z, lateralOffset = 0.68) {
   [-lateralOffset, lateralOffset].forEach((lx) => {
+    // de lens volgt de schuinte van de neus (bij een aflopende motorkap ligt hij iets achterover)
+    const hit = frontSurfaceHit(bodyGroup, lx, y, z);
+    const n = hit.normal;
     const hl = new THREE.Mesh(headlightBulbGeo, headLightGlow);
-    hl.position.set(lx, y, z);
+    hl.quaternion.setFromUnitVectors(lensAxis, n);
+    hl.position.set(lx, y, hit.z).addScaledVector(n, 0.025);
     bodyGroup.add(hl);
     const rim = new THREE.Mesh(headlightRimGeo, headlightRimMat);
-    rim.position.set(lx, y, z + 0.02);
+    rim.quaternion.copy(hl.quaternion);
+    rim.position.set(lx, y, hit.z).addScaledVector(n, 0.045);
     bodyGroup.add(rim);
   });
 }
@@ -153,7 +178,7 @@ export function buildWoodyWagonMesh() {
   body.add(createOutlinedMesh(extrudeProfile(roofProfile, 1.94, 0.06), cream, 0.035));
   // crème stijlen tussen de ruiten (A-stijl vooraan, dan B, C en D)
   [[0.52, 1.46, 0.2, -0.33], [-0.2, 1.46, 0.16, 0], [-0.98, 1.47, 0.16, 0], [-1.74, 1.47, 0.18, 0]].forEach(([z, y, d, tilt]) => {
-    const pil = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.78, d), cream);
+    const pil = pwPillarPair(0.9, 0.78, d, cream);
     pil.position.set(0, y, z);
     pil.rotation.x = tilt;
     body.add(pil);
@@ -197,14 +222,7 @@ export function buildWoodyWagonMesh() {
   });
 
   // Voorkant: ronde koplampen in de spatborden, een verchroomde grille met spijlen en een bumper
-  const grilleBack = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.34, 0.06), dark);
-  grilleBack.position.set(0, 0.66, 2.03);
-  body.add(grilleBack);
-  [-0.36, -0.18, 0, 0.18, 0.36].forEach((gx) => {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.32, 0.06), chrome);
-    bar.position.set(gx, 0.66, 2.05);
-    body.add(bar);
-  });
+  pwGrille(body, 0.95, 0.34, 0.66, 2.03, [-0.36, -0.18, 0, 0.18, 0.36], dark, chrome);
   [2.06, -2.03].forEach((bz) => {
     const bumper = createOutlinedMesh(new THREE.BoxGeometry(2.2, 0.16, 0.16), chrome, 0.02, false);
     bumper.position.set(0, 0.42, bz);
@@ -329,6 +347,22 @@ const pwChrome = makeToonMat(0xc8ccd2);
 const pwPlate = makeToonMat(0xf4f1e6);
 const pwSnowMat = makeToonMat(0xf4f8fb);
 // doorsnede [[x, y], ...] uittrekken over de lengte (z), gecentreerd: voor ronde daken van bussen
+// raamstijl als twee smalle strookjes aan de zijkanten (een stijl over de hele breedte zou de voorruit bedekken)
+function pwPillarPair(halfX, h, d, mat) {
+  const g = new THREE.Group();
+  [-1, 1].forEach((sd) => {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.12, h, d), mat);
+    s.position.x = sd * halfX;
+    g.add(s);
+  });
+  return g;
+}
+// grille op de voorkant van de carrosserie (zoekt de voorkant op, net als de koplampen)
+function pwGrille(body, w, h, y, zGuess, bars = [], backMat = pwDark, barMat = pwChrome) {
+  const z = frontSurfaceZ(body, 0, y, zGuess) + 0.01;
+  pwBox(body, backMat, w, h, 0.05, 0, y, z);
+  bars.forEach((x) => pwBox(body, barMat, 0.045, h - 0.04, 0.06, x, y, z + 0.015));
+}
 function extrudeCross(points, length, bevel = 0.06) {
   const shape = new THREE.Shape();
   points.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
@@ -434,7 +468,7 @@ function pwSedanShell(body, paint, roofMat, pillarMat, W = 2.08) {
   body.add(createOutlinedMesh(extrudeProfile(PW_SEDAN.roof, W - 0.24, 0.05), roofMat, 0.035));
   // A-, B- en C-stijl
   [[0.5, 1.3, 0.16, -0.62], [-0.28, 1.31, 0.14, 0], [-1.08, 1.3, 0.16, 0.78]].forEach(([z, y, d, tilt]) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(W - 0.28, 0.66, d), pillarMat);
+    const p = pwPillarPair((W - 0.3) / 2, 0.66, d, pillarMat);
     p.position.set(0, y, z);
     p.rotation.x = tilt;
     body.add(p);
@@ -448,8 +482,7 @@ function pwSedanShell(body, paint, roofMat, pillarMat, W = 2.08) {
   pwMirrors(body, W / 2 + 0.06, 1.06, 0.68);
   pwBumpers(body, W + 0.06, 0.42, 2.08, -2.06);
   // grille
-  pwBox(body, pwDark, 0.9, 0.24, 0.05, 0, 0.66, 2.05);
-  [-0.3, -0.1, 0.1, 0.3].forEach((x) => pwBox(body, pwChrome, 0.04, 0.22, 0.06, x, 0.66, 2.07));
+  pwGrille(body, 0.9, 0.24, 0.66, 2.05, [-0.3, -0.1, 0.1, 0.3]);
   pwWipers(body, 1.0, 0.74, -0.15);
   pwExhaust(body, -0.6, 0.38, -2.06);
   // sneeuw op dak, motorkap en kofferklep
@@ -625,7 +658,7 @@ export function buildPickupTruckMesh(paintHex = 0x3f78a8, label = 'V8 Pickup') {
   body.add(createOutlinedMesh(extrudeProfile([[0.98, 1.12], [0.6, 1.84], [-0.42, 1.86], [-0.56, 1.12]], W - 0.3, 0.08), pwGlassMat, 0.045));
   body.add(createOutlinedMesh(extrudeProfile([[0.64, 1.82], [-0.44, 1.84], [-0.46, 1.95], [0.6, 1.93]], W - 0.24, 0.05), paint, 0.035));
   [[0.78, 1.48, 0.16, -0.5], [-0.5, 1.49, 0.16, 0]].forEach(([z, y, d, tilt]) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(W - 0.28, 0.72, d), paint);
+    const p = pwPillarPair((W - 0.3) / 2, 0.72, d, paint);
     p.position.set(0, y, z);
     p.rotation.x = tilt;
     body.add(p);
@@ -653,8 +686,7 @@ export function buildPickupTruckMesh(paintHex = 0x3f78a8, label = 'V8 Pickup') {
   pwWheelArches(body, W / 2 + 0.005, [1.35, -1.35], 0.48, 0.6);
   pwMirrors(body, W / 2 + 0.1, 1.2, 0.85);
   pwBumpers(body, W + 0.04, 0.46, 2.27, -2.24);
-  pwBox(body, pwDark, 1.1, 0.3, 0.05, 0, 0.74, 2.2);
-  [-0.4, -0.2, 0, 0.2, 0.4].forEach((x) => pwBox(body, pwChrome, 0.05, 0.28, 0.06, x, 0.74, 2.22));
+  pwGrille(body, 1.1, 0.3, 0.74, 2.2, [-0.4, -0.2, 0, 0.2, 0.4]);
   const hitch = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), pwChrome);
   hitch.position.set(0, 0.42, -2.42);
   body.add(hitch);
@@ -921,7 +953,7 @@ function pwCar(style, paintHex, name, twoTone) {
   const gy0 = D.glass[0][1];
   const gy1 = D.glass[1][1];
   D.pillars.forEach(([z, tilt]) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(W - 0.28, gy1 - gy0 + 0.02, 0.15), roofMat);
+    const p = pwPillarPair((W - 0.3) / 2, gy1 - gy0 + 0.02, 0.15, roofMat);
     p.position.set(0, (gy0 + gy1) / 2, z);
     p.rotation.x = tilt;
     body.add(p);
@@ -941,8 +973,7 @@ function pwCar(style, paintHex, name, twoTone) {
   pwWheelArches(body, W / 2 + 0.005, [D.wheelZ, -D.wheelZ], D.wy, 0.58);
   pwMirrors(body, W / 2 + 0.06, D.hoodY + 0.08, D.glass[0][0] - 0.12, paint);
   pwBumpers(body, W + 0.06, D.body[0][1] + 0.04, half + 0.08, -half - 0.06);
-  pwBox(body, pwDark, W * 0.42, 0.2, 0.05, 0, (D.body[1][1] + D.body[2][1]) / 2, half + 0.03);
-  [-0.24, -0.08, 0.08, 0.24].forEach((x) => pwBox(body, pwChrome, 0.04, 0.18, 0.06, x, (D.body[1][1] + D.body[2][1]) / 2, half + 0.05));
+  pwGrille(body, W * 0.42, 0.2, (D.body[1][1] + D.body[2][1]) / 2, half + 0.03, [-0.24, -0.08, 0.08, 0.24]);
   pwWipers(body, D.glass[0][1] + 0.02, D.glass[0][0] - 0.02, -0.4, 0.42, 0.62);
   pwExhaust(body, -0.6, D.body[0][1], -half - 0.02);
   pwSnow(body, W - 0.4, D.roofL, 0, D.roofY, D.roofZ);
@@ -982,7 +1013,7 @@ export function buildCargoTruckMesh(cabHex = 0x3a6ea5, trailerHex = 0xf2ece1, la
   body.add(createOutlinedMesh(extrudeProfile([[3.15, 1.83], [2.98, 2.62], [1.55, 2.64], [1.5, 1.83]], 2.16, 0.08), pwGlassMat, 0.045));
   body.add(createOutlinedMesh(extrudeProfile([[3.02, 2.6], [1.5, 2.62], [1.48, 2.88], [2.9, 2.84]], 2.24, 0.06), cabMat, 0.04));
   [[3.04, -0.2], [2.2, 0], [1.56, 0]].forEach(([z, tilt]) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.8, 0.16), cabMat);
+    const p = pwPillarPair(1.08, 0.8, 0.16, cabMat);
     p.position.set(0, 2.23, z);
     p.rotation.x = tilt;
     body.add(p);
@@ -991,8 +1022,7 @@ export function buildCargoTruckMesh(cabHex = 0x3a6ea5, trailerHex = 0xf2ece1, la
   pwBox(body, cabMat, 2.2, 0.08, 0.34, 0, 2.66, 3.12, 0.02);
   [-0.6, -0.2, 0.2, 0.6].forEach((x) => pwBox(body, amberFlashMat, 0.12, 0.06, 0.08, x, 2.9, 2.9));
   // grote chromen grille en bumper
-  pwBox(body, pwDark, 1.5, 0.75, 0.05, 0, 1.15, 3.47);
-  for (let k = 0; k < 7; k++) pwBox(body, pwChrome, 0.05, 0.7, 0.06, -0.6 + k * 0.2, 1.15, 3.49);
+  pwGrille(body, 1.5, 0.75, 1.15, 3.47, [-0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6]);
   pwBox(body, pwChrome, 2.44, 0.36, 0.3, 0, 0.62, 3.42, 0.03);
   pwBox(body, pwPlate, 0.5, 0.14, 0.03, 0, 0.62, 3.58);
   // deur met embleem, opstapje, brandstoftanks
@@ -1067,7 +1097,7 @@ export function buildSnowplowMesh() {
   body.add(createOutlinedMesh(extrudeProfile([[1.48, 1.5], [1.3, 2.35], [-0.32, 2.37], [-0.36, 1.5]], 2.0, 0.08), pwGlassMat, 0.045));
   body.add(createOutlinedMesh(extrudeProfile([[1.34, 2.33], [-0.36, 2.35], [-0.38, 2.5], [1.28, 2.48]], 2.08, 0.05), orange, 0.035));
   [[1.4, -0.2], [-0.34, 0]].forEach(([z, tilt]) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.86, 0.16), orange);
+    const p = pwPillarPair(1.0, 0.86, 0.16, orange);
     p.position.set(0, 1.93, z);
     p.rotation.x = tilt;
     body.add(p);
@@ -1203,7 +1233,7 @@ export function buildIceCreamTruckMesh() {
   pwWheelArches(body, 1.115, [1.38, -1.42], 0.46, 0.56);
   pwMirrors(body, 1.17, 1.45, 1.5);
   pwBumpers(body, 2.26, 0.48, 2.28, -2.26);
-  pwBox(body, pwDark, 0.9, 0.24, 0.05, 0, 0.78, 2.24);
+  pwGrille(body, 0.9, 0.24, 0.78, 2.24, [-0.3, -0.1, 0.1, 0.3]);
   pwWipers(body, 1.34, 1.58, -0.3, 0.45, 0.66);
   pwExhaust(body, -0.6, 0.42, -2.24);
   pwSnow(body, 1.9, 2.9, 0, 2.77, -0.62);
@@ -1222,6 +1252,73 @@ export function buildIceCreamTruckMesh() {
     name: 'Ice Cream Truck',
     radius: 1.7, rearAxleZ: -1.42, trackHalfW: 1.04,
     stats: { baseSpeed: 31, maxSpeed: 48, baseAccel: 34, peakAccel: 62, turnRate: 2.55, driftGripMod: 0.92, mass: 1.55 }
+  };
+}
+
+// ---------- Statige limousine voor de villa (klassieke Britse luxe, zonder merk) ----------
+export function buildLimousineMesh() {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const navy = makeToonMat(0x16171b); // zwart: oogt het luxst
+  const silver = makeToonMat(0xc9ccd2);
+  const W = 2.12;
+  // lange motorkap, hoge flank en een rechtopstaande voorkant
+  const bodyProfile = [[2.5, 0.4], [2.56, 0.75], [2.53, 1.12], [2.32, 1.19], [1.0, 1.23], [-1.6, 1.25], [-2.3, 1.21], [-2.5, 1.05], [-2.52, 0.4]];
+  body.add(createOutlinedMesh(extrudeProfile(bodyProfile, W), navy, 0.055));
+  body.add(createOutlinedMesh(extrudeProfile([[0.98, 1.21], [0.7, 1.92], [-1.22, 1.94], [-1.62, 1.23]], W - 0.3, 0.08), pwGlassMat, 0.045));
+  body.add(createOutlinedMesh(extrudeProfile([[0.74, 1.9], [-1.26, 1.92], [-1.29, 2.03], [0.7, 2.01]], W - 0.22, 0.05), navy, 0.035));
+  [[0.85, -0.38], [-0.25, 0], [-1.42, 0.55]].forEach(([z, tilt]) => {
+    const p = pwPillarPair((W - 0.3) / 2, 0.72, 0.16, navy);
+    p.position.set(0, 1.57, z);
+    p.rotation.x = tilt;
+    body.add(p);
+  });
+  // zilveren biesje langs de flank, chromen sierlijst en deurnaden met grepen
+  [-1, 1].forEach((sd) => {
+    pwBox(body, silver, 0.025, 0.035, 4.6, sd * (W / 2 + 0.006), 1.1, 0);
+    pwBox(body, pwChrome, 0.025, 0.05, 4.6, sd * (W / 2 + 0.006), 0.55, 0);
+    [0.95, -0.25, -1.45].forEach((z) => pwBox(body, pwDark, 0.02, 0.62, 0.03, sd * (W / 2 + 0.005), 0.83, z));
+    [0.75, -0.45].forEach((z) => pwBox(body, pwChrome, 0.04, 0.04, 0.18, sd * (W / 2 + 0.012), 1.02, z));
+  });
+  // hoge verchroomde grille met spijlen en een dennenboompje als motorkapfiguur
+  pwBox(body, pwChrome, 0.78, 0.62, 0.12, 0, 0.88, 2.55, 0.02);
+  pwBox(body, pwDark, 0.62, 0.5, 0.05, 0, 0.88, 2.6);
+  for (let k = 0; k < 7; k++) pwBox(body, pwChrome, 0.035, 0.48, 0.06, -0.27 + k * 0.09, 0.88, 2.62);
+  const ornament = createOutlinedMesh(new THREE.ConeGeometry(0.06, 0.18, 6), pwChrome, 0.01, false);
+  ornament.position.set(0, 1.3, 2.48);
+  body.add(ornament);
+  pwBumpers(body, W + 0.06, 0.44, 2.6, -2.58);
+  pwWheelArches(body, W / 2 + 0.005, [1.6, -1.6], 0.5, 0.6);
+  pwMirrors(body, W / 2 + 0.07, 1.3, 0.85);
+  pwWipers(body, 1.23, 0.96, -0.25, 0.44, 0.66);
+  pwExhaust(body, -0.6, 0.4, -2.55);
+  pwSnow(body, W - 0.4, 1.8, 0, 2.03, -0.27);
+  pwSnow(body, W - 0.4, 1.2, 0, 1.24, 1.75, -0.03);
+  attachHeadlightBulbs(body, 0.9, 2.62, 0.72);
+  attachHeadlightBeams(body, 2.56, 0.72);
+  attachTailLights(body, 0.95, -2.5, 0.8);
+  const { wheels, frontPivots } = buildSteerableWheels(root, [
+    { x: -1.08, y: 0.5, z: 1.6, front: true },
+    { x: 1.08, y: 0.5, z: 1.6, front: true },
+    { x: -1.08, y: 0.5, z: -1.6, front: false },
+    { x: 1.08, y: 0.5, z: -1.6, front: false }
+  ]);
+  // witte banden (klassieke whitewalls)
+  const wwGeo = new THREE.TorusGeometry(0.33, 0.045, 6, 18);
+  const wwMat = makeToonMat(0xf4f1ea);
+  wheels.forEach((w) => [-1, 1].forEach((sd) => {
+    const ring = new THREE.Mesh(wwGeo, wwMat);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.x = sd * 0.215;
+    w.add(ring);
+  }));
+  return {
+    root, body, wheels, frontPivots,
+    name: 'Villa Limousine',
+    isRaceCar: false,
+    radius: 1.7, rearAxleZ: -1.6, trackHalfW: 1.0,
+    stats: { baseSpeed: 36, maxSpeed: 58, baseAccel: 38, peakAccel: 70, turnRate: 2.4, driftGripMod: 0.95, mass: 1.6 }
   };
 }
 
@@ -1378,14 +1475,13 @@ export function buildTractorMesh() {
   body.add(frame);
   const hood = createOutlinedMesh(extrudeProfile([[1.82, 0.95], [1.85, 1.55], [1.7, 1.78], [-0.1, 1.8], [-0.1, 0.95]], 1.15, 0.07), green, 0.05);
   body.add(hood);
+  pwGrille(body, 0.9, 0.6, 1.3, 1.82, [-0.3, -0.15, 0, 0.15, 0.3], dark);
   [-1, 1].forEach((sd) => {
     pwDecal(body, pwTextTexture('PINEWOOD FARM', { w: 512, h: 96, fg: '#f1c232', font: 62 }), 1.1, 0.16, sd * 0.585, 1.45, 0.85, sd * Math.PI / 2);
     // koelsleuven in de motorkap
     for (let k = 0; k < 4; k++) pwBox(body, dark, 0.02, 0.05, 0.4, sd * 0.585, 1.2 + k * 0.1, 1.35);
   });
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.06), dark);
-  grille.position.set(0, 1.3, 1.82);
-  body.add(grille);
+  // (grille: na de motorkap, zodat hij op de ronde voorkant komt)
   // Cabine met dak en ramen
   const cabBase = createOutlinedMesh(new THREE.BoxGeometry(1.7, 0.7, 1.5), green, 0.05);
   cabBase.position.set(0, 1.45, -0.85);
@@ -1548,11 +1644,10 @@ if (dinerLot) {
 {
   const villaLot = ruralLots.find((l) => l.type === 'villa');
   if (villaLot) {
-    const car = buildSportsCarMesh(0x1d1d22, 'Villa Gran Turismo', 1);
+    const car = buildLimousineMesh(); // statige limousine voor de deur
     const c = Math.cos(villaLot.yaw);
     const s = Math.sin(villaLot.yaw);
     // Voor de garage op de geplaveide oprit (villa staat 9,5 m achter het kavelmidden)
-    car.isRaceCar = false; // dit is geen raceauto: instappen start geen race
     const lx = -20.5;
     const lz = -9.5 + 7.2;
     car.root.position.set(villaLot.x + lx * c + lz * s, villaLot.y + 0.32, villaLot.z - lx * s + lz * c);

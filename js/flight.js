@@ -229,77 +229,169 @@ buildAirfield();
 // =========================================================
 // HET VLIEGTUIGJE
 // =========================================================
+// zijprofiel [[z, y], ...] uittrekken over de breedte (x), met afgeronde randen (zoals bij de auto's)
+function planeProfile(points, width, bevel = 0.08) {
+  const shape = new THREE.Shape();
+  points.forEach(([z, y], i) => (i ? shape.lineTo(z, y) : shape.moveTo(z, y)));
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.01, width - bevel * 2), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4
+  });
+  geo.rotateY(-Math.PI / 2);
+  geo.translate((width - bevel * 2) * 0.5, 0, 0);
+  return geo;
+}
+function planeText(text, { w = 512, h = 128, fg = '#d62839', font = 80 } = {}) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = fg;
+  ctx.font = `900 ${font}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, w / 2, h / 2 + 3, w - 12);
+  const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function createPlane() {
+  // Klein hoogdekker-vliegtuigje in het Pinewood-ontwerp: romp met ronde motorneus, glazen cabine met dak,
+  // taps toelopende staart, vleugel met profiel, gezwenkt richtingsroer, wielkappen, navigatielichten en opschriften
   const g = new THREE.Group();
   const bodyMat = makeToonMat(0xf8f6f0);
   const redMat = makeToonMat(0xd62839);
-  const fuselage = createOutlinedMesh(new THREE.BoxGeometry(1.1, 1.15, 4.6), bodyMat, 0.045);
-  fuselage.position.y = 0.2;
-  g.add(fuselage);
-  const tailCone = createOutlinedMesh(new THREE.CylinderGeometry(0.2, 0.55, 2.2, 8), bodyMat, 0.035);
-  tailCone.rotation.x = Math.PI / 2;
-  tailCone.position.set(0, 0.35, -3.3);
-  g.add(tailCone);
-  const nose = createOutlinedMesh(new THREE.CylinderGeometry(0.5, 0.35, 0.7, 10), redMat, 0.035);
-  nose.rotation.x = Math.PI / 2;
-  nose.position.set(0, 0.15, 2.6);
-  g.add(nose);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.13, 0.18, 4.4), redMat);
-  stripe.position.y = 0.05;
-  g.add(stripe);
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5, 0.05), glassMat);
-  windshield.position.set(0, 0.62, 1.2);
-  windshield.rotation.x = -0.5;
-  g.add(windshield);
-  [-1, 1].forEach((side) => {
-    const sideWin = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), glassMat);
-    sideWin.position.set(side * 0.56, 0.55, 0.5);
-    sideWin.rotation.y = side * Math.PI / 2;
-    g.add(sideWin);
+  const cabinGlass = makeToonMat(0x3a5a78);
+  const chrome = makeToonMat(0xc8ccd2);
+  const yellow = makeToonMat(0xf4c430);
+  const W = 1.16;
+  // romp tot achter de cabine
+  g.add(createOutlinedMesh(planeProfile([[2.55, -0.3], [2.72, 0.05], [2.6, 0.5], [1.55, 0.72], [-1.3, 0.76], [-1.35, -0.32], [0.4, -0.42], [2.0, -0.38]], W, 0.1), bodyMat, 0.045));
+  // rode motorkap voorop
+  g.add(createOutlinedMesh(planeProfile([[2.95, -0.18], [3.02, 0.12], [2.9, 0.45], [2.45, 0.56], [2.45, -0.34], [2.8, -0.32]], W + 0.04, 0.12), redMat, 0.04));
+  // glazen cabine met wit dak, stijlen ertussen
+  g.add(createOutlinedMesh(planeProfile([[1.6, 0.7], [0.95, 1.2], [-0.75, 1.22], [-1.2, 0.74]], W - 0.06, 0.07), cabinGlass, 0.04));
+  g.add(createOutlinedMesh(planeProfile([[1.0, 1.18], [-0.8, 1.2], [-0.82, 1.3], [0.95, 1.28]], W - 0.02, 0.05), bodyMat, 0.03));
+  [[1.25, -0.6], [0.15, 0], [-0.95, 0.5]].forEach(([z, tilt]) => {
+    [-1, 1].forEach((sd) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.52, 0.14), bodyMat);
+      p.position.set(sd * (W / 2 - 0.02), 0.96, z);
+      p.rotation.x = tilt;
+      g.add(p);
+    });
   });
-  // Hoge vleugel met steunen
-  const wing = createOutlinedMesh(new THREE.BoxGeometry(9.4, 0.16, 1.35), bodyMat, 0.04);
-  wing.position.set(0, 0.95, 0.4);
+  // taps toelopende staart (achthoekig, iets platter dan hoog)
+  const tail = createOutlinedMesh(new THREE.CylinderGeometry(0.2, 0.58, 3.2, 8), bodyMat, 0.035);
+  tail.rotation.x = Math.PI / 2;
+  tail.scale.set(1, 1, 1.12);
+  tail.position.set(0, 0.32, -2.9);
+  g.add(tail);
+  // rode sierstrepen langs de romp en een deur met handgreep
+  [-1, 1].forEach((sd) => {
+    const cheat = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 3.9), redMat);
+    cheat.position.set(sd * (W / 2 + 0.02), 0.22, 0.6);
+    g.add(cheat);
+    const cheat2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 3.9), redMat);
+    cheat2.position.set(sd * (W / 2 + 0.02), 0.06, 0.6);
+    g.add(cheat2);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.85, 0.03), darkMat);
+    door.position.set(sd * (W / 2 + 0.015), 0.5, -0.95);
+    g.add(door);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.14), chrome);
+    handle.position.set(sd * (W / 2 + 0.025), 0.5, -0.75);
+    g.add(handle);
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.28), new THREE.MeshBasicMaterial({ map: planeText('PINEWOOD AIR', { w: 1024, h: 160, font: 110 }), transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    label.rotation.y = sd * Math.PI / 2;
+    label.position.set(sd * (W / 2 + 0.03), -0.1, 0.9);
+    g.add(label);
+  });
+  // hoge vleugel met profiel en rode tippen; navigatielichten (links rood, rechts groen)
+  const wing = createOutlinedMesh(planeProfile([[1.12, 0.0], [0.9, 0.09], [0.15, 0.11], [-0.28, 0.03], [-0.28, -0.02], [0.9, -0.04]], 9.4, 0.04), bodyMat, 0.04);
+  wing.position.set(0, 1.28, 0.25);
   g.add(wing);
-  [-4.2, 4.2].forEach((wx) => {
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 1.37), redMat);
-    tip.position.set(wx, 0.95, 0.4);
+  [-1, 1].forEach((sd) => {
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.13, 1.4), redMat);
+    tip.position.set(sd * 4.36, 1.32, 0.67);
     g.add(tip);
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 4), darkMat);
-    strut.position.set(wx * 0.38, 0.4, 0.4);
-    strut.rotation.z = Math.sign(wx) * 1.05;
+    const nav = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), new THREE.MeshBasicMaterial({ color: sd < 0 ? 0xff3030 : 0x30e070 }));
+    nav.position.set(sd * 4.74, 1.32, 0.9);
+    g.add(nav);
+    // vleugelstijl van de romp naar de vleugel
+    // van de onderkant van de romp (x 0,58, y 0) schuin omhoog naar de vleugel (x 2,4, y 1,28)
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.23, 5), darkMat);
+    strut.position.set(sd * 1.49, 0.64, 0.55);
+    strut.rotation.z = -sd * 0.958;
     g.add(strut);
   });
-  // Staart
-  const fin = createOutlinedMesh(new THREE.BoxGeometry(0.12, 1.2, 1.0), redMat, 0.03);
-  fin.position.set(0, 1.0, -4.0);
+  // richtingsroer (gezwenkt) met registratie en een rood flitslicht, hoogteroer met profiel
+  const fin = createOutlinedMesh(planeProfile([[-3.55, 0.45], [-4.5, 0.45], [-4.62, 1.75], [-4.2, 1.78]], 0.12, 0.03), redMat, 0.03);
   g.add(fin);
-  const stab = createOutlinedMesh(new THREE.BoxGeometry(3.0, 0.1, 0.8), bodyMat, 0.03);
-  stab.position.set(0, 0.45, -4.0);
-  g.add(stab);
-  // Propeller
-  const prop = new THREE.Group();
-  prop.position.set(0, 0.15, 3.0);
-  [0, Math.PI / 2].forEach((rot) => {
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.9, 0.05), darkMat);
-    blade.rotation.z = rot;
-    prop.add(blade);
+  [-1, 1].forEach((sd) => {
+    const reg = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.22), new THREE.MeshBasicMaterial({ map: planeText('PW-1', { w: 256, h: 96, fg: '#f8f6f0', font: 70 }), transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    reg.rotation.y = sd * Math.PI / 2;
+    reg.position.set(sd * 0.075, 1.05, -4.25);
+    g.add(reg);
   });
-  const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.35, 8), redMat);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff3030 }));
+  beacon.position.set(0, 1.82, -4.42);
+  g.add(beacon);
+  const stab = createOutlinedMesh(planeProfile([[-3.65, 0.5], [-3.8, 0.56], [-4.4, 0.56], [-4.55, 0.5]], 3.1, 0.03), bodyMat, 0.03);
+  g.add(stab);
+  [-1, 1].forEach((sd) => {
+    const stabTip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.08, 0.85), redMat);
+    stabTip.position.set(sd * 1.38, 0.53, -4.1);
+    g.add(stabTip);
+  });
+  // propeller met gele tippen, spinner, uitlaatjes en een landingslicht
+  const prop = new THREE.Group();
+  prop.position.set(0, 0.12, 3.12);
+  [0, Math.PI].forEach((rot) => {
+    const arm = new THREE.Group();
+    arm.rotation.z = rot;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.95, 0.05), darkMat);
+    blade.position.y = 0.5;
+    blade.rotation.y = 0.25;
+    arm.add(blade);
+    const bladeTip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.06), yellow);
+    bladeTip.position.y = 0.92;
+    bladeTip.rotation.y = 0.25;
+    arm.add(bladeTip);
+    prop.add(arm);
+  });
+  const spinner = createOutlinedMesh(new THREE.ConeGeometry(0.2, 0.42, 10), redMat, 0.02, false);
   spinner.rotation.x = Math.PI / 2;
-  spinner.position.z = 0.15;
+  spinner.position.z = 0.12;
   prop.add(spinner);
   g.add(prop);
   g.userData.prop = prop;
-  // Landingsgestel
-  [[-0.9, 0.6], [0.9, 0.6], [0, 2.1]].forEach(([wx, wz]) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 0.08), darkMat);
+  [-0.35, 0.35].forEach((x) => {
+    const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.25, 6), chrome);
+    ex.rotation.x = Math.PI / 2;
+    ex.position.set(x, -0.36, 2.55);
+    g.add(ex);
+  });
+  const landingLight = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 10), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+  landingLight.rotation.x = Math.PI / 2;
+  landingLight.position.set(-3.6, 1.28, 1.38);
+  g.add(landingLight);
+  // landingsgestel: hoofdwielen met wielkappen, neuswiel op een poot
+  [[-0.9, 0.6], [0.9, 0.6], [0, 2.1]].forEach(([wx, wz], i) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.1), darkMat);
     leg.position.set(wx, -0.55, wz);
+    if (i < 2) leg.rotation.z = Math.sign(wx) * -0.35;
     g.add(leg);
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 10), darkMat);
+    const wheel = createOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 12), darkMat, 0.02, false);
     wheel.rotation.z = Math.PI / 2;
     wheel.position.set(wx, -0.85, wz);
     g.add(wheel);
+    if (i < 2) {
+      const spat = createOutlinedMesh(new THREE.CapsuleGeometry(0.2, 0.55, 4, 8), redMat, 0.02, false);
+      spat.rotation.x = Math.PI / 2;
+      spat.scale.set(0.75, 1, 1);
+      spat.position.set(wx, -0.72, wz);
+      g.add(spat);
+    }
   });
   return g;
 }
