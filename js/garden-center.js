@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, christmasGroup, deciduousFoliageObjects
+  scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, christmasGroup, deciduousFoliageObjects, pineSnowCapObjects
 } from './scene-setup.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders, registerDestructible, destructibles } from './demolition.js';
@@ -433,12 +433,30 @@ function buildGardenCenter() {
     const p = toW(lx, lz);
     gardenPumpkinSpots.push({ x: p.x, z: p.z, y: surfaceY + y, scale: sc });
   };
-  // getrapte uitstalling (drie treden) achteraan
+  // getrapte uitstalling (drie treden) achteraan, in drie losse delen van 3 m die je om kunt rijden.
+  // In de winter staan er kleine kerstboompjes op (die horen bij het deel en vliegen dus mee).
   const STEPS = [[0, 0.35, 2.4], [1, 0.75, 1.6], [2, 1.15, 0.8]];
-  STEPS.forEach(([, top, depth]) => {
-    const step = createOutlinedMesh(new THREE.BoxGeometry(9.0, 0.4, depth), crateMat, 0.02, false);
-    step.position.set(21.0, top - 0.2, 0.2 + depth / 2);
-    g.add(step);
+  const miniPineMats = [makeToonMat(0x2f5e3a), makeToonMat(0x244b2f), makeToonMat(0x3d6e49)];
+  [18.0, 21.0, 24.0].forEach((cx) => {
+    const part = new THREE.Group();
+    STEPS.forEach(([, top, depth]) => {
+      const step = createOutlinedMesh(new THREE.BoxGeometry(2.96, 0.4, depth), crateMat, 0.02, false);
+      step.position.set(0, top - 0.2, 0.2 + depth / 2 - 1.4);
+      part.add(step);
+      for (let x = -1.05; x <= 1.06; x += 1.05) {
+        const h = 0.7 + Math.random() * 0.3;
+        const tr = createOutlinedMesh(new THREE.ConeGeometry(0.3, h, 7), miniPineMats[Math.floor(Math.random() * 3)], 0.015, false);
+        tr.position.set(x, top + h / 2, 0.2 + depth - 0.45 - 1.4);
+        tr.visible = false;
+        pineSnowCapObjects.push(tr); // alleen zichtbaar in de winter
+        part.add(tr);
+      }
+    });
+    const p = toWorld(cx, 1.4);
+    part.position.set(p.x, surfaceY, p.z);
+    part.rotation.y = lot.yaw;
+    scene.add(part);
+    registerDestructible(part, p.x, surfaceY, p.z, 1.6, 'small', 4, 'Market display');
   });
   // houten wagen
   const WAGON = { x: 30.2, z: 3.4, rot: -0.25 };
@@ -509,10 +527,15 @@ function buildGardenCenter() {
     addPumpkinAt(px, pz, 0.9, 0.75 + Math.random() * 0.2);
   }
   [[18.2, 6.6, 0.3], [21.0, 6.4, -0.2], [24.6, 7.0, 0.15]].forEach(([bx, bz, rot]) => {
+    // losse hooibaal die je in de herfst om kunt rijden
     const bale = createOutlinedMesh(new THREE.BoxGeometry(1.8, 0.6, 0.9), hayMat, 0.02, false);
-    bale.position.set(bx, 0.3, bz);
-    bale.rotation.y = rot;
-    autumnStall.add(bale);
+    const bp = toWorld(bx, bz);
+    bale.position.set(bp.x, surfaceY + 0.3, bp.z);
+    bale.rotation.y = lot.yaw + rot;
+    scene.add(bale);
+    deciduousFoliageObjects.push(bale);
+    registerDestructible(bale, bp.x, surfaceY + 0.3, bp.z, 1.0, 'small', 4, 'Hay bale');
+    destructibles[destructibles.length - 1].season = 'autumn';
     addPumpkinAt(bx - 0.4, bz, 0.6, 0.8 + Math.random() * 0.2);
     addPumpkinAt(bx + 0.45, bz, 0.6, 0.65 + Math.random() * 0.2);
   });
@@ -525,6 +548,23 @@ function buildGardenCenter() {
   }
   // pompoenen op de toonbank van de kraam
   [-1.0, 0, 1.0].forEach((ox) => addPumpkinAt(KRAAM.x - ox, KRAAM.z - 0.5, 0.97, 0.7));
+  // warme lichtjes in slingers tussen de palen rond het plein
+  {
+    const warmBulb = new THREE.MeshBasicMaterial({ color: 0xffc46a });
+    const bulbGeo = new THREE.SphereGeometry(0.11, 6, 5);
+    for (let i = 0; i < LIGHT_RING.length - 1; i++) {
+      const [ax, az] = LIGHT_RING[i];
+      const [bx, bz] = LIGHT_RING[i + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(3, Math.round(len / 0.7));
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        const bulb = new THREE.Mesh(bulbGeo, warmBulb);
+        bulb.position.set(ax + (bx - ax) * t, 3.0 - Math.sin(t * Math.PI) * 0.5, az + (bz - az) * t);
+        autumnStall.add(bulb);
+      }
+    }
+  }
   // een paar uitgesneden pompoenlantaarns die 's avonds oplichten
   {
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xffb030 });
@@ -577,15 +617,6 @@ function buildGardenCenter() {
     registerDestructible(tree, p.x, surfaceY + 0.02, p.z, 0.6 + h * 0.08, 'small', 3, 'Christmas tree');
     destructibles[destructibles.length - 1].season = 'winter';
   };
-  // op de uitstalling: kleine kerstboompjes in plaats van pompoenen
-  STEPS.forEach(([, top, depth]) => {
-    for (let x = 17.4; x <= 24.8; x += 1.25) {
-      const h = 0.7 + Math.random() * 0.3;
-      const tr = createOutlinedMesh(new THREE.ConeGeometry(0.3, h, 7), pineMats[Math.floor(Math.random() * 3)], 0.015, false);
-      tr.position.set(x, top + h / 2, 0.2 + depth - 0.45);
-      winterDecor.add(tr);
-    }
-  });
   // op de wagen: ingepakte bomen
   for (let k = 0; k < 5; k++) {
     const [px, pz] = onWagon(-1.1 + k * 0.55, 0);
@@ -600,18 +631,22 @@ function buildGardenCenter() {
   // grote versierde boom bij de ingang van de markt, met een ster
   {
     const big = new THREE.Group();
-    [[2.6, 1.0], [2.0, 2.2], [1.3, 3.3]].forEach(([r, y]) => {
-      const tier = createOutlinedMesh(new THREE.ConeGeometry(r, 1.9, 9), pineMats[0], 0.03, false);
-      tier.position.y = y + 0.4;
+    const trunk = createOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.2, 0.7, 7), standMat, 0.015, false);
+    trunk.position.y = 0.35;
+    big.add(trunk);
+    // drie overlappende lagen die naar boven smaller worden (slank, ~5,5 m hoog)
+    [[1.45, 2.4, 1.6], [1.1, 2.1, 2.75], [0.72, 1.8, 3.8]].forEach(([r, h, y]) => {
+      const tier = createOutlinedMesh(new THREE.ConeGeometry(r, h, 10), pineMats[0], 0.03, false);
+      tier.position.y = y;
       big.add(tier);
     });
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), new THREE.MeshBasicMaterial({ color: 0xffd75e }));
-    star.position.y = 5.0;
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), new THREE.MeshBasicMaterial({ color: 0xffd75e }));
+    star.position.y = 4.95;
     big.add(star);
     const ballCols = [0xd62839, 0xffd75e, 0x6ad1ff, 0xf4f1ea].map((col) => new THREE.MeshBasicMaterial({ color: col }));
-    for (let k = 0; k < 26; k++) {
-      const y = 0.9 + Math.random() * 3.6;
-      const rr = (1 - (y - 0.6) / 4.6) * 2.4 + 0.1;
+    for (let k = 0; k < 24; k++) {
+      const y = 0.9 + Math.random() * 3.5;
+      const rr = Math.max(0.15, (1 - (y - 0.4) / 4.6) * 1.45);
       const a2 = Math.random() * Math.PI * 2;
       const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), ballCols[k % 4]);
       ball.position.set(Math.cos(a2) * rr, y, Math.sin(a2) * rr);
@@ -621,7 +656,7 @@ function buildGardenCenter() {
     winterDecor.add(big);
     const p = toW(21.6, 9.8);
     // de grote boom alleen in de winter een obstakel: een seizoensgebonden, zware 'boom'
-    registerDestructible(big, p.x, surfaceY, p.z, 1.6, 'small', 10, 'Christmas tree');
+    registerDestructible(big, p.x, surfaceY, p.z, 1.2, 'small', 10, 'Christmas tree');
     destructibles[destructibles.length - 1].season = 'winter';
     // (big zit in winterDecor; voor het omvallen gebruikt de botsing de wereldpositie, dus als los object plaatsen)
     winterDecor.remove(big);

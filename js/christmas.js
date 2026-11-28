@@ -161,7 +161,6 @@ ruralLots.forEach((lot) => {
   else if (lot.type === 'police') spot = at(-14, 8);
   else if (lot.type === 'school') spot = at(-1.0, -8.5);
   else if (lot.type === 'garden') spot = at(-14.5, -1.0);
-  else if (lot.type === 'pier') spot = at(9.0, -2.0);
   else spot = at(3.6, 6.2);
   placeSnowman(spot.x, spot.z, lot.yaw, snowmanIdx++);
 });
