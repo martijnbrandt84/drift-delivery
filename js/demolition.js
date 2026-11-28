@@ -6,8 +6,26 @@ import * as THREE from 'three';
 export const hardColliders = [];
 export const destructibles = [];
 
+// Gewicht (kg) van losse objecten die je kunt omrijden: lichte dingen vliegen weg, zware schuiven en kantelen.
+// Onbekende objecten krijgen een gewicht dat bij hun grootte past.
+export const OBJECT_MASS = {
+  Basketball: 1, Present: 3, Buoy: 4, 'Candy cane': 5, Pumpkin: 6, Parasol: 12, 'Garden lantern': 10,
+  'Young tree': 12, Scarecrow: 15, Mailbox: 15, 'Roadside post': 15, 'Fish crate': 20, 'Trash can': 20,
+  'Sun lounger': 20, 'Patio table': 25, Fence: 25, 'Shopping cart': 25, 'Christmas tree': 25, 'Plant cart': 30,
+  'Road sign': 30, 'Pasture fence': 35, 'Flower table': 40, Bench: 45, 'Farm gate': 45, 'Flower box': 45,
+  'Nursery tree': 45, 'Potted tree': 50, 'Box planter': 60, Snowman: 60, 'Picnic table': 60, Log: 90,
+  'Fire hydrant': 90, 'Potting soil': 120, 'Tree stump': 120, 'Street lamp': 140, 'Ice machine': 150,
+  'Market display': 180, 'Hay bale': 220, 'Vending machine': 250
+};
+function massFor(label, r) {
+  const m = OBJECT_MASS[label];
+  if (m !== undefined) return r > 1.1 ? m * 5 : m; // een veel groter exemplaar (de grote kerstboom) is zwaarder
+  return Math.round(20 + 140 * r * r);
+}
+
 export function registerDestructible(mesh, x, y, z, r, kind, crimePts = 15, label = 'Object') {
   destructibles.push({
+    mass: massFor(label, r),
     mesh,
     kind,
     origX: x,

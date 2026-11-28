@@ -328,26 +328,36 @@ function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehi
     }
 
     if (d.kind === 'small') {
-      if (speed > 2.0) {
+      // Gewicht telt mee: hoe zwaarder het object t.o.v. de auto, hoe minder ver het gaat en hoe meer de auto afremt.
+      // Zware dingen (hooibaal, uitstalling) moet je met wat vaart raken; ze schuiven en kantelen eerder dan dat ze vliegen.
+      const carKg = 1300 * vehicleMass;
+      const objKg = d.mass ?? 40;
+      if (speed > 2.0 + objKg / 90) {
         d.intact = false;
         d.activeAnim = true;
+        d.sliding = false;
         d.respawnTimer = 25.0;
 
-        const launchSpeed = Math.max(11.5, speed * 1.30);
+        const share = THREE.MathUtils.clamp(carKg / (carKg + objKg * 9), 0.06, 0.85);
+        const launchSpeed = speed * share;
         const dirLen = Math.hypot(velX, velZ) || 1;
-        d.vx = (velX / dirLen) * launchSpeed + (Math.random() - 0.5) * 5.0;
-        d.vz = (velZ / dirLen) * launchSpeed + (Math.random() - 0.5) * 5.0;
-        d.vy = 6.2 + Math.min(9.0, speed * 0.30);
-        d.spinX = (Math.random() - 0.5) * 11.0 + 5.0;
-        d.spinZ = (Math.random() - 0.5) * 11.0;
+        const spread = launchSpeed * 0.18;
+        d.vx = (velX / dirLen) * launchSpeed + (Math.random() - 0.5) * spread;
+        d.vz = (velZ / dirLen) * launchSpeed + (Math.random() - 0.5) * spread;
+        const hop = THREE.MathUtils.clamp(1 - objKg / 300, 0.15, 1);
+        d.vy = (1.2 + Math.min(4.5, launchSpeed * 0.32)) * hop;
+        const spinScale = Math.min(1, launchSpeed / 9) / Math.sqrt(Math.max(1, objKg / 15));
+        d.spinX = ((Math.random() - 0.5) * 9.0 + 4.0) * spinScale;
+        d.spinZ = (Math.random() - 0.5) * 9.0 * spinScale;
 
         for (let k = 0; k < 3; k++) spawnParticle(new THREE.Vector3(d.x, d.y + 0.8, d.z), 'chip', 0.95);
 
         if (isPlayer) {
           sound.playImpact('small');
           addCrimeHeat(d.crimePts, d.label);
-          carState.vx *= 0.96;
-          carState.vz *= 0.96;
+          const brake = 1 - Math.min(0.55, (objKg / carKg) * 2.2);
+          carState.vx *= brake;
+          carState.vz *= brake;
         }
       } else if (isPlayer && dist > 0.001) {
         const push = moverRadius + d.r - dist;
@@ -955,22 +965,38 @@ function animate() {
         tempQuat.setFromAxisAngle(d.fallAxis, d.fallAngle);
         d.mesh.quaternion.copy(tempQuat).multiply(d.origQuat);
       } else if (d.kind === 'small') {
-        d.vy -= 22.0 * dt;
-        d.mesh.position.x += d.vx * dt;
-        d.mesh.position.y += d.vy * dt;
-        d.mesh.position.z += d.vz * dt;
-        d.mesh.rotation.x += d.spinX * dt;
-        d.mesh.rotation.z += d.spinZ * dt;
+        if (d.sliding) {
+          // na de landing nog even over de grond glijden en dan stil liggen
+          const fr = Math.exp(-5.5 * dt);
+          d.vx *= fr;
+          d.vz *= fr;
+          d.spinX *= fr;
+          d.spinZ *= fr;
+          d.mesh.position.x += d.vx * dt;
+          d.mesh.position.z += d.vz * dt;
+          d.mesh.rotation.x += d.spinX * dt * 0.3;
+          d.mesh.rotation.z += d.spinZ * dt * 0.3;
+          d.mesh.position.y = Math.max(WATER_LEVEL, getTerrainHeight(d.mesh.position.x, d.mesh.position.z)) + 0.2;
+          if (Math.hypot(d.vx, d.vz) < 0.25) { d.sliding = false; d.activeAnim = false; }
+        } else {
+          d.vy -= 22.0 * dt;
+          d.mesh.position.x += d.vx * dt;
+          d.mesh.position.y += d.vy * dt;
+          d.mesh.position.z += d.vz * dt;
+          d.mesh.rotation.x += d.spinX * dt;
+          d.mesh.rotation.z += d.spinZ * dt;
 
-        const floorY = Math.max(WATER_LEVEL, getTerrainHeight(d.mesh.position.x, d.mesh.position.z));
-        if (d.mesh.position.y <= floorY + 0.22 && d.vy < 0) {
-          if (Math.abs(d.vy) > 4.5) {
-            d.vy *= -0.34;
-            d.vx *= 0.55;
-            d.vz *= 0.55;
-          } else {
-            d.activeAnim = false;
-            d.mesh.position.y = floorY + 0.2;
+          const floorY = Math.max(WATER_LEVEL, getTerrainHeight(d.mesh.position.x, d.mesh.position.z));
+          if (d.mesh.position.y <= floorY + 0.22 && d.vy < 0) {
+            if (Math.abs(d.vy) > 3.5) {
+              d.vy *= -0.3;
+              d.vx *= 0.6;
+              d.vz *= 0.6;
+            } else {
+              d.vy = 0;
+              d.mesh.position.y = floorY + 0.2;
+              d.sliding = true;
+            }
           }
         }
       }
