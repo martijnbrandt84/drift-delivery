@@ -391,6 +391,19 @@ function tryStartCrossing(d, px, pz) {
 // AANRIJDEN (zie animal-knock.js). Geeft de remfactor en een eventuele terugduw voor het voertuig terug.
 // =========================================================
 const ANIMAL_NAME = { turkey: 'Turkey', fox: 'Fox', raccoon: 'Raccoon', beaver: 'Beaver', deer: 'Deer', bear: 'Bear', moose: 'Moose' };
+// Staat er een dier op de weg vlak voor een voertuig? (verkeer en politie remmen dan af)
+export function animalAhead(x, z, fx, fz, range, halfW) {
+  for (let i = 0; i < landAnimals.length; i++) {
+    const p = landAnimals[i].root.position;
+    const dx = p.x - x;
+    const dz = p.z - z;
+    const along = dx * fx + dz * fz;
+    if (along < 0 || along > range) continue;
+    if (Math.abs(dx * fz - dz * fx) < halfW + (landAnimals[i].bodyR || 0.5)) return true;
+  }
+  return false;
+}
+
 export function hitAnimals(x, z, r, velX, velZ, vehicleKg) {
   const out = { brake: 1, pushX: 0, pushZ: 0, hit: null };
   const speed = Math.hypot(velX, velZ);

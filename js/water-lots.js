@@ -65,9 +65,9 @@ export const ruralLots = [
   // Viskraampje aan de kustweg (noordkust, oostkant): klein grindplateau met oprit en twee parkeervakken;
   // de inrit ligt precies tegenover de aansluiting van de North Link (het wordt een kruispunt)
   {
-    netSamples: ringSamples, near: [111.85, -222.12], outward: true, dist: 20.0, type: 'fishstall', name: 'FISH STALL', yawOff: 0,
+    netSamples: ringSamples, near: [111.85, -222.12], outward: true, dist: 15.5, type: 'fishstall', name: 'FISH STALL', yawOff: 0,
     drivewayStopShort: 5.0, flatElevOffset: -0.1,
-    flatBox: { minLX: -10, maxLX: 10, minLZ: -7, maxLZ: 5.5, blend: 10 }
+    flatBox: { minLX: -13, maxLX: 13, minLZ: -8, maxLZ: 5.5, blend: 10 }
   },
   // Pinewood School met basketbalveld, naast het politiebureau (aan de kant van het dorp)
   {

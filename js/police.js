@@ -363,7 +363,7 @@ export function markUnitLost(unit) {
   unit.state = 'lost';
 }
 
-export function updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState) {
+export function updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, vehicleImpacts = null, animalAhead = null) {
   // Zwaailicht op het bureau knippert altijd een beetje
   const flash = Math.floor(elapsed * 3) % 2 === 0;
   lightBars.forEach((b) => {
@@ -398,13 +398,20 @@ export function updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState) {
       const dz = pz - unit.veh.root.position.z;
       const dist = Math.hypot(dx, dz);
       const ahead = dist > 0.01 ? (dx * Math.sin(unit.angle) + dz * Math.cos(unit.angle)) / dist : 0;
-      const target = dist < 12 && ahead > 0.5 ? 0 : 14 + (unit.routeIdx === 2 ? 4 : 0);
+      const blocked = animalAhead && animalAhead(unit.veh.root.position.x, unit.veh.root.position.z, Math.sin(unit.angle), Math.cos(unit.angle), 16, 2.4);
+      const target = (dist < 12 && ahead > 0.5) || blocked ? 0 : 14 + (unit.routeIdx === 2 ? 4 : 0);
       unit.patrolSpeed = THREE.MathUtils.lerp(unit.patrolSpeed, target, 4 * dt);
       unit.u += ((unit.patrolSpeed * dt) / r.len) * unit.dir;
       if (r.closed) unit.u = ((unit.u % 1) + 1) % 1;
       else if (unit.u > 0.97) { unit.u = 0.97; unit.dir = -1; } else if (unit.u < 0.03) { unit.u = 0.03; unit.dir = 1; }
       placeOnRoute(unit, dt);
       sirensOff(unit);
+      // dezelfde botsregels als voor de speler (objecten, bomen, heggen, dieren)
+      if (vehicleImpacts && unit.patrolSpeed > 0.5) {
+        vehicleImpacts(unit.veh.root.position.x, unit.veh.root.position.z, unit.veh.radius, unit.vx, unit.vz, 1.3, {
+          brake(f) { unit.patrolSpeed *= f; }
+        });
+      }
       // Duwen bij een aanrijding (net als gewoon verkeer)
       const minD = playerVeh.radius + unit.veh.radius;
       if (dist < minD && dist > 0.001) {
@@ -459,6 +466,11 @@ export function updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState) {
       if (surf.inDeepWater) {
         unit.angle += Math.PI * 0.5 * dt * 4;
         continue;
+      }
+      if (vehicleImpacts) {
+        const push = vehicleImpacts(nx, nz, unit.veh.radius, Math.sin(unit.angle) * spd, Math.cos(unit.angle) * spd, 1.3, { brake() {} });
+        nx += push.pushX;
+        nz += push.pushZ;
       }
       setAlignedTransform(unit.veh.root, nx, surf.height, nz, unit.angle, 0);
       unit.vx = Math.sin(unit.angle) * spd;

@@ -11,7 +11,7 @@ export const destructibles = [];
 export const OBJECT_MASS = {
   Basketball: 1, Present: 3, Buoy: 4, 'Candy cane': 5, Pumpkin: 6, Parasol: 12, 'Garden lantern': 10,
   'Young tree': 12, Scarecrow: 15, Mailbox: 15, 'Roadside post': 15, 'Fish crate': 20, 'Trash can': 20,
-  'Sun lounger': 20, 'Patio table': 25, Fence: 25, 'Shopping cart': 25, 'Christmas tree': 25, 'Plant cart': 30,
+  'Sun lounger': 20, 'Menu board': 15, 'Lobster trap': 15, Barrel: 40, 'Patio table': 25, Fence: 25, 'Shopping cart': 25, 'Christmas tree': 25, 'Plant cart': 30,
   'Road sign': 30, 'Pasture fence': 35, 'Flower table': 40, Bench: 45, 'Farm gate': 45, 'Flower box': 45,
   'Nursery tree': 45, 'Potted tree': 50, 'Box planter': 60, Snowman: 60, 'Picnic table': 60, Log: 90,
   'Fire hydrant': 90, 'Potting soil': 120, 'Tree stump': 120, 'Street lamp': 140, 'Ice machine': 150,

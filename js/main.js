@@ -16,7 +16,7 @@ import {
   beamConeGeo, trafficVehicles, parkedCars, policePool, setVehicleLights
 } from './vehicles.js';
 import { chimneySmokes, giantStarMesh, houseWindows, townClockHands } from './town.js';
-import { updateWildlife, notifyHorn, hitAnimals } from './wildlife-ai.js';
+import { updateWildlife, notifyHorn, hitAnimals, animalAhead } from './wildlife-ai.js';
 import { lighthouseBeamPivot, lighthouseBeamMat } from './scenery.js';
 import { updateMinimap, updateFullMap, toggleFullMap, isFullMapOpen, toggleContours } from './minimap.js';
 import {
@@ -265,16 +265,23 @@ function triggerHornOrSiren() {
 }
 
 // isPlane: het vliegtuig (taxiënd of laag vliegend); alt = hoogte boven de grond. Remmen gaat dan via flight.speed.
-// Dieren aanrijden (wilde dieren en koeien): remmen, eventueel terugduwen, geluid en een beetje politie-aandacht
-function handleAnimalImpacts(x, z, r, velX, velZ, vehicleKg, isPlane = false) {
+// Dieren aanrijden (wilde dieren en koeien): remmen, eventueel terugduwen, geluid en een beetje politie-aandacht.
+// brakeTarget: een ander voertuig (politie, verkeer) met een eigen brake(f); dan geen politie-aandacht.
+function handleAnimalImpacts(x, z, r, velX, velZ, vehicleKg, isPlane = false, brakeTarget = null) {
   const a = hitAnimals(x, z, r, velX, velZ, vehicleKg);
   const c = hitCows(x, z, r, velX, velZ, vehicleKg);
   const brake = a.brake * c.brake;
   const hit = a.hit || c.hit;
   if (hit) {
-    sound.playImpact('small');
-    addCrimeHeat(10, `${hit} hit`);
+    if (!brakeTarget) {
+      sound.playImpact('small');
+      addCrimeHeat(10, `${hit} hit`);
+    } else if (nearPlayer(x, z, 45)) sound.playImpact('small');
     for (let k = 0; k < 4; k++) spawnParticle(new THREE.Vector3(x, getTerrainHeight(x, z) + 0.8, z), 'leaf', 0.8);
+  }
+  if (brakeTarget) {
+    if (brake < 1) brakeTarget.brake(brake);
+    return { pushX: a.pushX + c.pushX, pushZ: a.pushZ + c.pushZ };
   }
   if (isPlane) {
     if (brake < 1) flight.speed *= brake;
@@ -287,16 +294,31 @@ function handleAnimalImpacts(x, z, r, velX, velZ, vehicleKg, isPlane = false) {
   return { pushX: a.pushX + c.pushX, pushZ: a.pushZ + c.pushZ };
 }
 
-function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehicleMass = 1.0, isPlayer = false, alt = 0, isPlane = false) {
+function nearPlayer(x, z, r) {
+  const p = playerVeh.root.position;
+  return (p.x - x) ** 2 + (p.z - z) ** 2 < r * r;
+}
+
+// Dezelfde botsregels voor andere voertuigen (politie, verkeer): objecten, bomen, heggen en dieren reageren,
+// het voertuig remt af naar gewicht. target: { brake(f) } om de eigen snelheid te verlagen.
+// Geeft een terugduw (zware dieren) terug.
+function handleVehicleImpacts(x, z, r, velX, velZ, vehicleMass, target) {
+  handleDestructibleImpacts(x, z, r, velX, velZ, vehicleMass, false, 0, false, target);
+  return handleAnimalImpacts(x, z, r, velX, velZ, 1300 * vehicleMass, false, target);
+}
+
+function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehicleMass = 1.0, isPlayer = false, alt = 0, isPlane = false, brakeTarget = null) {
   const speed = Math.hypot(velX, velZ);
   const maxCheckSq = (moverRadius + 2.2) ** 2;
   const byPlayer = isPlayer || isPlane;
+  // geluid ook bij andere voertuigen, als de speler in de buurt is
+  const audible = byPlayer || nearPlayer(moverX, moverZ, 45);
   const brakeMover = (f) => {
     if (isPlane) flight.speed *= f;
     else if (isPlayer) {
       carState.vx *= f;
       carState.vz *= f;
-    }
+    } else if (brakeTarget) brakeTarget.brake(f);
   };
 
   const season = isChristmasMode ? 'winter' : 'autumn';
@@ -322,13 +344,10 @@ function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehi
         d.respawnTimer = 28.0;
         d.mesh.scale.set(d.origScale.x * 1.32, d.origScale.y * 0.15, d.origScale.z * 1.32);
         for (let k = 0; k < 3; k++) spawnParticle(new THREE.Vector3(d.x, d.y + 0.4, d.z), 'leaf', 0.9);
-        if (byPlayer) {
-          chaosScore += 12;
-          sound.playImpact('shrub');
-          // door een struik of heg ploegen kost een beetje vaart (een heg iets meer dan een losse struik)
-          const loss = (d.label === 'Hedge' ? 0.05 : 0.03) / vehicleMass;
-          brakeMover(1 - Math.min(0.06, loss));
-        }
+        if (byPlayer) chaosScore += 12;
+        if (audible) sound.playImpact('shrub');
+        // door een struik of heg ploegen kost een beetje vaart (een heg iets meer dan een losse struik)
+        brakeMover(1 - Math.min(0.06, (d.label === 'Hedge' ? 0.05 : 0.03) / vehicleMass));
       }
       continue;
     }
@@ -348,14 +367,11 @@ function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehi
 
         for (let k = 0; k < 4; k++) spawnParticle(new THREE.Vector3(d.x, d.y + 1.2, d.z), 'chip', 1.1);
 
-        if (byPlayer) {
-          sound.playImpact('tree');
-          addCrimeHeat(d.crimePts, `${d.label} knocked over`);
-          // grotere bomen remmen meer af; een zwaar voertuig merkt er minder van
-          const size = THREE.MathUtils.clamp(d.origScale.y, 0.6, 1.6);
-          const slowFactor = THREE.MathUtils.clamp(1 - (0.1 * size) / vehicleMass, 0.8, 0.96);
-          brakeMover(slowFactor);
-        }
+        if (audible) sound.playImpact('tree');
+        if (byPlayer) addCrimeHeat(d.crimePts, `${d.label} knocked over`);
+        // grotere bomen remmen meer af; een zwaar voertuig merkt er minder van
+        const size = THREE.MathUtils.clamp(d.origScale.y, 0.6, 1.6);
+        brakeMover(THREE.MathUtils.clamp(1 - (0.1 * size) / vehicleMass, 0.8, 0.96));
       } else if (isPlayer && dist > 0.001) {
         const push = moverRadius + d.r - dist;
         playerVeh.root.position.x += (dx / dist) * push;
@@ -389,11 +405,9 @@ function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, velZ, vehi
 
         for (let k = 0; k < 3; k++) spawnParticle(new THREE.Vector3(d.x, d.y + 0.8, d.z), 'chip', 0.95);
 
-        if (byPlayer) {
-          sound.playImpact('small');
-          addCrimeHeat(d.crimePts, d.label);
-          brakeMover(1 - Math.min(0.55, (objKg / carKg) * 2.2));
-        }
+        if (audible) sound.playImpact('small');
+        if (byPlayer) addCrimeHeat(d.crimePts, d.label);
+        brakeMover(1 - Math.min(0.55, (objKg / carKg) * 2.2));
       } else if (isPlayer && dist > 0.001) {
         const push = moverRadius + d.r - dist;
         playerVeh.root.position.x += (dx / dist) * push;
@@ -815,7 +829,8 @@ function animate() {
     const forwardVecZ = Math.cos(tv.veh.root.rotation.y);
     const dotFront = distToPlayer > 0.01 ? ((px - tv.veh.root.position.x) * forwardVecX + (pz - tv.veh.root.position.z) * forwardVecZ) / distToPlayer : 0;
 
-    const shouldYield = distToPlayer < 11.5 && dotFront > 0.45 && wantedStars === 0;
+    const shouldYield = (distToPlayer < 11.5 && dotFront > 0.45 && wantedStars === 0) ||
+      animalAhead(tv.veh.root.position.x, tv.veh.root.position.z, forwardVecX, forwardVecZ, 16, 2.4);
     tv.currentSpeed = THREE.MathUtils.lerp(tv.currentSpeed, shouldYield ? 0 : tv.cruiseSpeed, 6 * dt);
 
     tv.u += ((tv.currentSpeed * dt) / tv.curveLength) * tv.dir;
@@ -842,6 +857,11 @@ function animate() {
 
     setAlignedTransform(tv.veh.root, pt.x + rX * laneDist, yPos, pt.z + rZ * laneDist, Math.atan2(tx, tz), -Math.atan2(yAhead - yPos, tv.curveLength * 0.006));
     tv.veh.wheels.forEach((w) => { w.rotation.x += (tv.currentSpeed * dt) / 0.46; });
+    if (distToPlayer < 180 && tv.currentSpeed > 0.5) {
+      handleVehicleImpacts(tv.veh.root.position.x, tv.veh.root.position.z, tv.veh.radius, tx * tv.currentSpeed, tz * tv.currentSpeed, tv.veh.stats?.mass ?? 1.0, {
+        brake(f) { tv.currentSpeed *= f; }
+      });
+    }
 
     const dx = px - tv.veh.root.position.x;
     const dz = pz - tv.veh.root.position.z;
@@ -863,7 +883,7 @@ function animate() {
   });
 
   // --- 3b. Politie op patrouille / terug naar de route / garage ---
-  updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState);
+  updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, handleVehicleImpacts, animalAhead);
 
   // --- 4. GTA Politie-Achtervolging AI ---
   let anyCopClose = false;
@@ -904,7 +924,13 @@ function animate() {
     let cNextX = cop.veh.root.position.x + cop.vx * dt;
     let cNextZ = cop.veh.root.position.z + cop.vz * dt;
 
-    handleDestructibleImpacts(cNextX, cNextZ, cop.veh.radius, cop.vx, cop.vz, 1.3, false);
+    {
+      const push = handleVehicleImpacts(cNextX, cNextZ, cop.veh.radius, cop.vx, cop.vz, 1.3, {
+        brake(f) { cop.vx *= f; cop.vz *= f; }
+      });
+      cNextX += push.pushX;
+      cNextZ += push.pushZ;
+    }
 
     const copY = cop.veh.root.position.y;
     for (let i = 0; i < hardColliders.length; i++) {
