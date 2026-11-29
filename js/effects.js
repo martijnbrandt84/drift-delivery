@@ -50,7 +50,7 @@ const pMats = {
   splash: makeToonMat(0x9be7ff),
   chip: makeToonMat(0xc78846),
   leaf: makeToonMat(0x6e9e48),
-  blacksmoke: makeToonMat(0x2b2b2e) // zwarte rook bij een harde aanrijding
+  blacksmoke: makeToonMat(0x5c5c60) // donkergrijze rook bij een harde aanrijding
 };
 
 for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {

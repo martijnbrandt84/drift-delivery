@@ -308,7 +308,7 @@ function vehicleAhead(selfRoot, x, z, fx, fz, range, halfW) {
 }
 
 // isPlane: het vliegtuig (taxiënd of laag vliegend); alt = hoogte boven de grond. Remmen gaat dan via flight.speed.
-// Zwarte rookwolkjes bij een harde aanrijding (transfer: de snelheid die het geraakte voertuig meekrijgt)
+// Donkergrijze rookwolkjes bij een harde aanrijding (transfer: de snelheid die het geraakte voertuig meekrijgt)
 function crashSmoke(x, y, z, transfer) {
   if (transfer < 6) return;
   const n = Math.min(10, Math.round(transfer * 0.6));
@@ -1140,10 +1140,6 @@ function animate() {
     parkedCars.forEach((pv) => { if (pv.body.userData.schoolBus) { pv.parked = true; mood(pv, 0); } });
   }
 
-  trafficVehicles.forEach((tv) => updateVehicleBump(tv.veh, dt));
-  parkedCars.forEach((pv) => updateVehicleBump(pv, dt, (x, z) => getDriveHeightAndWaterState(x, z).height));
-  policePool.forEach((u) => updateVehicleBump(u.veh, dt));
-
   // --- 3b. Politie op patrouille / terug naar de route / garage ---
   updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, handleVehicleImpacts, animalAhead, vehicleAhead);
 
@@ -1314,6 +1310,11 @@ function animate() {
     gearBadgeEl.textContent = totalSpeed < 0.6 ? 'N' : `${Math.min(5, Math.floor((totalSpeed / vStats.maxSpeed) * 5) + 1)}`;
     rpmBarEl.style.width = `${fallbackRpm}%`;
   }
+
+  // Botsreacties (na het plaatsen van verkeer en politie, zodat de klap op het hele voertuig met wielen werkt)
+  trafficVehicles.forEach((tv) => updateVehicleBump(tv.veh, dt));
+  parkedCars.forEach((pv) => updateVehicleBump(pv, dt, (x, z) => getDriveHeightAndWaterState(x, z).height));
+  policePool.forEach((u) => updateVehicleBump(u.veh, dt));
 
   // --- 5. Omvallende Bomen & Vliegende Paaltjes ---
   for (let i = 0; i < destructibles.length; i++) {

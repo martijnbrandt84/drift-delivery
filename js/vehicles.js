@@ -872,6 +872,8 @@ export function bumpVehicle(veh, dirX, dirZ, impactSpeed, otherKg = 1300) {
   };
   return transfer;
 }
+const bumpEuler = new THREE.Euler();
+const bumpQuat = new THREE.Quaternion();
 export function updateVehicleBump(veh, dt, heightAt = null) {
   const b = veh.body && veh.body.userData.bump;
   if (!b) return;
@@ -908,17 +910,15 @@ export function updateVehicleBump(veh, dt, heightAt = null) {
       veh.body.userData.bump = null;
     }
   } else {
-    // rijdend: de carrosserie schiet opzij uit de baan en stuurt dan terug; hellen over de wielen
+    // rijdend: het hele voertuig (met wielen) schiet opzij uit de baan, helt over en stuurt dan terug.
+    // De route zet het voertuig elk beeld opnieuw neer; de klap komt daar bovenop.
     const out = Math.min(1, b.t / 0.18) * b.shove * decay;
-    veh.body.position.set(lx * out, Math.abs(Math.sin(roll)) * 0.6, lz * out);
-    veh.body.rotation.z = roll * 0.6;
-    veh.body.rotation.x = pitch * 0.6;
-    veh.body.rotation.y = Math.sign(b.spin) * Math.min(0.5, Math.abs(b.spin)) * decay;
-    if (k >= 1) {
-      veh.body.position.set(0, 0, 0);
-      veh.body.rotation.set(0, 0, 0);
-      veh.body.userData.bump = null;
-    }
+    veh.root.position.x += b.x * out;
+    veh.root.position.z += b.z * out;
+    veh.root.position.y += Math.abs(Math.sin(roll * 0.7)) * (veh.trackHalfW || 1);
+    bumpEuler.set(pitch * 0.7, Math.sign(b.spin) * Math.min(0.5, Math.abs(b.spin)) * decay, roll * 0.7, 'YXZ');
+    veh.root.quaternion.multiply(bumpQuat.setFromEuler(bumpEuler));
+    if (k >= 1) veh.body.userData.bump = null;
   }
 }
 
