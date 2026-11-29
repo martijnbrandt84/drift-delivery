@@ -314,8 +314,9 @@ function createPlane() {
     const tip = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.13, 1.4), redMat);
     tip.position.set(sd * 4.36, 1.32, 0.67);
     g.add(tip);
-    const nav = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), new THREE.MeshBasicMaterial({ color: sd < 0 ? 0xff3030 : 0x30e070 }));
-    nav.position.set(sd * 4.74, 1.32, 0.9);
+    // navigatielichten: links (voor de piloot, +x) rood, rechts groen
+    const nav = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), new THREE.MeshBasicMaterial({ color: sd > 0 ? 0xff3030 : 0x30e070 }));
+    nav.position.set(sd * 4.8, 1.32, 1.0); // op het uiteinde van de vleugeltip
     g.add(nav);
     // vleugelstijl van de romp naar de vleugel
     // van de onderkant van de romp (x 0,58, y 0) schuin omhoog naar de vleugel (x 2,4, y 1,28)
@@ -336,6 +337,10 @@ function createPlane() {
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff3030 }));
   beacon.position.set(0, 1.82, -4.42);
   g.add(beacon);
+  // wit achterlicht helemaal achteraan de staart
+  const tailLight = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  tailLight.position.set(0, 0.36, -4.52);
+  g.add(tailLight);
   const stab = createOutlinedMesh(planeProfile([[-3.65, 0.5], [-3.8, 0.56], [-4.4, 0.56], [-4.55, 0.5]], 3.1, 0.03), bodyMat, 0.03);
   g.add(stab);
   [-1, 1].forEach((sd) => {
@@ -363,8 +368,14 @@ function createPlane() {
   spinner.rotation.x = Math.PI / 2;
   spinner.position.z = 0.12;
   prop.add(spinner);
+  // vage schijf van de draaiende propeller (zichtbaar zodra hij snel draait)
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.0, 24), new THREE.MeshBasicMaterial({ color: 0x2b2b2b, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+  disc.position.z = 0.03;
+  disc.visible = false;
+  prop.add(disc);
   g.add(prop);
   g.userData.prop = prop;
+  g.userData.propDisc = disc;
   [-0.35, 0.35].forEach((x) => {
     const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.25, 6), chrome);
     ex.rotation.x = Math.PI / 2;
@@ -373,7 +384,7 @@ function createPlane() {
   });
   const landingLight = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 10), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
   landingLight.rotation.x = Math.PI / 2;
-  landingLight.position.set(-3.6, 1.28, 1.38);
+  landingLight.position.set(3.6, 1.28, 1.38); // landingslicht in de voorrand van de linkervleugel (voor de piloot)
   g.add(landingLight);
   // landingsgestel: hoofdwielen met wielkappen, neuswiel op een poot
   [[-0.9, 0.6], [0.9, 0.6], [0, 2.1]].forEach(([wx, wz], i) => {
@@ -482,7 +493,10 @@ function crash(reason) {
 export function updateFlight(dt, elapsed) {
   if (!lot) return;
   if (windsock) windsock.rotation.y = Math.sin(elapsed * 0.3) * 0.6 + 0.4;
-  plane.userData.prop.rotation.z += dt * (6 + flight.throttle * 60);
+  // propeller: stationair rustig, met gas snel; dan zie je vooral de vage draaiende schijf
+  const propRate = flight.active ? 8 + flight.throttle * 140 + (flight.airborne ? 40 : 0) : 0;
+  plane.userData.prop.rotation.z += dt * propRate;
+  plane.userData.propDisc.visible = propRate > 45;
 
   if (flight.crashTimer > 0) {
     flight.crashTimer -= dt;

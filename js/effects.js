@@ -49,7 +49,8 @@ const pMats = {
   drift: makeToonMat(0xe8e4dc),
   splash: makeToonMat(0x9be7ff),
   chip: makeToonMat(0xc78846),
-  leaf: makeToonMat(0x6e9e48)
+  leaf: makeToonMat(0x6e9e48),
+  blacksmoke: makeToonMat(0x2b2b2e) // zwarte rook bij een harde aanrijding
 };
 
 for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
@@ -71,8 +72,8 @@ export function spawnParticle(pos, mode = 'smoke', scaleMult = 1) {
   p.mesh.visible = true;
   p.active = true;
   p.age = 0;
-  p.maxAge = isPhys ? 0.55 : 0.72;
-  p.vy = isPhys ? 4.2 + Math.random() * 3.0 : 1.35;
+  p.maxAge = isPhys ? 0.55 : mode === 'blacksmoke' ? 1.5 : 0.72;
+  p.vy = isPhys ? 4.2 + Math.random() * 3.0 : mode === 'blacksmoke' ? 1.8 + Math.random() * 0.8 : 1.35;
   p.vx = (Math.random() - 0.5) * (isPhys ? 5.0 : 0.65);
   p.vz = (Math.random() - 0.5) * (isPhys ? 5.0 : 0.65);
   p.gravity = isPhys ? 15.0 : 0;

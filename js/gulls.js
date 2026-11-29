@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat } from './scene-setup.js';
 import { WATER_LEVEL, getClosestNetworkRoad } from './roads.js';
-import { ruralLots } from './water-lots.js';
+import { ruralLots, SANDBAR_ISLAND } from './water-lots.js';
 import { getTerrainHeight } from './terrain.js';
 
 // =========================================================
@@ -54,34 +54,30 @@ function createGull() {
 }
 
 const gulls = [];
-const lot = ruralLots.find((l) => l.type === 'fishstall');
-let home = null;
-const spots = [];
-if (lot) {
-  const c = Math.cos(lot.yaw);
-  const s = Math.sin(lot.yaw);
-  const toWorld = (lx, lz) => ({ x: lot.x + lx * c + lz * s, z: lot.z - lx * s + lz * c });
-  home = toWorld(2, -2);
-  // plekken op het plein (bij het bootje en de kisten, uit de rijbaan)
-  [[9.5, 3.4], [11.8, -0.4], [-2.5, -4.5], [6.5, 3.8], [-6, -2]].forEach(([lx, lz]) => {
-    const p = toWorld(lx, lz);
-    spots.push({ x: p.x, z: p.z, y: lot.roadY + 0.0 });
-  });
-  // plekken op het zand: tussen het plateau en de zee
-  for (let k = 0; k < 400 && spots.length < 14; k++) {
+// Kolonies langs de kust: elk met een middelpunt, een basishoogte (om boven te cirkelen) en landingsplekjes
+const colonies = [];
+function sandSpots(cx, cz, rMin, rMax, max, extraOk = () => true) {
+  const out = [];
+  for (let k = 0; k < 500 && out.length < max; k++) {
     const a = Math.random() * Math.PI * 2;
-    const r = 15 + Math.random() * 55;
-    const x = home.x + Math.sin(a) * r;
-    const z = home.z + Math.cos(a) * r;
+    const r = rMin + Math.random() * (rMax - rMin);
+    const x = cx + Math.sin(a) * r;
+    const z = cz + Math.cos(a) * r;
     const y = getTerrainHeight(x, z);
     if (y < WATER_LEVEL + 0.15 || y > WATER_LEVEL + 1.4) continue;
     if (getClosestNetworkRoad(x, z).marginDist < 6) continue;
-    spots.push({ x, z, y });
+    if (!extraOk(x, z)) continue;
+    out.push({ x, z, y });
   }
-  for (let i = 0; i < 10; i++) {
+  return out;
+}
+function addColony(home, baseY, spots, total, circling) {
+  if (!spots.length) return;
+  const col = { home, baseY, spots, gulls: [] };
+  for (let i = 0; i < total; i++) {
     const g = createGull();
     scene.add(g.root);
-    const flying = i < 3; // drie cirkelen altijd boven het kraampje
+    const flying = i < circling;
     const sp = spots[i % spots.length];
     Object.assign(g, {
       state: flying ? 'circle' : 'ground',
@@ -94,12 +90,43 @@ if (lot) {
       spot: sp,
       phase: Math.random() * 10
     });
-    if (flying) g.root.position.set(home.x, lot.roadY + g.circleH, home.z);
+    if (flying) g.root.position.set(home.x, baseY + g.circleH, home.z);
     else g.root.position.set(sp.x + (Math.random() - 0.5), sp.y, sp.z + (Math.random() - 0.5));
     setFolded(g, !flying);
     gulls.push(g);
+    col.gulls.push(g);
   }
+  colonies.push(col);
 }
+// 1. het viskraampje: op het plein en op het strand eronder
+const lot = ruralLots.find((l) => l.type === 'fishstall');
+if (lot) {
+  const c = Math.cos(lot.yaw);
+  const s = Math.sin(lot.yaw);
+  const toWorld = (lx, lz) => ({ x: lot.x + lx * c + lz * s, z: lot.z - lx * s + lz * c });
+  const home = toWorld(2, -2);
+  const spots = [[9.5, 3.4], [11.8, -0.4], [-2.5, -4.5], [6.5, 3.8], [-6, -2]].map(([lx, lz]) => {
+    const p = toWorld(lx, lz);
+    return { x: p.x, z: p.z, y: lot.roadY };
+  });
+  spots.push(...sandSpots(home.x, home.z, 15, 70, 9));
+  addColony(home, lot.roadY, spots, 10, 3);
+}
+// 2-5. stranden rondom het eiland (bij het motel, zuid, west en oost)
+[[-78, -330], [0, 355], [-318, 150], [290, -100]].forEach(([x, z]) => {
+  const spots = sandSpots(x, z, 0, 28, 10);
+  if (spots.length) addColony({ x, z }, WATER_LEVEL + 0.6, spots, 7, 2);
+});
+// 6. het vuurtoreneilandje in het meer (rond de vuurtoren, niet erop)
+addColony({ x: SANDBAR_ISLAND.x, z: SANDBAR_ISLAND.z }, WATER_LEVEL + 0.6,
+  sandSpots(SANDBAR_ISLAND.x, SANDBAR_ISLAND.z, 3.5, SANDBAR_ISLAND.r, 6, () => true).concat(
+    Array.from({ length: 4 }, (_, k) => {
+      const a = (k / 4) * Math.PI * 2 + 0.4;
+      const x = SANDBAR_ISLAND.x + Math.sin(a) * 5;
+      const z = SANDBAR_ISLAND.z + Math.cos(a) * 5;
+      return { x, z, y: getTerrainHeight(x, z) };
+    }).filter((p) => p.y > WATER_LEVEL)
+  ), 6, 2);
 
 function setFolded(g, folded) {
   g.folded = folded;
@@ -111,11 +138,14 @@ function setFolded(g, folded) {
 }
 
 export function updateGulls(dt, elapsed, px, pz, playerSpeed) {
-  if (!home) return;
-  if ((home.x - px) ** 2 + (home.z - pz) ** 2 > 200 * 200) return;
-  const baseY = lot.roadY;
-  for (let i = 0; i < gulls.length; i++) {
-    const g = gulls[i];
+  colonies.forEach((col) => {
+    if ((col.home.x - px) ** 2 + (col.home.z - pz) ** 2 < 200 * 200) updateColony(col, dt, elapsed, px, pz, playerSpeed);
+  });
+}
+function updateColony(col, dt, elapsed, px, pz, playerSpeed) {
+  const { home, baseY, spots } = col;
+  for (let i = 0; i < col.gulls.length; i++) {
+    const g = col.gulls[i];
     const p = g.root.position;
     g.timer -= dt;
     if (g.state === 'ground') {

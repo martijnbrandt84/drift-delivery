@@ -1,16 +1,34 @@
 import * as THREE from 'three';
-import { TOWN_ELEV, WATER_LEVEL, MAX_WADING_TERRAIN_Y, getClosestNetworkRoad } from './roads.js';
+import { TOWN_ELEV, WATER_LEVEL, MAX_WADING_TERRAIN_Y, getClosestNetworkRoad, allRoadNetworks } from './roads.js';
 import { driveways } from './water-lots.js';
 import { getTerrainHeight } from './terrain.js';
 
 // =========================================================
 // SUPERSNELLE GEBAKKEN RIJHOOGTE FUNCTIE (O(1) TIJDENS GAMEPLAY!)
 // =========================================================
+// Weghoogte doorlopend tussen twee meetpunten van de weg (de punten liggen ~1,2 m uit elkaar; met alleen het
+// dichtstbijzijnde punt hobbelt de auto in kleine trapjes, ook op een bijna vlakke weg)
+let sampleIndex = null;
+function roadHeightAt(rs, x, z) {
+  if (!sampleIndex) {
+    sampleIndex = new Map();
+    allRoadNetworks.forEach((net) => net.samples.forEach((s, i) => sampleIndex.set(s, { arr: net.samples, i })));
+  }
+  const ref = sampleIndex.get(rs);
+  if (!ref) return rs.y;
+  const along = (x - rs.x) * rs.tx + (z - rs.z) * rs.tz;
+  const o = ref.arr[ref.i + (along >= 0 ? 1 : -1)];
+  if (!o) return rs.y;
+  const run = (o.x - rs.x) * rs.tx + (o.z - rs.z) * rs.tz;
+  if (Math.abs(run) < 0.05) return rs.y;
+  return rs.y + (o.y - rs.y) * THREE.MathUtils.clamp(along / run, 0, 1);
+}
+
 function computeExactDriveSurface(x, z, currentY = null) {
   const { sample: rs, marginDist } = getClosestNetworkRoad(x, z);
   const terrH = getTerrainHeight(x, z);
 
-  const effectiveRoadY = rs ? rs.y : 0;
+  const effectiveRoadY = rs ? roadHeightAt(rs, x, z) : 0;
   const onAnyBridge = Boolean(rs && rs.onBridge);
 
   if (rs && marginDist <= 0.45) {
