@@ -479,10 +479,10 @@ export function buildIceCreamTruckMesh() {
     pwBox(body, mint, 0.03, 0.26, 4.25, sd * 1.115, 0.95, 0);
     pwBox(body, pink, 0.03, 0.06, 4.25, sd * 1.116, 1.12, 0);
     // naam op de linkerflank (rechts zit de luifel)
-    if (sd < 0) pwDecal(body, logoSignTexture('icecream', { lines: ["PINEY'S", 'ICE CREAM'], worldW: 2.4, worldH: 0.7, fg: '#f07197', role: 'vehicle' }), 2.4, 0.7, sd * 1.162, 2.3, -0.6, sd * Math.PI / 2);
+    if (sd < 0) pwDecal(body, logoSignTexture('icecream', { lines: ["PINEY'S", 'ICE CREAM'], worldW: 2.4, worldH: 0.7, fg: '#f07197', role: 'vehicle' }), 2.4, 0.7, sd * 1.162, 1.9, -0.6, sd * Math.PI / 2); // midden van de verkoopbak (1,3-2,5 m)
   });
   // achterkant: naam en een knipoog
-  pwDecal(body, logoSignTexture('icecream', { lines: ["PINEY'S"], worldW: 1.5, worldH: 0.55, fg: '#f07197', role: 'vehicle' }), 1.5, 0.55, 0, 2.3, -2.19, Math.PI);
+  pwDecal(body, logoSignTexture('icecream', { lines: ["PINEY'S"], worldW: 1.5, worldH: 0.55, fg: '#f07197', role: 'vehicle' }), 1.5, 0.55, 0, 1.9, -2.19, Math.PI);
   // verkoopluik rechts met toonbankje, gestreepte luifel en lampjes
   const hatch = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.72), warmWindowMat));
   hatch.rotation.y = Math.PI / 2;

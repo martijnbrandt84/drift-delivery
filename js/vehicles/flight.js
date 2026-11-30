@@ -298,9 +298,9 @@ function createPlane() {
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.14), chrome);
     handle.position.set(sd * (W / 2 + 0.025), 0.5, -0.75);
     g.add(handle);
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.42), new THREE.MeshBasicMaterial({ map: logoSignTexture('air', { lines: ['PINEWOOD', 'AIR'], worldW: 1.6, worldH: 0.42, fg: '#d62839', role: 'vehicle' }), transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.38), new THREE.MeshBasicMaterial({ map: logoSignTexture('air', { lines: ['PINEWOOD', 'AIR'], worldW: 1.6, worldH: 0.38, fg: '#d62839', role: 'vehicle' }), transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     label.rotation.y = sd * Math.PI / 2;
-    label.position.set(sd * (W / 2 + 0.03), -0.1, 0.9);
+    label.position.set(sd * (W / 2 + 0.03), -0.2, 0.9); // onder de rode strepen (0,04-0,28 m)
     g.add(label);
   });
   // hoge vleugel met profiel en rode tippen; navigatielichten (links rood, rechts groen)
