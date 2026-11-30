@@ -4,6 +4,7 @@ import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible, destructibles, syncInstancedDestructible } from '../physics/demolition.js';
 import { PARK_BAY_W, PARK_BAY_D, markBay } from './town.js';
 import { tagMap } from '../core/map-tags.js';
+import { fitText, signTexture as canvasTexture } from '../core/sign-text.js';
 
 // =========================================================
 // VISKRAAMPJE AAN DE KUSTWEG (noordkust, oostkant): een grindplateau dicht bij de weg, met een korte
@@ -23,13 +24,8 @@ function signTexture(text, bg, fg, w = 512, h = 128, font = 64) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = fg;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `900 ${font}px system-ui, sans-serif`;
-  ctx.fillText(text, w / 2, h / 2 + 4);
-  const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  fitText(ctx, text, w / 2, h / 2, w, h, { maxPx: font });
+  return canvasTexture(c);
 }
 function menuTexture() {
   const c = document.createElement('canvas');
@@ -38,20 +34,27 @@ function menuTexture() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#2b3a30';
   ctx.fillRect(0, 0, 256, 320);
+  // krijtbord: één groot woord (FISH) en daaronder drie getekende vissen (geen menuregels: te klein om te lezen)
   ctx.fillStyle = '#f6f2ea';
-  ctx.textAlign = 'center';
-  ctx.font = '800 36px system-ui, sans-serif';
-  ctx.fillText("TODAY'S", 128, 52);
-  ctx.fillText('CATCH', 128, 92);
-  ctx.font = '600 28px system-ui, sans-serif';
-  ctx.fillText('trout  $8', 128, 150);
-  ctx.fillText('salmon  $12', 128, 195);
-  ctx.fillText('fish & chips  $9', 128, 240);
-  ctx.fillStyle = '#8fd0e8';
-  ctx.fillText('smoked eel  $7', 128, 285);
-  const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  fitText(ctx, 'FISH', 128, 70, 252, 128);
+  [['#e8a070', 152], ['#f6f2ea', 210], ['#8fd0e8', 268]].forEach(([col, y], i) => {
+    const x = 128 + (i % 2 ? 14 : -14);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.ellipse(x - 8, y, 56, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + 40, y);
+    ctx.lineTo(x + 76, y - 20);
+    ctx.lineTo(x + 76, y + 20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#2b3a30';
+    ctx.beginPath();
+    ctx.arc(x - 44, y - 5, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  return canvasTexture(c);
 }
 const SIGN_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 
@@ -193,12 +196,12 @@ function buildFishStall() {
     const scale = createOutlinedMesh(new THREE.BoxGeometry(0.4, 0.22, 0.3), redMat, 0.01, false);
     scale.position.set(1.75, 1.36, 1.15);
     shack.add(scale);
-    // bord op het dak
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.7), new THREE.MeshBasicMaterial({ map: signTexture('FRESH FISH', '#2f6fa8', '#ffffff'), ...SIGN_OPTS }));
-    sign.position.set(0, 3.0, 1.0);
+    // bord bovenop de nok (stond eerst half in het voordak, zodat de tekst wegviel)
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.7), new THREE.MeshBasicMaterial({ map: signTexture('FRESH FISH', '#2f6fa8', '#ffffff', 696, 128, 80), ...SIGN_OPTS }));
+    sign.position.set(0, 4.05, -0.52);
     shack.add(sign);
     const signBack = createOutlinedMesh(new THREE.BoxGeometry(3.95, 0.82, 0.06), woodDark, 0.012, false);
-    signBack.position.set(0, 3.0, 0.95);
+    signBack.position.set(0, 4.05, -0.57);
     shack.add(signBack);
     // lampjes onder de luifel
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe08a });
@@ -313,7 +316,7 @@ function buildFishStall() {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), whiteMat);
     eye.position.set(0.55, 0.1, 0.09);
     fishSign.add(eye);
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.3), new THREE.MeshBasicMaterial({ map: signTexture('FISH', '#2f6fa8', '#ffffff', 256, 80, 56), ...SIGN_OPTS }));
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.3), new THREE.MeshBasicMaterial({ map: signTexture('FISH', '#2f6fa8', '#ffffff', 294, 80, 64), ...SIGN_OPTS }));
     label.position.set(-0.05, -0.05, 0.09);
     fishSign.add(label);
     const label2 = label.clone();

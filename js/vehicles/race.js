@@ -8,6 +8,7 @@ import { buildSportsCarMesh } from './vehicles.js';
 import { showToast } from '../core/ui-controls.js';
 import { addCash } from '../core/wallet.js';
 import { markDynamic } from '../core/static.js';
+import { fitLines } from '../core/sign-text.js';
 
 // =========================================================
 // RONDE VAN PINEWOOD — race tegen een rivaal over de kustweg rond het eiland
@@ -80,31 +81,27 @@ function frameAt(i) {
 }
 
 // ---- Start/finishboog ----
-function makeBannerTexture() {
+function makeBannerTexture(worldW, worldH) {
   const c = document.createElement('canvas');
-  c.width = 1024;
   c.height = 160;
+  c.width = Math.min(2048, Math.round((160 * worldW) / worldH)); // zelfde verhouding als het spandoek
+  const H = c.height;
+  const W = c.width;
   const ctx = c.getContext('2d');
   const sq = 20;
-  for (let y = 0; y < 160; y += sq) {
-    for (let x = 0; x < 1024; x += sq) {
+  for (let y = 0; y < H; y += sq) {
+    for (let x = 0; x < W; x += sq) {
       ctx.fillStyle = ((x + y) / sq) % 2 === 0 ? '#1d1d1d' : '#ffffff';
       ctx.fillRect(x, y, sq, sq);
     }
   }
   ctx.fillStyle = '#d62839';
-  ctx.fillRect(120, 22, 784, 116);
+  const bx = Math.round(W * 0.14);
+  ctx.fillRect(bx, 18, W - bx * 2, H - 36);
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 6;
-  ctx.strokeRect(120, 22, 784, 116);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 62px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('START · FINISH', 512, 66);
-  ctx.fillStyle = '#ffd23f';
-  ctx.font = 'bold 30px system-ui, sans-serif';
-  ctx.fillText(RACE_NAME.toUpperCase(), 512, 116);
+  ctx.strokeRect(bx, 18, W - bx * 2, H - 36);
+  fitLines(ctx, ['START · FINISH', RACE_NAME.toUpperCase()], bx + 6, 22, W - bx * 2 - 12, H - 44, [1.25, 0.75], [{ color: '#ffffff', role: 'name' }, { color: '#ffd23f', weight: 800, role: 'sub' }]);
   const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
   tex.needsUpdate = true;
   return tex;
@@ -129,7 +126,7 @@ function makeBannerTexture() {
     const wp = { x: f.x + f.rx * -lx, z: f.z + f.rz * -lx };
     hardColliders.push({ x: wp.x, z: wp.z, r: 0.45 });
   });
-  const tex = makeBannerTexture();
+  const tex = makeBannerTexture(half * 2 + 0.3, 1.45);
   const beam = createOutlinedMesh(new THREE.BoxGeometry(half * 2 + 0.5, 1.6, 0.3), makeToonMat(0x1d1d1d), 0.04);
   beam.position.y = 6.6;
   g.add(beam);
@@ -140,8 +137,6 @@ function makeBannerTexture() {
     g.add(face);
   });
   // Geblokte lijn op het asfalt
-  const lineTex = makeBannerTexture();
-  lineTex.repeat.set(1, 1);
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 32;

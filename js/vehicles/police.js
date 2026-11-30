@@ -8,11 +8,11 @@ import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, markLastPlanted, registerDestructible } from '../physics/demolition.js';
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
 import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D } from '../places/town.js';
-import { createRoadSign } from '../world/scenery.js';
 import { tagMap } from '../core/map-tags.js';
 import { setVehicleLights } from './vehicles.js';
 import { createPineFast, createDeciduousTreeFast, createShrubFast, plantNaturalGrove } from '../world/props.js';
 import { getTerrainHeight } from '../world/terrain.js';
+import { fitText } from '../core/sign-text.js';
 
 // =========================================================
 // POLITIEBUREAU + 4 ECHTE POLITIEAUTO'S
@@ -40,11 +40,11 @@ const rotLocal = (lx, lz) => {
 // ---------- Het bureau ----------
 function makeSheriffTexture() {
   const c = document.createElement('canvas');
-  c.width = 768;
-  c.height = 128;
+  c.width = 1024;
+  c.height = 128; // 9,3 x 1,16 m
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#23262b';
-  ctx.fillRect(0, 0, 768, 128);
+  ctx.fillRect(0, 0, 1024, 128);
   // Gouden ster
   ctx.fillStyle = '#f4c430';
   ctx.beginPath();
@@ -56,10 +56,7 @@ function makeSheriffTexture() {
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 62px system-ui, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText("SHERIFF'S OFFICE", 140, 68);
+  fitText(ctx, "SHERIFF'S OFFICE", 126, 64, 1024 - 126 - 8, 112, { align: 'left', maxPx: 84 });
   const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
   tex.needsUpdate = true;
   return tex;
@@ -212,8 +209,7 @@ function buildStation() {
     allowed: (lx, lz, x, z) => (Math.abs(lx) > 13.5 || lz < -13.5) && lz < 9 && !insideLotBox(schoolLot, x, z, 2.5)
   });
 
-  const sp = rotLocal(-7.5, padFrontLZ + 2.0);
-  createRoadSign(sp.x, sp.z, surfaceY, lot.yaw, ['SHERIFF', 'Police station']);
+  // geen wegwijzer aan de weg: SHERIFF'S OFFICE op de gevel zegt het al
 }
 buildStation();
 

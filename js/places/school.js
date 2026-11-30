@@ -3,10 +3,10 @@ import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible } from '../physics/demolition.js';
 import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, markBay } from './town.js';
-import { createRoadSign } from '../world/scenery.js';
 import { tagMap } from '../core/map-tags.js';
 import { buildSchoolBusMesh, parkedCars, setVehicleLights } from '../vehicles/vehicles.js';
 import { plantForestPatch, lotBoxDist, edgeWobble } from '../world/island-scenery.js';
+import { fitText, signTexture } from '../core/sign-text.js';
 
 // =========================================================
 // PINEWOOD SCHOOL: klein bakstenen schooltje naast het politiebureau, met een basketbalveld,
@@ -26,13 +26,8 @@ function makeSignTexture(text, bg, fg) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 768, 128);
   ctx.fillStyle = fg;
-  ctx.font = '900 66px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, 384, 68);
-  const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  fitText(ctx, text, 384, 64, 768, 128, { maxPx: 80 });
+  return signTexture(c);
 }
 const SIGN_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 
@@ -334,8 +329,6 @@ function buildSchool() {
   parkedCars.push(bus);
   setVehicleLights(bus, false);
 
-  // ---- Bord aan de weg ----
-  const sp = toWorld(-12.0, PAD_Z1 + 2.5);
-  createRoadSign(sp.x, sp.z, surfaceY, lot.yaw, ['PINEWOOD', 'School']);
+  // geen wegwijzer aan de weg: het bord PINEWOOD SCHOOL bij de ingang zegt het al
 }
 buildSchool();

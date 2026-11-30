@@ -625,7 +625,7 @@ buildBeachTowers();
 // =========================================================
 // WEGWIJZERS VOOR HET NIEUWE WEGENNET
 // =========================================================
-function signAlong(curve, u, sideSign, lines, flip = false) {
+function signAlong(curve, u, sideSign, lines, flip = false, kind = 'route') {
   const pt = curve.getPointAt(u);
   const tan = curve.getTangentAt(u);
   const len = Math.hypot(tan.x, tan.z) || 1;
@@ -633,7 +633,7 @@ function signAlong(curve, u, sideSign, lines, flip = false) {
   const tz = tan.z / len;
   const x = pt.x + -tz * sideSign * 7.0;
   const z = pt.z + tx * sideSign * 7.0;
-  createRoadSign(x, z, getTerrainHeight(x, z), Math.atan2(flip ? -tx : tx, flip ? -tz : tz), lines);
+  createRoadSign(x, z, getTerrainHeight(x, z), Math.atan2(flip ? -tx : tx, flip ? -tz : tz), lines, kind);
 }
 
 // Zoek een plek langs de weg die niet op/naast een brug ligt
@@ -663,8 +663,8 @@ signAlong(timberTrail.curve, clearDistAlong(timberTrail, 24, -1), 1, ['TIMBER TR
   const lodge = ruralLots.find((l) => l.tag === 'moose_lodge');
   if (lodge) {
     const ringLen = ringCurve.getLength();
-    signAlong(ringCurve, (lodge.u + 30 / ringLen) % 1, -1, ['MOOSE LAKE', 'Lodge'], true);
-    signAlong(ringCurve, (lodge.u - 30 / ringLen + 1) % 1, -1, ['MOOSE LAKE', 'Lodge']);
+    signAlong(ringCurve, (lodge.u + 30 / ringLen) % 1, -1, ['MOOSE LAKE', 'Lodge'], true, 'attraction');
+    signAlong(ringCurve, (lodge.u - 30 / ringLen + 1) % 1, -1, ['MOOSE LAKE', 'Lodge'], false, 'attraction');
   }
 }
 
@@ -676,20 +676,7 @@ RING_BRIDGES.filter((b) => b.type === 'suspension').forEach((b) => {
 
 export const ISLAND_STATS = { forestCount };
 
-// Bord bij de inrit van de Pinewood Mall
-{
-  const mall = ruralLots.find((l) => l.type === 'store');
-  if (mall) {
-    const ax = Math.cos(mall.yaw);
-    const az = -Math.sin(mall.yaw);
-    const tx = mall.x - mall.roadX;
-    const tz = mall.z - mall.roadZ;
-    const tl = Math.hypot(tx, tz) || 1;
-    const sx = mall.roadX + ax * 7.5 + (tx / tl) * 3.0;
-    const sz = mall.roadZ + az * 7.5 + (tz / tl) * 3.0;
-    createRoadSign(sx, sz, getTerrainHeight(sx, sz), mall.yaw, ['PINEWOOD MALL', 'Entrance']);
-  }
-}
+// (geen wegwijzer bij de inrit van de Pinewood Mall: de PINEWOOD MALL-zuil aan de weg zegt het al)
 
 // Wegwijzers voor de zijtakken
 branchRoads.forEach((road) => {

@@ -14,6 +14,16 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
 - **Alleen committen en pushen als de eigenaar daarom vraagt** ("commit en push"); een akkoord geldt alleen voor
   wat op dat moment klaarstaat. Branch `main`. Regeleinden van bestaande bestanden behouden.
 - De dev-server (127.0.0.1:8765) niet zelf (her)starten.
+- **Structurele problemen** (iets klopt "niet altijd", zoals tekst die niet op borden past): niet alleen het
+  genoemde geval oplossen, maar
+  1. alle gevallen opsporen en meten (een audit in `tools/audits/`, waar nodig ook in de browser met echte
+     weergave), en de oorzaak benoemen;
+  2. de oplossing op één plek maken (een gedeelde functie) en alle bestaande gevallen daarop overzetten;
+  3. de regels vastleggen in ARCHITECTURE.md (techniek) en hier (ontwerp);
+  4. een test toevoegen die de regels bewaakt, zodat het niet terugkomt;
+  5. met voor/na-beelden laten zien, ook van randgevallen (achterkant, van dichtbij, verstopt achter iets).
+  Een audit moet bij elke run hetzelfde zeggen: willekeurig geplaatste dingen (geparkeerde auto's) niet laten
+  meetellen of de plaatsing vastleggen.
 - Na grotere wijzigingen: `npm run audit` (lijndikte, ontbrekende lijnen, kosten) en `node audits/frame-time.mjs`.
 
 ## Stijl
@@ -32,6 +42,30 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
 - **Geen kleine teksten**: alleen opschriften die vanaf de normale camera leesbaar zijn (grofweg ≥ 0,3 m op een
   voertuig, zoals TAXI, SCHOOL BUS, bedrijfsnamen). Geen stickers, telefoonnummers, deurteksten of menuregels;
   vervang door een beeld of laat weg.
+- **Kleur van wegwijzers volgt de soort** (naar Amerikaans voorbeeld, `ROAD_SIGN_KINDS` in `world/scenery.js`):
+  groen (`route`) voor wegen, plaatsen en richting (welkom, wegnamen, bruggen, de zagerij); bruin (`attraction`)
+  voor recreatie en uitjes (kermis, meer en lodge, rondvluchten, boerderijen, uitkijkpunten, strand); blauw
+  (`service`) voor voorzieningen (motel, politie, winkelcentrum, school; later tankstation, ziekenhuis). Elke
+  wegwijzer moet een soort hebben. Witte letters en witte rand. Borden óp een bedrijf of attractie hebben hun eigen
+  huisstijl en zijn geen wegwijzer.
+- **Wegwijzers staan op vaste afstand van de weg** (rand van het bord 1,5 m van de rand van het asfalt) en nooit
+  over een hek, in een gebouw of op een oprit: is de plek bezet, dan schuift het bord langs de weg op
+  (`placeRoadSigns`, bewaakt door de bordtest).
+- **Wegwijzers hebben één vaste maat** (2,0 x 1,0 m). Past de naam niet op één regel, dan gaat hij per woord over
+  meer regels; pas als één woord te lang is, wordt de letter kleiner. Het bord groeit niet mee.
+- **Geen dubbel naambord**: bij de ingang komt geen wegwijzer als de plek zelf al een naambord heeft dat je vanaf
+  de weg leest (kermispoort, MOTEL-bord, PINEWOOD MALL-zuil, schoolbord, SHERIFF'S OFFICE op de gevel). Een plek
+  zonder eigen bord (boerderij, zagerij, vliegveld) krijgt er wel een.
+- **Logo's van bedrijven**: eenvoudige vlakke vormen met inktlijn, zoals de eerste logoronde (de verfijndere
+  variant met schaduwtinten en boogtekst is afgewezen). De naam staat altijd helemaal op één ondergrond: niet half
+  over de rand van een vlak, niet buiten het logo en niet achter een vorm. Lichte tekst op een kleurvlak krijgt een
+  inktrand; donkere tekst op een lichte ondergrond niet. Gekozen (in `core/logos.js`): Pine Burger A (met tomaat en
+  sla), Pine Coffee C, Mall B, Timber A, Air A, Piney's A; Garden Center, Cinema, Motel, Fresh Fish, Lodge en Fair
+  hebben nog geen logo (keuze uit de nieuwe ronde D/E/F volgt).
+- **Tekst op borden past altijd**: via `fitText`/`fitLines` (`core/sign-text.js`), canvas in de verhouding van het
+  bord, namen minstens 0,14 m hoog, niets voor de tekst. Te lang: over meer regels, of het bord (geen wegwijzer)
+  groter, of de tekst korter. Regels in
+  ARCHITECTURE.md, bewaakt door de bordtest.
 
 ## Dieren
 

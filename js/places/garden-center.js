@@ -8,6 +8,7 @@ import { createLogPile } from '../physics/log-piles.js';
 import { createPineFast, createDeciduousTreeFast } from '../world/props.js';
 import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from '../world/island-scenery.js';
 import { getTerrainHeight } from '../world/terrain.js';
+import { fitText, fitLines, signTexture, signCanvas } from '../core/sign-text.js';
 
 // =========================================================
 // PINEWOOD GARDEN CENTER aan de kustweg in het zuidwesten
@@ -20,28 +21,18 @@ const lot = ruralLots.find((l) => l.type === 'garden');
 // Pompoenen voor het seizoensplein: autumn.js maakt ze met dezelfde (omlijnde) pompoenen als overal
 export const gardenPumpkinSpots = [];
 
-function makeSignTexture(lines, bg, fg) {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 160;
+// bord van worldW x worldH meter (canvas in dezelfde verhouding)
+function makeSignTexture(lines, bg, fg, worldW, worldH) {
+  const c = signCanvas(worldW, worldH, 1024);
+  const W = c.width;
+  const H = c.height;
   const ctx = c.getContext('2d');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1024, 160);
+  ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = fg;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  if (lines.length === 1) {
-    ctx.font = '900 76px system-ui, sans-serif';
-    ctx.fillText(lines[0], 512, 86);
-  } else {
-    ctx.font = '900 64px system-ui, sans-serif';
-    ctx.fillText(lines[0], 512, 58);
-    ctx.font = '600 40px system-ui, sans-serif';
-    ctx.fillText(lines[1], 512, 122);
-  }
-  const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  if (lines.length === 1) fitText(ctx, lines[0], W / 2, H / 2, W, H);
+  else fitLines(ctx, lines, 0, 0, W, H, [1.2, 0.8], [{ role: 'name' }, { weight: 700, role: 'sub' }]);
+  return signTexture(c);
 }
 const SIGN_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 
@@ -153,7 +144,7 @@ function buildGardenCenter() {
   shop.add(signBack);
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(8.5, 1.05),
-    new THREE.MeshBasicMaterial({ map: makeSignTexture(['PINEWOOD', 'GARDEN CENTER'], '#2f5e3f', '#f6f2ea'), ...SIGN_OPTS })
+    new THREE.MeshBasicMaterial({ map: makeSignTexture(['PINEWOOD', 'GARDEN CENTER'], '#2f5e3f', '#f6f2ea', 8.5, 1.05), ...SIGN_OPTS })
   );
   sign.position.set(0, 3.58, fz + 0.15);
   shop.add(sign);
@@ -244,7 +235,7 @@ function buildGardenCenter() {
   });
   const cafeSign = new THREE.Mesh(
     new THREE.PlaneGeometry(4.6, 0.72),
-    new THREE.MeshBasicMaterial({ map: makeSignTexture(['THE POTTING SHED · CAFÉ'], '#5e3a22', '#f6f2ea'), ...SIGN_OPTS })
+    new THREE.MeshBasicMaterial({ map: makeSignTexture(['THE POTTING SHED · CAFÉ'], '#5e3a22', '#f6f2ea', 4.6, 0.72), ...SIGN_OPTS })
   );
   cafeSign.position.set(GW / 2 - 4.2, 2.9, half + 0.12);
   gh.add(cafeSign);
@@ -690,7 +681,7 @@ function buildGardenCenter() {
   {
     const sign = new THREE.Mesh(
       new THREE.PlaneGeometry(3.0, 0.55),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture(['HOT COCOA'], '#b23a2c', '#ffffff'), ...SIGN_OPTS, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ map: makeSignTexture(['HOT COCOA'], '#b23a2c', '#ffffff', 3.0, 0.55), ...SIGN_OPTS, side: THREE.DoubleSide })
     );
     sign.position.set(KRAAM.x, 2.35, KRAAM.z - 1.25);
     winterDecor.add(sign);
@@ -761,8 +752,8 @@ function buildGardenCenter() {
     sign.add(roofCap);
     [-1, 1].forEach((side) => {
       const face = new THREE.Mesh(
-        new THREE.PlaneGeometry(5.0, 1.7),
-        new THREE.MeshBasicMaterial({ map: makeSignTexture(['PINEWOOD GARDEN CENTER', 'PLANTS · TREES · CAFÉ'], '#2f5e3f', '#f6f2ea'), ...SIGN_OPTS })
+        new THREE.PlaneGeometry(4.2, 1.7), // tussen de palen (die staan voor de randen van het bord)
+        new THREE.MeshBasicMaterial({ map: makeSignTexture(['PINEWOOD GARDEN CENTER', 'PLANTS · TREES · CAFÉ'], '#2f5e3f', '#f6f2ea', 4.2, 1.7), ...SIGN_OPTS })
       );
       face.position.set(0, 3.0, side * 0.1);
       if (side < 0) face.rotation.y = Math.PI;
@@ -865,7 +856,7 @@ function buildGardenCenter() {
     });
     const face = new THREE.Mesh(
       new THREE.PlaneGeometry(2.2, 0.6),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture(['TREE NURSERY'], '#2f5e3f', '#f6f2ea'), ...SIGN_OPTS, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ map: makeSignTexture(['TREE NURSERY'], '#2f5e3f', '#f6f2ea', 2.2, 0.6), ...SIGN_OPTS, side: THREE.DoubleSide })
     );
     face.position.y = 1.45;
     board.add(face);

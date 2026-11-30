@@ -4,6 +4,7 @@ import { thaw } from '../core/static.js';
 import { blockByColliders } from '../physics/demolition.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, createOutlinedMesh, makeToonMat, pineSnowCapObjects, deciduousFoliageObjects, addOutline } from '../core/scene-setup.js';
+import { fitText, signTexture } from '../core/sign-text.js';
 
 // =========================================================
 // VOERTUIG-FABRIEK (MET ZICHTBARE NACHT-KOPLAMPKEGELS!)
@@ -215,13 +216,8 @@ export function pwTextTexture(text, { w = 512, h = 128, bg = null, fg = '#1d1b19
     ctx.fillRect(0, 0, w, h);
   }
   ctx.fillStyle = fg;
-  ctx.font = `900 ${font}px system-ui, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, h / 2 + 3, w - 16);
-  const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  fitText(ctx, text, w / 2, h / 2, w, h, { maxPx: font, role: 'vehicle' });
+  return signTexture(c);
 }
 export function pwDecal(body, tex, w, h, x, y, z, rotY, transparent = true) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));

@@ -8,6 +8,7 @@ import { hardColliders, registerDestructible, destructibles } from '../physics/d
 import { getTerrainHeight } from '../world/terrain.js';
 import { tagMap } from '../core/map-tags.js';
 import { markDynamic } from '../core/static.js';
+import { fitText, signTexture } from '../core/sign-text.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
@@ -480,17 +481,8 @@ export function getShopSignTexture(cfg) {
   ctx.fillStyle = cfg.bg;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = cfg.fg;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  // Zo groot mogelijk, maar altijd binnen het bord (met marge)
-  let size = 62;
-  ctx.font = `900 ${size}px system-ui, sans-serif`;
-  const tw = ctx.measureText ? ctx.measureText(cfg.label).width : 0;
-  if (tw > W * 0.9) size = Math.max(20, Math.floor(size * (W * 0.9) / tw));
-  ctx.font = `900 ${size}px system-ui, sans-serif`;
-  ctx.fillText(cfg.label, W / 2, H / 2 + 3);
-  const tex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
+  fitText(ctx, cfg.label, W / 2, H / 2, W, H, { maxPx: 66 });
+  const tex = signTexture(canvas);
   shopSignTexCache.set(key, tex);
   return tex;
 }
@@ -506,7 +498,7 @@ export function addHangingSign(g, x, y, z, mesh) {
 export function createNamedShop__build(type, width, height, depth) {
   const cfg = SHOP_TYPES[type];
   const g = createAttachedShop(width, height, depth, cfg.wall, cfg.awn, cfg.trim);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.72, 0.5), new THREE.MeshBasicMaterial({ map: getShopSignTexture(cfg), ...SIGN_MAT_OPTS }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.72, 0.5), new THREE.MeshBasicMaterial({ map: getShopSignTexture({ ...cfg, aspect: (width * 0.72) / 0.5 }), ...SIGN_MAT_OPTS }));
   sign.position.set(0, height - 0.55, depth * 0.5 + 0.23);
   g.add(sign);
   const front = depth * 0.5;

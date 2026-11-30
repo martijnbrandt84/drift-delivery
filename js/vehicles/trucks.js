@@ -4,6 +4,7 @@ import { amberFlashMat, attachHeadlightBeams, attachHeadlightBulbs, attachTailLi
 import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, pineSnowCapObjects, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import { warmWindowMat } from '../places/town.js';
+import { logoSignTexture } from '../core/logos.js';
 
 // Hond van de boer: zittend in de laadbak, rond en zacht zoals de andere dieren, met comic-ogen (zonder
 // lichtpuntje), flaporen, halsband, tong uit de bek en een staart die over de bodem kwispelt
@@ -347,7 +348,11 @@ export function buildCargoTruckMesh(cabHex = 0x3a6ea5, trailerHex = 0xf2ece1, la
   const brand = PW_TRUCK_BRANDS[label] || 'PINEWOOD FREIGHT';
   [-1, 1].forEach((sd) => {
     pwBox(body, trimMat, 0.03, 0.24, 4.5, sd * 1.32, 1.35, -1.05);
-    pwDecal(body, pwTextTexture(brand, { w: 1024, h: 128, fg: '#2b2f36', font: 92 }), 3.8, 0.48, sd * 1.325, 2.15, -1.05, sd * Math.PI / 2);
+    const brandTex = brand === 'PINEWOOD TIMBER'
+      ? logoSignTexture('timber', { lines: ['PINEWOOD', 'TIMBER'], worldW: 3.0, worldH: 1.0, fg: '#2b2f36', role: 'vehicle' })
+      : pwTextTexture(brand, { w: 1024, h: 128, fg: '#2b2f36', font: 92 });
+    if (brand === 'PINEWOOD TIMBER') pwDecal(body, brandTex, 3.0, 1.0, sd * 1.325, 2.2, -1.05, sd * Math.PI / 2);
+    else pwDecal(body, brandTex, 3.8, 0.48, sd * 1.325, 2.15, -1.05, sd * Math.PI / 2);
   });
   [-0.6, 0.6].forEach((x) => {
     pwBox(body, trailerMat, 1.16, 2.15, 0.04, x, 1.84, -3.42, 0.015);
@@ -474,10 +479,10 @@ export function buildIceCreamTruckMesh() {
     pwBox(body, mint, 0.03, 0.26, 4.25, sd * 1.115, 0.95, 0);
     pwBox(body, pink, 0.03, 0.06, 4.25, sd * 1.116, 1.12, 0);
     // naam op de linkerflank (rechts zit de luifel)
-    if (sd < 0) pwDecal(body, pwTextTexture("PINEY'S ICE CREAM", { w: 1024, h: 128, fg: '#f07197', font: 92 }), 2.6, 0.36, sd * 1.162, 2.3, -0.6, sd * Math.PI / 2);
+    if (sd < 0) pwDecal(body, logoSignTexture('icecream', { lines: ["PINEY'S", 'ICE CREAM'], worldW: 2.4, worldH: 0.7, fg: '#f07197', role: 'vehicle' }), 2.4, 0.7, sd * 1.162, 2.3, -0.6, sd * Math.PI / 2);
   });
   // achterkant: naam en een knipoog
-  pwDecal(body, pwTextTexture("PINEY'S", { w: 512, h: 128, fg: '#f07197', font: 96 }), 1.3, 0.32, 0, 2.3, -2.19, Math.PI);
+  pwDecal(body, logoSignTexture('icecream', { lines: ["PINEY'S"], worldW: 1.5, worldH: 0.55, fg: '#f07197', role: 'vehicle' }), 1.5, 0.55, 0, 2.3, -2.19, Math.PI);
   // verkoopluik rechts met toonbankje, gestreepte luifel en lampjes
   const hatch = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.72), warmWindowMat));
   hatch.rotation.y = Math.PI / 2;

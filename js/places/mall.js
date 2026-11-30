@@ -8,6 +8,7 @@ import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible, markLastPlanted } from '../physics/demolition.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { tagMap } from '../core/map-tags.js';
+import { logoSignTexture } from '../core/logos.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
@@ -410,10 +411,12 @@ export function buildGeneralStore() {
     pylon.add(leg);
   });
   const pylonTop = createOutlinedMesh(new THREE.BoxGeometry(4.2, 1.4, 0.4), makeToonMat(0xc9643b), 0.04, false);
+  const mallPylonTex = logoSignTexture('mall', { lines: ['PINEWOOD', 'MALL'], worldW: 4.0, worldH: 1.2, bg: '#c9643b', fg: '#fff8ee', plate: '#f7ead9' });
   pylonTop.position.y = 7.6;
   pylon.add(pylonTop);
   [1, -1].forEach((side) => {
-    const t = mallTextPlane('PINEWOOD MALL', '#c9643b', '#fff8ee', 4.0, 1.2);
+    // logo (boodschappentas, op een crème rondje omdat de tas dezelfde kleur heeft als het bord) met de naam
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.2), new THREE.MeshBasicMaterial({ map: mallPylonTex, ...SIGN_MAT_OPTS }));
     t.position.set(0, 7.6, side * 0.25);
     if (side < 0) t.rotation.y = Math.PI;
     pylon.add(t);
@@ -540,12 +543,13 @@ export function buildGeneralStore() {
       height: 0.5, thick: 0.7, mat: hedgeMat, baseY: surfaceY + 0.3
     });
   });
-  // Bomen: overal dezelfde regelmaat (~5,6 m), niet op de plek van een lantaarn
+  // Bomen: overal dezelfde regelmaat (~5,6 m), niet op de plek van een lantaarn, en niet voor een bord (de eerste
+  // boom van de zijstroken stond voor de winkelborden in de gevel)
   const treeSpots = [
-    [-16.0, 1.6], [-16.0, 7.4], [-16.0, 13.2], [-16.0, 19.0],
+    [-16.0, 7.4], [-16.0, 13.2], [-16.0, 19.0],
     [-13.0, 24.3], [-8.6, 24.3],
     [8.6, 24.3], [13.0, 24.3],
-    [16.0, 1.6], [16.0, 7.4], [16.0, 13.2], [16.0, 19.0]
+    [16.0, 7.4], [16.0, 13.2], [16.0, 19.0]
   ];
   // Lantaarns: rondom het parkeerterrein (zijstroken en voorstrook), en vier langs de gevel
   // rondom het parkeerterrein: twee op elke zijstrook en twee op de voorstrook (tussen de bomen)

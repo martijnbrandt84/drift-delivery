@@ -10,6 +10,8 @@ import { spawnParticle } from '../core/effects.js';
 import { showToast } from '../core/ui-controls.js';
 import { tagMap } from '../core/map-tags.js';
 import { markDynamic } from '../core/static.js';
+import { fitText, signTexture } from '../core/sign-text.js';
+import { logoSignTexture } from '../core/logos.js';
 
 // =========================================================
 // PINEWOOD AIRFIELD + BESTUURBAAR VLIEGTUIGJE
@@ -46,12 +48,8 @@ function makeNumberTexture(text) {
   ctx.fillStyle = '#3f3d42';
   ctx.fillRect(0, 0, 128, 128);
   ctx.fillStyle = '#f4f1ea';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 92px system-ui, sans-serif';
-  ctx.fillText(text, 64, 68);
-  const tex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
+  fitText(ctx, text, 64, 64, 128, 128, { role: 'mark' });
+  const tex = signTexture(canvas);
   return tex;
 }
 
@@ -209,9 +207,10 @@ function buildAirfield() {
   const tx = lot.x - lot.roadX;
   const tz = lot.z - lot.roadZ;
   const tl = Math.hypot(tx, tz) || 1;
-  const sx = lot.roadX + c * 6 + (tx / tl) * 3.5;
-  const sz = lot.roadZ - s * 6 + (tz / tl) * 3.5;
-  createRoadSign(sx, sz, getTerrainHeight(sx, sz), lot.yaw, ['AIRFIELD', 'Scenic flights']);
+  // aan de kant van de inrit waar de verkeerstoren niet voor het bord staat
+  const sx = lot.roadX - c * 6 + (tx / tl) * 3.5;
+  const sz = lot.roadZ + s * 6 + (tz / tl) * 3.5;
+  createRoadSign(sx, sz, getTerrainHeight(sx, sz), lot.yaw, ['AIRFIELD', 'Scenic flights'], 'attraction');
 
   // Bos langs beide lange zijden van het vliegveld: natuurlijke bosvlakken met open plekken en een grillige
   // rand (10 tot 18 m van de baan), het eind van de baan blijft vrij om aan te vliegen
@@ -250,13 +249,8 @@ function planeText(text, { w = 512, h = 128, fg = '#d62839', font = 80 } = {}) {
   c.height = h;
   const ctx = c.getContext('2d');
   ctx.fillStyle = fg;
-  ctx.font = `900 ${font}px system-ui, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, h / 2 + 3, w - 12);
-  const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  fitText(ctx, text, w / 2, h / 2, w, h, { maxPx: font, role: 'vehicle' });
+  return signTexture(c);
 }
 
 function createPlane() {
@@ -304,7 +298,7 @@ function createPlane() {
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.14), chrome);
     handle.position.set(sd * (W / 2 + 0.025), 0.5, -0.75);
     g.add(handle);
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.28), new THREE.MeshBasicMaterial({ map: planeText('PINEWOOD AIR', { w: 1024, h: 160, font: 110 }), transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.42), new THREE.MeshBasicMaterial({ map: logoSignTexture('air', { lines: ['PINEWOOD', 'AIR'], worldW: 1.6, worldH: 0.42, fg: '#d62839', role: 'vehicle' }), transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     label.rotation.y = sd * Math.PI / 2;
     label.position.set(sd * (W / 2 + 0.03), -0.1, 0.9);
     g.add(label);
@@ -328,14 +322,10 @@ function createPlane() {
     strut.rotation.z = -sd * 0.958;
     g.add(strut);
   });
-  // richtingsroer (gezwenkt) met registratie en een rood flitslicht, hoogteroer met profiel
+  // richtingsroer (gezwenkt) met een rood flitslicht, hoogteroer met profiel
   const fin = createOutlinedMesh(planeProfile([[-3.55, 0.45], [-4.5, 0.45], [-4.62, 1.75], [-4.2, 1.78]], 0.12, 0.03), redMat, 0.03);
   g.add(fin);
   [-1, 1].forEach((sd) => {
-    const reg = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.22), new THREE.MeshBasicMaterial({ map: planeText('PW-1', { w: 256, h: 96, fg: '#f8f6f0', font: 70 }), transparent: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    reg.rotation.y = sd * Math.PI / 2;
-    reg.position.set(sd * 0.075, 1.05, -4.25);
-    g.add(reg);
   });
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff3030 }));
   beacon.position.set(0, 1.82, -4.42);

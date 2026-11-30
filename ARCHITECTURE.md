@@ -66,6 +66,25 @@ bij overstappen).
   delen krijgen een lijn. Platte vlakken kunnen geen gewone lijn krijgen: glas en ramen krijgen een donkere rand
   met `addFrameOutline(mesh)`, vlaggen krijgen een kleine dikte (± 2-3 cm) en dan een lijn. Een bewuste uitzondering krijgt
   een commentaar `// lijn-audit: <reden>` op de regel.
+- **Tekst op borden** (`core/sign-text.js`). Alle tekst op een canvas gaat via `fitText` (één regel) of
+  `fitLines` (meerdere regels); nooit zelf `ctx.fillText` met een vaste lettergrootte. Regels:
+  1. Elke tekst krijgt een vak en wordt zo groot mogelijk binnen dat vak gezet, met een vrije rand; te lang
+     betekent kleiner, nooit samengeperst (geen `maxWidth`).
+  2. Het canvas heeft dezelfde verhouding als het bord in de wereld (`signCanvas(breedte, hoogte)`, of de maten
+     meegeven aan de bordfunctie), anders rekt de tekst uit.
+  3. Leesbaar vanaf de camera: hoofdletters van een naam minstens 0,14 m hoog, een tweede regel 0,10 m, een
+     opschrift op een voertuig 0,10 m. Past een naam dan niet, verdeel hem over meer regels (`wrapWords`; zo doen
+     de wegwijzers, die een vaste maat hebben), maak het bord groter of kort de tekst in; anders weglaten.
+  4. Het vak is het zichtbare deel van het bord: niets ervoor (palen naast het bord, niet erachter bij een
+     dubbelzijdig bord; geen boom, toren of dak ervoor). Rond wegwijzers groeit geen wild bos (`clearPaths`).
+  5. Wegwijzers: `createRoadSign` geeft alleen de gewenste plek op; `placeRoadSigns()` (main.js, als de wereld er
+     staat) zet ze op vaste afstand van de weg (`ROAD_SIGN_GAP`) en schuift ze langs de weg tot de plek vrij is.
+  6. Wegwijzers (`createRoadSign(..., lines, soort)`) hebben altijd een soort: `route` (groen), `attraction`
+     (bruin) of `service` (blauw); de indeling staat in CLAUDE.md.
+  7. Logo's van bedrijven staan als SVG in `core/logos.js`; `logoSignTexture(sleutel, { lines, worldW, worldH })`
+     zet het logo links en de naam (alle regels even groot, via dezelfde bordregels) rechts, of alleen het logo.
+  `tools/tests/signs.test.mjs` bewaakt dit; `node audits/sign-text.mjs --alles` toont elke tekst met maat, rek en
+  wat ervoor staat.
 - **Kaart.** Gebouwen krijgen hun soort voor de kaart mee met `tagMap(obj, 'home' | 'shop' | ...)`.
 - **Seizoenen.** Herfst-only dingen in `deciduousFoliageObjects`, winter-only in `pineSnowCapObjects`/
   `christmasGroup`, kleurwissels via `registerSeasonalMat`.
@@ -135,11 +154,12 @@ Eenmalig `npm install` in `tools/` (three 0.160.0). Daarna in `tools/`:
 | `node audits/frame-time.mjs` | rekentijd per beeld |
 | `node audits/draw-calls.mjs` | tekenopdrachten per beeld vanaf een paar plekken |
 | `node audits/movers.mjs` | welke objecten bewegen (bij het zoeken naar `markDynamic`-plekken) |
+| `node audits/sign-text.mjs [--alles]` | tekst op borden: past, uitgerekt, letterhoogte, iets ervoor |
 
 Tests: `game-loop` (wereld, gameloop, seizoenen), `world` (wegen, kruispunten, percelen, bruggen, parkeren),
 `collisions` (dieren, gebouwen, stammenstapels), `vehicles` (wissers, landen, vliegtuig en auto's), `gameplay`
 (toetsenbord: rijden, toeteren, overstappen, politie, vliegtuig, sfeer), `static` (vastgezette objecten),
-`merge` (samengevoegde onderdelen, losmaken en herstellen, gedeelde materialen).
+`merge` (samengevoegde onderdelen, losmaken en herstellen, gedeelde materialen), `signs` (tekst op borden).
 
 De lijn-audits zetten het samenvoegen uit (`__PINEWOOD_NO_MERGE__`), omdat ze de losse onderdelen moeten zien.
 

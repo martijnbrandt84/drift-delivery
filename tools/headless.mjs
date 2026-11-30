@@ -23,14 +23,28 @@ export async function resolve(spec, ctx, next) {
 register('data:text/javascript,' + encodeURIComponent(hook));
 
 // --- nep-browser ---
-const ctx = new Proxy({}, {
-  get: (t, k) => (k in t ? t[k] : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'measureText' ? () => ({ width: 10 }) : () => {}),
+// tekstbreedte geschat met de breedtes van een vette schreefloze letter (per 1000 eenheden lettergrootte), zodat
+// de bordtekst-audit kan meten; de browser meet echt
+const GLYPH = { ' ': 278, '!': 333, "'": 278, '&': 722, '.': 278, ',': 278, '-': 333, '·': 333, '$': 556, '/': 278, '★': 900, ':': 333 };
+'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((c, i) => (GLYPH[c] = [722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611][i]));
+'abcdefghijklmnopqrstuvwxyz'.split('').forEach((c, i) => (GLYPH[c] = [556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500][i]));
+'0123456789'.split('').forEach((c) => (GLYPH[c] = 556));
+function estimateWidth(font, s) {
+  const m = /(\d+(?:\.\d+)?)px/.exec(font || '10px');
+  const px = m ? parseFloat(m[1]) : 10;
+  const heavy = /(^|\s)(800|900)\s/.test(font || '') ? 1.06 : 1;
+  let u = 0;
+  for (const ch of String(s)) u += GLYPH[ch] ?? GLYPH[ch.toUpperCase()] ?? 600;
+  return (u / 1000) * px * heavy;
+}
+const makeCtx = (canvas) => new Proxy({ canvas }, {
+  get: (t, k) => (k in t ? t[k] : k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'measureText' ? (s) => ({ width: estimateWidth(t.font, s) }) : () => {}),
   set: (t, k, v) => { t[k] = v; return true; }
 });
 const fakeEl = () => ({
   width: 300, height: 150, style: {}, textContent: '', dataset: {},
   classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
-  getContext: () => ctx, addEventListener() {}, removeEventListener() {}, appendChild() {}, remove() {}, click() {},
+  getContext() { return this._ctx || (this._ctx = makeCtx(this)); }, addEventListener() {}, removeEventListener() {}, appendChild() {}, remove() {}, click() {},
   setAttribute() {}, querySelectorAll: () => [], querySelector: () => fakeEl(), children: [], getBoundingClientRect: () => ({ left: 0, top: 0, width: 300, height: 150 })
 });
 let fakeMs = 0;

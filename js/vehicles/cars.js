@@ -3,6 +3,7 @@ import { attachHeadlightBeams, attachHeadlightBulbs, attachTailLights, blueFlash
 // Personenauto's: gezinsauto's in vier soorten, Woody Wagon (met kajak), taxi, politieauto, limousine en sportwagen; bagage (kajak, fiets).
 import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, pineSnowCapObjects, deciduousFoliageObjects, addOutline } from '../core/scene-setup.js';
+import { fitText } from '../core/sign-text.js';
 
 // =========================================================
 // GEWONE AUTO'S (geen raceauto's): sedan, hatchback, SUV en busje, in veel kleuren.
@@ -704,10 +705,7 @@ export function buildSportsCarMesh(paintHex = 0xd62839, label = 'Pine Racer GT',
   nctx.arc(64, 64, 60, 0, Math.PI * 2);
   nctx.fill();
   nctx.fillStyle = '#1d1d22';
-  nctx.font = '900 76px system-ui, sans-serif';
-  nctx.textAlign = 'center';
-  nctx.textBaseline = 'middle';
-  nctx.fillText(String(number), 64, 70);
+  fitText(nctx, String(number), 64, 64, 100, 92, { role: 'mark' });
   const numMat = new THREE.MeshBasicMaterial({ map: Object.assign(new THREE.CanvasTexture(numCanvas), { colorSpace: THREE.SRGBColorSpace }), transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false });
   if (!street) [-1, 1].forEach((side) => {
     const disc = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), numMat);

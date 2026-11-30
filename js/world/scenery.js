@@ -3,12 +3,14 @@ import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, createMerg
 import {
   WATER_LEVEL, getClosestNetworkRoad, lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, valleyCurve, getValleyBaseElev, getValleyBridgeAtU
 } from './roads.js';
-import { getLakeShoreRadius, SANDBAR_ISLAND, getDistToRivers, ruralLots } from './water-lots.js';
-import { hardColliders, registerDestructible } from '../physics/demolition.js';
+import { getLakeShoreRadius, SANDBAR_ISLAND, getDistToRivers, ruralLots, driveways } from './water-lots.js';
+import { hardColliders, registerDestructible, destructibles } from '../physics/demolition.js';
 import { createPineFast, createShrubFast } from './props.js';
 import { getTerrainHeight } from './terrain.js';
 import { tagMap } from '../core/map-tags.js';
 import { markDynamic } from '../core/static.js';
+import { signCanvas, signTexture, fitLines, wrapWords } from '../core/sign-text.js';
+import { clearPaths } from '../places/town-kit.js';
 
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
@@ -26,55 +28,155 @@ function sampleCurvePoint(curve, elevFn, bridgeFn, u) {
   return { x: pt.x, y: elevFn(u) + (bInfo.archY || 0), z: pt.z, tx, tz, nx: -tz, nz: tx };
 }
 
-function makeSignCanvasTexture(lines) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 320;
-  canvas.height = 160;
+// Wegwijzers hebben één vaste maat; past de naam niet op één regel, dan gaat hij per woord over meer regels
+// (en pas als één woord te lang is, wordt de letter kleiner)
+const ROAD_SIGN_W = 2.0;
+const ROAD_SIGN_H = 1.0;
+const ROAD_SIGN_TEXT_W = 1.62; // ruimte voor tekst binnen de witte rand, in meters
+function makeSignCanvasTexture(lines, faceW, faceH, bg) {
+  // zelfde verhouding als het bordvlak; tekst past altijd binnen de witte rand
+  const canvas = signCanvas(faceW, faceH, 512);
+  const W = canvas.width;
+  const H = canvas.height;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#1f6b3a';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  const lw = Math.round(H * 0.06);
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10);
+  ctx.lineWidth = lw;
+  ctx.strokeRect(lw * 0.5, lw * 0.5, W - lw, H - lw);
   ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const lineHeight = canvas.height / (lines.length + 1);
-  lines.forEach((line, i) => {
-    ctx.font = `bold ${i === 0 ? 38 : 28}px system-ui, sans-serif`;
-    ctx.fillText(line, canvas.width / 2, lineHeight * (i + 1));
-  });
-  const tex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  const inset = lw * 1.5;
+  // alleen afbreken als de naam op één regel niet minstens ~0,15 m hoog kan
+  const name = wrapWords(lines[0], ROAD_SIGN_TEXT_W, 0.15, 800);
+  const rows = [...name, ...lines.slice(1)];
+  const sizes = rows.map((r, i) => (i < name.length ? 1 : 0.72));
+  const opts = rows.map((r, i) => ({ weight: 800, role: i < name.length ? 'name' : 'sub' }));
+  fitLines(ctx, rows, inset, inset, W - inset * 2, H - inset * 2, sizes, opts);
+  return signTexture(canvas);
 }
 
 const signPostMat = makeToonMat(0x3a3f33);
-const signBackingMat = makeToonMat(0x1f6b3a);
+// Kleur van een wegwijzer volgt wat er staat (naar Amerikaans voorbeeld; regels in CLAUDE.md):
+// route = groen: wegen, plaatsen en richting (welkom, wegnamen, bruggen, de zagerij als bedrijventerrein)
+// attraction = bruin: recreatie en uitjes (kermis, meer en lodge, rondvluchten, boerderijen, uitkijkpunten, strand)
+// service = blauw: voorzieningen (motel, politie, winkelcentrum, school; later bv. tankstation, ziekenhuis)
+export const ROAD_SIGN_KINDS = {
+  route: { bg: '#1f6b3a', hex: 0x1f6b3a },
+  attraction: { bg: '#6e4a2c', hex: 0x6e4a2c },
+  service: { bg: '#1f4d8c', hex: 0x1f4d8c }
+};
+const signBackingMats = Object.fromEntries(Object.entries(ROAD_SIGN_KINDS).map(([k, v]) => [k, makeToonMat(v.hex)]));
+export const roadSigns = []; // { lines, kind, x, z, shifted } (voor de bordtest)
 
-export function createRoadSign(x, z, baseY, yaw, lines) {
-  // Staat het bord te dicht bij (of op) de weg, schuif het dan de berm in
-  {
-    const rs = getClosestNetworkRoad(x, z);
-    if (rs.sample && rs.marginDist < 1.8) {
-      let dx = x - rs.sample.x;
-      let dz = z - rs.sample.z;
-      const l = Math.hypot(dx, dz) || 1;
-      dx /= l;
-      dz /= l;
-      const shift = 1.8 - rs.marginDist;
-      x += dx * shift;
-      z += dz * shift;
-      baseY = Math.max(baseY, getTerrainHeight(x, z));
+// Wegwijzers komen op een vaste afstand van de weg: de rand van het bord die het dichtst bij de weg is, staat
+// ROAD_SIGN_GAP m van de rand van het asfalt. Staat daar iets (hek, gebouw, oprit, een andere weg), dan schuift
+// het bord langs de weg op tot het vrij staat. Daarom worden de borden pas geplaatst als de wereld er staat
+// (placeRoadSigns, vanuit main.js); createRoadSign geeft alleen de gewenste plek op.
+export const ROAD_SIGN_GAP = 1.5;
+const pendingRoadSigns = [];
+export function createRoadSign(x, z, baseY, yaw, lines, kind) {
+  if (!ROAD_SIGN_KINDS[kind]) throw new Error(`wegwijzer ${lines[0]}: soort ontbreekt of onbekend (${kind}); kies route, attraction of service`);
+  pendingRoadSigns.push({ x, z, yaw, lines, kind });
+}
+
+export function placeRoadSigns() {
+  scene.updateMatrixWorld(true);
+  // obstakels: alles wat boven de grond uitsteekt en niet te groot is (geen terrein, water of wegdek);
+  // wild bos telt niet mee, dat wordt rond de borden toch weggehaald
+  const wild = new Set(destructibles.filter((d) => (d.kind === 'tree' || d.kind === 'shrub') && !d.planted && d.mesh).map((d) => d.mesh));
+  const obstacles = [];
+  const visit = (o, skip) => {
+    if (wild.has(o)) return;
+    if (o.isMesh && !o.isInstancedMesh && o.visible && !skip) {
+      const g = o.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      if (!g.boundingBox) g.computeBoundingBox();
+      const r = g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis();
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (r < 18 && !(m && m.transparent && m.opacity < 0.5) && !(m && m.side === THREE.BackSide)) {
+        obstacles.push({ o, c: g.boundingSphere.center.clone().applyMatrix4(o.matrixWorld), r, inv: new THREE.Matrix4().copy(o.matrixWorld).invert() });
+      }
     }
-  }
+    o.children.forEach((c) => visit(c, skip || !o.visible));
+  };
+  visit(scene, false);
+  const tmp = new THREE.Vector3();
+  const blockedAt = (x, z, yaw, groundY) => {
+    // punten over het bord (breed, met palen) en een strookje ervoor en erachter, op drie hoogtes
+    const ax = Math.cos(yaw);
+    const az = -Math.sin(yaw);
+    const near = obstacles.filter((ob) => Math.hypot(ob.c.x - x, ob.c.z - z) < ob.r + 2);
+    for (let i = -4; i <= 4; i++) {
+      for (const d of [-0.35, 0, 0.35]) {
+        for (const h of [0.4, 1.2, 2.2]) {
+          const px = x + ax * (i / 4) * (ROAD_SIGN_W / 2 + 0.15) + Math.sin(yaw) * d;
+          const pz = z + az * (i / 4) * (ROAD_SIGN_W / 2 + 0.15) + Math.cos(yaw) * d;
+          for (const ob of near) {
+            tmp.set(px, groundY + h, pz).applyMatrix4(ob.inv);
+            if (ob.o.geometry.boundingBox.containsPoint(tmp)) return true;
+          }
+        }
+      }
+    }
+    // geen oprit en geen (andere) weg onder het bord
+    for (let i = -1; i <= 1; i++) {
+      const px = x + ax * i * (ROAD_SIGN_W / 2);
+      const pz = z + az * i * (ROAD_SIGN_W / 2);
+      if (getClosestNetworkRoad(px, pz).marginDist < ROAD_SIGN_GAP - 0.1) return true;
+      for (const dw of driveways) {
+        const l2 = (dw.x2 - dw.x1) ** 2 + (dw.z2 - dw.z1) ** 2;
+        if (l2 <= 0) continue;
+        const t = THREE.MathUtils.clamp(((px - dw.x1) * (dw.x2 - dw.x1) + (pz - dw.z1) * (dw.z2 - dw.z1)) / l2, 0, 1);
+        if (Math.hypot(px - (dw.x1 + t * (dw.x2 - dw.x1)), pz - (dw.z1 + t * (dw.z2 - dw.z1))) < dw.halfWidth + 0.8) return true;
+      }
+    }
+    return false;
+  };
+  // de plek op vaste afstand van de weg, aan dezelfde kant als (x, z)
+  const snap = (x, z, yaw) => {
+    const rs = getClosestNetworkRoad(x, z);
+    if (!rs.sample) return null;
+    const s = rs.sample;
+    let nx = x - s.x;
+    let nz = z - s.z;
+    const l = Math.hypot(nx, nz) || 1;
+    nx /= l;
+    nz /= l;
+    const reach = (ROAD_SIGN_W / 2) * Math.abs(Math.cos(yaw) * nx - Math.sin(yaw) * nz) + 0.15; // hoe ver het bord naar de weg toe steekt
+    const d = s.halfWidth + ROAD_SIGN_GAP + reach;
+    return { x: s.x + nx * d, z: s.z + nz * d, tx: -nz, tz: nx };
+  };
+  pendingRoadSigns.forEach((p) => {
+    const first = snap(p.x, p.z, p.yaw) || { x: p.x, z: p.z, tx: 1, tz: 0 };
+    let spot = first;
+    let shifted = 0;
+    // langs de weg schuiven: 0, +1,5, -1,5, +3, -3 ... tot 18 m
+    for (let k = 0; k <= 24; k++) {
+      const off = k === 0 ? 0 : Math.ceil(k / 2) * 1.5 * (k % 2 ? 1 : -1);
+      const c = off === 0 ? first : snap(first.x + first.tx * off, first.z + first.tz * off, p.yaw);
+      if (!c) continue;
+      if (!blockedAt(c.x, c.z, p.yaw, getTerrainHeight(c.x, c.z))) {
+        spot = c;
+        shifted = off;
+        break;
+      }
+      if (k === 24) shifted = NaN; // nergens vrij: laat de test het melden
+    }
+    roadSigns.push({ lines: p.lines, kind: p.kind, x: spot.x, z: spot.z, shifted });
+    buildRoadSign(spot.x, spot.z, getTerrainHeight(spot.x, spot.z), p.yaw, p.lines, p.kind);
+  });
+  pendingRoadSigns.length = 0;
+}
+
+function buildRoadSign(x, z, baseY, yaw, lines, kind) {
   const g = new THREE.Group();
-  const tex = makeSignCanvasTexture(lines);
-  const panelW = 2.0;
-  const panelH = 1.0;
+  const panelW = ROAD_SIGN_W;
+  const panelH = ROAD_SIGN_H;
+  const tex = makeSignCanvasTexture(lines, panelW - 0.12, panelH - 0.12, ROAD_SIGN_KINDS[kind].bg);
   const panelMat = new THREE.MeshBasicMaterial({ map: tex, ...SIGN_MAT_OPTS });
 
-  const panelBack = createOutlinedMesh(new THREE.BoxGeometry(panelW, panelH, 0.06), signBackingMat, 0.025, false);
+  const panelBack = createOutlinedMesh(new THREE.BoxGeometry(panelW, panelH, 0.06), signBackingMats[kind], 0.025, false);
   panelBack.position.set(0, 2.1, 0.02);
   g.add(panelBack);
 
@@ -87,14 +189,19 @@ export function createRoadSign(x, z, baseY, yaw, lines) {
   backFace.rotation.y = Math.PI;
   g.add(backFace);
 
-  const post = createOutlinedMesh(new THREE.CylinderGeometry(0.065, 0.085, 2.35, 6), signPostMat, 0.02, false);
-  post.position.set(0, 1.175, -0.065);
-  g.add(post);
+  // twee palen langs de zijkanten (niet midden achter het bord: van achteren zou de paal door de tekst lopen)
+  [-1, 1].forEach((side) => {
+    const post = createOutlinedMesh(new THREE.CylinderGeometry(0.065, 0.085, 2.65, 6), signPostMat, 0.02, false);
+    post.position.set(side * (panelW / 2 + 0.02), 1.325, 0.02);
+    g.add(post);
+  });
 
   g.position.set(x, baseY, z);
   g.rotation.y = yaw;
   scene.add(g);
-  registerDestructible(g, x, baseY, z, 0.55, 'small', 15, 'Road sign');
+  registerDestructible(g, x, baseY, z, Math.max(0.55, panelW * 0.5), 'small', 15, 'Road sign'); // palen staan aan de randen
+  // voor en achter het bord geen wilde bomen of struiken (anders kan het bos de tekst verstoppen)
+  [-1, 1].forEach((side) => clearPaths.push({ x: x + Math.sin(yaw) * side * 3, z: z + Math.cos(yaw) * side * 3, r: Math.max(3, panelW * 0.5 + 1.5) }));
 }
 
 function buildRoadSigns() {
@@ -105,7 +212,8 @@ function buildRoadSigns() {
     entering.z + entering.nz * enterOutSign * 6.8,
     getTerrainHeight(entering.x + entering.nx * enterOutSign * 6.8, entering.z + entering.nz * enterOutSign * 6.8),
     Math.atan2(entering.tx, entering.tz),
-    ['PINEWOOD CREEK', 'Welcome!']
+    ['PINEWOOD CREEK', 'Welcome!'],
+    'route'
   );
 
   const leaving = sampleCurvePoint(lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, 0.585);
@@ -115,7 +223,8 @@ function buildRoadSigns() {
     leaving.z + leaving.nz * leaveOutSign * 6.8,
     getTerrainHeight(leaving.x + leaving.nx * leaveOutSign * 6.8, leaving.z + leaving.nz * leaveOutSign * 6.8),
     Math.atan2(-leaving.tx, -leaving.tz),
-    ['GOODBYE', 'Pinewood Creek']
+    ['GOODBYE', 'Pinewood Creek'],
+    'route'
   );
 
   const valleyStart = sampleCurvePoint(valleyCurve, getValleyBaseElev, getValleyBridgeAtU, 0.095);
@@ -125,7 +234,8 @@ function buildRoadSigns() {
     valleyStart.z + valleyStart.nz * vOutSign * 6.8,
     getTerrainHeight(valleyStart.x + valleyStart.nx * vOutSign * 6.8, valleyStart.z + valleyStart.nz * vOutSign * 6.8),
     Math.atan2(valleyStart.tx, valleyStart.tz),
-    ['VALLEY ROAD']
+    ['VALLEY ROAD'],
+    'route'
   );
 
   ruralLots.filter((l) => l.type === 'farm').forEach((farmLot) => {
@@ -133,7 +243,7 @@ function buildRoadSigns() {
     const t = Math.min(0.35, 9 / Math.hypot(farmLot.x - farmLot.roadX, farmLot.z - farmLot.roadZ));
     const signX = farmLot.roadX + (farmLot.x - farmLot.roadX) * t - Math.cos(farmLot.yaw) * 5.8;
     const signZ = farmLot.roadZ + (farmLot.z - farmLot.roadZ) * t + Math.sin(farmLot.yaw) * 5.8;
-    createRoadSign(signX, signZ, getTerrainHeight(signX, signZ), farmLot.yaw, [farmLot.name ?? 'FARM']);
+    createRoadSign(signX, signZ, getTerrainHeight(signX, signZ), farmLot.yaw, [farmLot.name ?? 'FARM'], 'attraction');
   });
 }
 buildRoadSigns();

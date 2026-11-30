@@ -8,6 +8,8 @@ import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible } from '../physics/demolition.js';
 import { tagMap } from '../core/map-tags.js';
+import { fitText, signTexture } from '../core/sign-text.js';
+import { logoSignTexture } from '../core/logos.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
@@ -274,66 +276,13 @@ export function buildRoadsideDiner() {
 
 // ---- Bouwstenen voor het fastfoodplein ----
 export function makeBurgerLogoTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#d62839';
-  ctx.fillRect(0, 0, 512, 256);
-  // Burgericoon
-  ctx.fillStyle = '#ffd23f';
-  ctx.beginPath();
-  ctx.arc(110, 128, 86, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e0a04a';
-  ctx.beginPath();
-  ctx.ellipse(110, 108, 56, 30, 0, Math.PI, 0);
-  ctx.fill();
-  ctx.fillStyle = '#6cc04a';
-  ctx.fillRect(54, 112, 112, 10);
-  ctx.fillStyle = '#5a3220';
-  ctx.fillRect(56, 122, 108, 16);
-  ctx.fillStyle = '#e0a04a';
-  ctx.fillRect(58, 140, 104, 16);
-  // Naam
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 64px system-ui, sans-serif';
-  ctx.fillText('PINE', 216, 96);
-  ctx.fillText('BURGER', 216, 160);
-  ctx.fillStyle = '#ffd23f';
-  ctx.font = 'bold 26px system-ui, sans-serif';
-  ctx.fillText('DRIVE THRU · 24/7', 218, 216);
-  const tex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  // gekozen logo (core/logos.js) met de naam ernaast; zelfde maat als het bord op de zuil
+  return logoSignTexture('burger', { lines: ['PINE', 'BURGER'], worldW: 6.1, worldH: 2.95, bg: '#d62839', fg: '#ffffff' });
 }
 
 export function makeCoffeeLogoTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#f6f2ea';
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = '#1f6b45';
-  ctx.beginPath();
-  ctx.arc(128, 128, 120, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(84, 88, 70, 72);
-  ctx.beginPath();
-  ctx.arc(164, 120, 18, -Math.PI / 2, Math.PI / 2);
-  ctx.lineWidth = 9;
-  ctx.strokeStyle = '#ffffff';
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.font = '900 30px system-ui, sans-serif';
-  ctx.fillText('PINE COFFEE', 128, 200);
-  const tex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  // gekozen logo (core/logos.js), rond bord: het volledige logo met de naam erin
+  return logoSignTexture('coffee', { worldW: 2.6, worldH: 2.6, bg: '#f6f2ea', fit: 0.7 });
 }
 
 export function createBurgerRestaurant__build() {
@@ -526,18 +475,21 @@ export function buildCoffeeStop() {
   };
   [[-7.2, -5.5, 0x2f7a4e], [-7.2, -1.5, 0xf6f2ea]].forEach(([lx, lz, c]) => placeTable(lx, lz, c));
 
-  // Twee parkeervakjes (standaardmaat) links aan de voorkant van het plein; je parkeert met de neus naar de weg
+  // Drie parkeervakjes (standaardmaat) links aan de voorkant van het plein (x -8,8..-1,0; de inrit begint pas bij
+  // x 0,2); je parkeert met de neus naar de weg
   // (inrijden, voor de kiosk langs draaien en dan vooruit het vak in): de stootranden liggen aan de wegkant
   const BAY_Z = 5.6; // vakken z 3,3..7,9; daarachter een rijstrook van ~4 m voor de kiosk
   const stripeGeo = new THREE.PlaneGeometry(0.16, PARK_BAY_D);
-  for (let k = 0; k <= 2; k++) {
+  const BAYS = 3;
+  const BAY_X0 = -8.8;
+  for (let k = 0; k <= BAYS; k++) {
     const stripe = new THREE.Mesh(stripeGeo, storeLineMat);
     stripe.rotation.x = -Math.PI * 0.5;
-    stripe.position.set(-7.8 + k * PARK_BAY_W, 0.02, BAY_Z);
+    stripe.position.set(BAY_X0 + k * PARK_BAY_W, 0.02, BAY_Z);
     g.add(stripe);
-    if (k < 2) {
+    if (k < BAYS) {
       const stop = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), wheelStopMat);
-      stop.position.set(-7.8 + (k + 0.5) * PARK_BAY_W, 0.05, BAY_Z + PARK_BAY_D * 0.5 - 0.45);
+      stop.position.set(BAY_X0 + (k + 0.5) * PARK_BAY_W, 0.05, BAY_Z + PARK_BAY_D * 0.5 - 0.45);
       g.add(stop);
       markBay(stop, BAY_Z);
     }

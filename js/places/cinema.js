@@ -8,6 +8,7 @@ import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders } from '../physics/demolition.js';
 import { tagMap } from '../core/map-tags.js';
+import { fitText, fitSize, fitLines, signTexture } from '../core/sign-text.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
@@ -17,42 +18,30 @@ const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOff
 // =========================================================
 export function makeMarqueeTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 128;
+  canvas.width = 1024;
+  canvas.height = 132; // 11,6 x 1,5 m
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff6dc';
-  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillRect(0, 0, 1024, 132);
   ctx.fillStyle = '#8c2335';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = 'bold 26px system-ui, sans-serif';
-  ctx.fillText('NOW SHOWING', 256, 24);
-  ctx.font = '900 44px system-ui, sans-serif';
-  ctx.fillText('DRIFT KINGS', 256, 66);
-  ctx.font = 'bold 24px system-ui, sans-serif';
-  ctx.fillText('& PINEWOOD NIGHTS', 256, 104);
-  const tex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  fitLines(ctx, ['NOW SHOWING', 'DRIFT KINGS'], 16, 6, 992, 120, [0.75, 1.25], [{ weight: 800, role: 'sub' }, { role: 'name' }]);
+  return signTexture(canvas);
 }
 
 export function makeBladeTexture() {
   const canvas = document.createElement('canvas');
-  canvas.width = 96;
+  canvas.width = 121; // 1,35 x 5,7 m
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#f4b41a';
-  ctx.fillRect(0, 0, 96, 512);
+  ctx.fillRect(0, 0, 121, 512);
   ctx.fillStyle = '#8c2335';
-  ctx.fillRect(8, 8, 80, 496);
+  ctx.fillRect(8, 8, 105, 496);
   ctx.fillStyle = '#fff6dc';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 62px system-ui, sans-serif';
-  'CINEMA'.split('').forEach((ch, i) => ctx.fillText(ch, 48, 52 + i * 82));
-  const tex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  // letters onder elkaar, allemaal even groot (de breedste letter bepaalt de maat)
+  const px = Math.min(...'CINEMA'.split('').map((ch) => fitSize(ctx, ch, 100, 82)));
+  'CINEMA'.split('').forEach((ch, i) => fitText(ctx, ch, 60.5, 52 + i * 82, 100, 82, { maxPx: px }));
+  return signTexture(canvas);
 }
 
 export function makePosterTexture(bg, fg, title) {
@@ -64,15 +53,15 @@ export function makePosterTexture(bg, fg, title) {
   ctx.fillRect(0, 0, 128, 192);
   ctx.fillStyle = fg;
   ctx.beginPath();
-  ctx.arc(64, 78, 36, 0, Math.PI * 2);
+  ctx.arc(64, 62, 34, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#fff6dc';
-  ctx.textAlign = 'center';
-  ctx.font = '900 20px system-ui, sans-serif';
-  ctx.fillText(title, 64, 160);
-  const tex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  // titel op twee regels (een woord per regel): zo blijft hij groot genoeg om te lezen
+  const words = String(title).split(' ');
+  const two = words.length > 1 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : words;
+  const px = Math.min(...two.map((wd) => fitSize(ctx, wd, 124, 34)));
+  two.forEach((wd, i) => fitText(ctx, wd, 64, 132 + i * 32, 124, 34, { maxPx: px }));
+  return signTexture(canvas);
 }
 
 export const cinemaWallMat = makeToonMat(0x8c2335);

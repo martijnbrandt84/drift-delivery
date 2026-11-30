@@ -46,6 +46,7 @@ import { airfieldLights, flight, planeObject } from './vehicles/flight.js';
 // spel: speler, besturing, verkeer, politie, sfeer, camera en HUD (geen opbouw bij import)
 import { game, carState } from './player/state.js';
 import { purgeObstructingWildProps } from './world/clearing.js';
+import { placeRoadSigns } from './world/scenery.js';
 import { teleportToTown } from './player/respawn.js';
 import { initControls, updateSwitchPrompt, updateHonkRings } from './player/controls.js';
 import { updatePlayerDriving } from './player/driving.js';
@@ -63,6 +64,7 @@ import { ensureBaked as bakeMap } from './core/minimap.js';
 import { houseWindows, nightLampHalos, dinerNightLights } from './places/town.js';
 
 // ---------- opstart (na het opbouwen van de wereld) ----------
+placeRoadSigns(); // wegwijzers op vaste afstand van de weg, vrij van hekken en gebouwen
 purgeObstructingWildProps();
 game.playerVeh = buildWoodyWagonMesh();
 scene.add(game.playerVeh.root);

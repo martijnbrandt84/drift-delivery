@@ -15,6 +15,7 @@ import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from '../world/isl
 import { tagMap } from '../core/map-tags.js';
 import { createLogPile } from '../physics/log-piles.js';
 import { markDynamic } from '../core/static.js';
+import { fitText, signCanvas, signTexture } from '../core/sign-text.js';
 
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
@@ -60,7 +61,7 @@ function lotFrame(lot) {
   return { g, toWorld, collide };
 }
 
-function entranceSign(lot, lines) {
+function entranceSign(lot, lines, kind) {
   const ax = Math.cos(lot.yaw);
   const az = -Math.sin(lot.yaw);
   const tx = lot.x - lot.roadX;
@@ -68,7 +69,7 @@ function entranceSign(lot, lines) {
   const tl = Math.hypot(tx, tz) || 1;
   const sx = lot.roadX + ax * 6.5 + (tx / tl) * 3.5;
   const sz = lot.roadZ + az * 6.5 + (tz / tl) * 3.5;
-  createRoadSign(sx, sz, getTerrainHeight(sx, sz), lot.yaw, lines);
+  createRoadSign(sx, sz, getTerrainHeight(sx, sz), lot.yaw, lines, kind);
 }
 
 function smallCabin(w, h, d, wallMat, roofMat) {
@@ -203,10 +204,10 @@ function motelSignTexture(lines, bg = '#1d2733', border = '#f4c430', w = 512, h 
   ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, w - ctx.lineWidth * 2, h - ctx.lineWidth * 2);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  // [tekst, kleur, grootste lettergrootte, midden y]: zo groot als past binnen de rand
   lines.forEach(([text, color, size, y]) => {
     ctx.fillStyle = color;
-    ctx.font = `900 ${size}px system-ui, sans-serif`;
-    ctx.fillText(text, w / 2, y);
+    fitText(ctx, text, w / 2, y, w - ctx.lineWidth * 4, size * 1.18, { maxPx: size });
   });
   const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
   tex.needsUpdate = true;
@@ -265,12 +266,6 @@ function buildMotel(lot) {
       if (!alongX) win.rotation.y = Math.PI / 2;
       building.add(win);
       houseWindows.push({ mesh: win, timer: Math.random() * 10 });
-      // Kamernummer
-      const tex = motelSignTexture([[String(firstNo + k), '#3a2a12', 170, 135]], '#d8b65a', '#8a6a2a');
-      const num = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.25), new THREE.MeshBasicMaterial({ map: tex, ...SIGN_MAT_OPTS }));
-      num.position.set(door.position.x + (alongX ? 0 : 0.06), 2.5, door.position.z + (alongX ? 0.06 : 0));
-      if (!alongX) num.rotation.y = Math.PI / 2;
-      building.add(num);
       // Posten van de galerij
       const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.14, h - 0.1, 0.14), trimMat), 0.02);
       post.position.set(alongX ? x0 + (k + 1) * (len / rooms) - 0.1 : x0 + 2.1, h / 2 + 0.1, alongX ? z0 + 2.1 : z0 + (k + 1) * (len / rooms) - 0.1);
@@ -426,7 +421,7 @@ function buildMotel(lot) {
     });
   }
 
-  entranceSign(lot, ['MOTEL', 'North Beach']);
+  // geen wegwijzer bij de ingang: het MOTEL-bord aan de weg zegt het al
 }
 
 // ---------------------------------------------------------
@@ -529,7 +524,7 @@ function buildSawmill(lot) {
   scene.add(truck.root);
   parkedCars.push(truck);
 
-  entranceSign(lot, ['TIMBER MILL', 'Sawmill']);
+  entranceSign(lot, ['TIMBER MILL', 'Sawmill'], 'route');
 
   // De zagerij ligt in het bos: een open houtplaats met bos achter en opzij (luchtig vlak bij de loodsen),
   // de kant van de weg open
@@ -561,38 +556,24 @@ function makeFairSignTexture() {
   ctx.strokeStyle = '#ffd23f';
   ctx.lineWidth = 16;
   ctx.strokeRect(12, 12, 1000, 232);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 128px system-ui, sans-serif';
   ctx.lineWidth = 14;
   ctx.strokeStyle = '#5a0f1c';
-  ctx.strokeText('PINEWOOD FAIR', 512, 122);
   ctx.fillStyle = '#fffaf0';
-  ctx.fillText('PINEWOOD FAIR', 512, 122);
-  ctx.font = 'bold 34px system-ui, sans-serif';
+  fitText(ctx, 'PINEWOOD FAIR', 512, 112, 1024 - 56, 168, { stroke: true });
   ctx.fillStyle = '#ffd23f';
-  ctx.fillText('★ RIDES · GAMES · FOOD ★', 512, 214);
-  const tex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace });
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  return tex;
+  fitText(ctx, 'RIDES · GAMES · FOOD', 512, 206, 760, 52, { weight: 800, role: 'sub' });
+  return signTexture(canvas, 4);
 }
 
-function makeStandSignTexture(text, bg, fg) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 64;
+// bord van worldW x worldH meter (canvas in dezelfde verhouding), naam zo groot als past
+function makeStandSignTexture(text, bg, fg, worldW, worldH) {
+  const canvas = signCanvas(worldW, worldH, 512);
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = fg;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '900 38px system-ui, sans-serif';
-  ctx.fillText(text, 128, 34);
-  const tex = Object.assign(new THREE.CanvasTexture(canvas), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
+  fitText(ctx, text, canvas.width / 2, canvas.height / 2, canvas.width, canvas.height);
+  return signTexture(canvas);
 }
 
 // Grote rood-witte circustent
@@ -642,7 +623,7 @@ function createBumperCars__build() {
   const roof = createOutlinedMesh(new THREE.BoxGeometry(10.6, 0.5, 8.6), makeToonMat(0xd94e3a), 0.04);
   roof.position.y = 3.9;
   g.add(roof);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.1), new THREE.MeshBasicMaterial({ map: makeStandSignTexture('BUMPER CARS', '#ffd23f', '#b8243a'), ...SIGN_MAT_OPTS }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.1), new THREE.MeshBasicMaterial({ map: makeStandSignTexture('BUMPER CARS', '#ffd23f', '#b8243a', 5.6, 1.1), ...SIGN_MAT_OPTS }));
   sign.position.set(0, 4.7, 4.32);
   g.add(sign);
   const signBack = createOutlinedMesh(new THREE.BoxGeometry(5.8, 1.3, 0.15), makeToonMat(0xffd23f), 0.025, false);
@@ -676,7 +657,7 @@ function createFoodStand__build(kind, colorOverride = null) {
     hotdog: { col: 0xe0a030, label: 'HOT DOGS' }
   }[kind];
   const g = createFairBooth(colorOverride ?? cfg.col);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.8), new THREE.MeshBasicMaterial({ map: makeStandSignTexture(cfg.label, '#fffaf0', '#b8243a'), ...SIGN_MAT_OPTS }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.8), new THREE.MeshBasicMaterial({ map: makeStandSignTexture(cfg.label, '#fffaf0', '#b8243a', 3.4, 0.8), ...SIGN_MAT_OPTS }));
   sign.position.set(0, 3.35, 1.26);
   g.add(sign);
   const prop = new THREE.Group();
@@ -1036,13 +1017,13 @@ function buildFair(lot) {
     }
   }
 
-  entranceSign(lot, ['PINEWOOD FAIR', 'Funfair']);
+  // geen wegwijzer bij de ingang: de toegangspoort met PINEWOOD FAIR zegt het al
 }
 
 // Spelletjeskraam: ringwerpen met flessen op de toonbank
 function createGameStand__build() {
   const g = createFairBooth(0xd94e3a);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.8), new THREE.MeshBasicMaterial({ map: makeStandSignTexture('RING TOSS', '#fffaf0', '#b8243a'), ...SIGN_MAT_OPTS }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.8), new THREE.MeshBasicMaterial({ map: makeStandSignTexture('RING TOSS', '#fffaf0', '#b8243a', 3.4, 0.8), ...SIGN_MAT_OPTS }));
   sign.position.set(0, 3.35, 1.26);
   g.add(sign);
   const bottleMat = makeToonMat(0x3f9f6a);
