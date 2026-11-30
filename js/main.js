@@ -796,7 +796,9 @@ function animate() {
   if (surfNow.inShallowWater) fwdSpeed *= Math.max(0, 1 - 1.65 * dt);
   if (surfNow.inDeepWater) fwdSpeed *= Math.max(0, 1 - 3.4 * dt);
 
-  fwdSpeed = THREE.MathUtils.clamp(fwdSpeed, -16, currentTopSpeed);
+  // achteruit hooguit 40% van de topsnelheid van het voertuig (en niet sneller dan 16): een tractor kruipt dus
+  // ook achteruit, een auto rijdt achteruit zoals nu
+  fwdSpeed = THREE.MathUtils.clamp(fwdSpeed, -Math.min(16, vStats.maxSpeed * 0.4), currentTopSpeed);
 
   const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
   carState.steerVisual = THREE.MathUtils.lerp(carState.steerVisual, steerInput * 0.52, 12 * dt);

@@ -46,10 +46,10 @@ const stemMat = makeToonMat(0x5b6b2e);
 const PUMPKIN_COLORS = [0xf08a24, 0xe8741c, 0xf2a33a, 0xd9661a, 0xf5c04a].map((c) => new THREE.Color(c));
 
 const pumpkinSpots = [];
-function addPumpkin(x, z, scale = 1, y = null) {
+function addPumpkin(x, z, scale = 1, y = null, hitR = null) {
   const { marginDist } = getClosestNetworkRoad(x, z);
   if (marginDist < 0.8) return;
-  pumpkinSpots.push({ x, z, y: y ?? getTerrainHeight(x, z), scale, rot: Math.random() * Math.PI * 2 });
+  pumpkinSpots.push({ x, z, y: y ?? getTerrainHeight(x, z), scale, rot: Math.random() * Math.PI * 2, hitR });
 }
 
 // Pompoenen bij de voordeur van elk huis, de villa en de diner
@@ -88,7 +88,7 @@ ruralLots.forEach((lot) => {
 // Pompoenveld op de plek die de boerderij ervoor heeft ingericht: pompoenen liggen op de rijen ranken
 // (de omgeploegde grond en de ranken maakt farm.js; hier alleen de pompoenen)
 Object.values(farmDecor).forEach(({ pumpkinExtras }) => {
-  (pumpkinExtras || []).forEach((p) => addPumpkin(p.x, p.z, p.scale, p.y));
+  (pumpkinExtras || []).forEach((p) => addPumpkin(p.x, p.z, p.scale, p.y, p.hitR));
 });
 Object.values(farmDecor).forEach(({ lot: farm, pumpkinRows }) => {
   if (!pumpkinRows) return;
@@ -101,7 +101,7 @@ Object.values(farmDecor).forEach(({ lot: farm, pumpkinRows }) => {
   });
 });
 // Het seizoensplein van het tuincentrum: pompoenen op hooibalen
-gardenPumpkinSpots.forEach((p) => addPumpkin(p.x, p.z, p.scale, p.y));
+gardenPumpkinSpots.forEach((p) => addPumpkin(p.x, p.z, p.scale, p.y, p.hitR));
 
 if (pumpkinSpots.length) {
   const n = pumpkinSpots.length;
@@ -131,7 +131,7 @@ if (pumpkinSpots.length) {
   pumpkinSpots.forEach((p, i) => {
     registerInstancedDestructible(
       [{ mesh: body, index: i }, { mesh: outline, index: i }, { mesh: stems, index: i }],
-      p.x, p.y - 0.05, p.z, p.rot, p.scale, 0.5 * p.scale + 0.15, 'small', 4, 'Pumpkin'
+      p.x, p.y - 0.05, p.z, p.rot, p.scale, p.hitR ?? 0.5 * p.scale + 0.15, 'small', 4, 'Pumpkin'
     );
     destructibles[destructibles.length - 1].season = 'autumn';
   });

@@ -430,9 +430,9 @@ function buildGardenCenter() {
   const crateMat = makeToonMat(0x9a6a3e);
   const hayMat = makeToonMat(0xd9ac4e);
   const toW = (lx, lz) => toWorld(lx, lz);
-  const addPumpkinAt = (lx, lz, y, sc) => {
+  const addPumpkinAt = (lx, lz, y, sc, hitR) => {
     const p = toW(lx, lz);
-    gardenPumpkinSpots.push({ x: p.x, z: p.z, y: surfaceY + y, scale: sc });
+    gardenPumpkinSpots.push({ x: p.x, z: p.z, y: surfaceY + y, scale: sc, hitR });
   };
   // getrapte uitstalling (drie treden) achteraan, in drie losse delen van 3 m die je om kunt rijden.
   // In de winter staan er kleine kerstboompjes op (die horen bij het deel en vliegen dus mee).
@@ -484,10 +484,12 @@ function buildGardenCenter() {
       wheel.position.set(ox, 0.4, oz);
       wagon.add(wheel);
     });
-    wagon.position.set(WAGON.x, 0, WAGON.z);
-    wagon.rotation.y = WAGON.rot;
-    g.add(wagon);
-    collide(WAGON.x, WAGON.z, 1.4);
+    // los in de wereld (niet in het vaste plein), zodat je hem omver kunt rijden
+    const wp = toWorld(WAGON.x, WAGON.z);
+    wagon.position.set(wp.x, surfaceY, wp.z);
+    wagon.rotation.y = lot.yaw + WAGON.rot;
+    scene.add(wagon);
+    registerDestructible(wagon, wp.x, surfaceY, wp.z, 1.4, 'small', 6, 'Wagon');
   }
   const onWagon = (ox, oz) => {
     const c2 = Math.cos(WAGON.rot);
@@ -531,8 +533,10 @@ function buildGardenCenter() {
     for (let x = 17.2; x <= 24.9; x += 0.95) addPumpkinAt(x + (Math.random() - 0.5) * 0.12, 0.2 + depth - 0.45, top, 0.62 + Math.random() * 0.25);
   });
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-    const [px, pz] = onWagon(-0.85 + i * 0.85, -0.35 + j * 0.7);
-    addPumpkinAt(px, pz, 0.9, 0.75 + Math.random() * 0.2);
+    const ox = -0.85 + i * 0.85, oz = -0.35 + j * 0.7;
+    const [px, pz] = onWagon(ox, oz);
+    // raakbereik = wagen + afstand tot het midden: wie de wagen raakt, raakt ook de pompoenen erop (die vliegen mee)
+    addPumpkinAt(px, pz, 0.9, 0.75 + Math.random() * 0.2, 1.4 + Math.hypot(ox, oz));
   }
   [[18.2, 6.6, 0.3], [21.0, 6.4, -0.2], [24.6, 7.0, 0.15]].forEach(([bx, bz, rot]) => {
     // losse hooibaal die je in de herfst om kunt rijden

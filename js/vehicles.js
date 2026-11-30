@@ -155,6 +155,125 @@ export function buildFamilyCarMesh(style = 'sedan', paintHex = 0x6fb7a8, name = 
   return pwCar(style, paintHex, name, twoTone);
 }
 
+// ---------- Kajak en fiets (bagage op en aan auto's) ----------
+const accDarkMat = makeToonMat(0x1d1d22);
+const accCockpitMat = makeToonMat(0x15151a);
+const accSteelMat = makeToonMat(0x9aa1a8);
+const accTireMat = makeToonMat(0x222226);
+const accSaddleMat = makeToonMat(0x2a2422);
+// Kajak: spitse punten voor en achter die iets omhoog lopen, een plattere bovenkant met een ovale kuip en een
+// opstaande rand eromheen. Ligt in de lengte langs z, onderkant op y = 0.
+function buildKayak(len, color, w = 0.5, h = 0.24) {
+  const g = new THREE.Group();
+  const pts = [];
+  const N = 16;
+  for (let i = 0; i <= N; i++) {
+    const tt = i / N;
+    pts.push(new THREE.Vector2(Math.max(0.0001, Math.pow(Math.sin(Math.PI * tt), 0.55)), (tt - 0.5) * len));
+  }
+  const geo = new THREE.LatheGeometry(pts, 12);
+  geo.rotateX(Math.PI / 2); // lengte langs z
+  geo.scale(w / 2, h / 2, 1);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = (2 * p.getZ(i)) / len;
+    // bovenkant iets platter, onderkant rond; de punten lopen omhoog
+    if (p.getY(i) > 0) p.setY(i, p.getY(i) * 0.7);
+    p.setY(i, p.getY(i) + h * 0.55 * Math.pow(Math.abs(u), 4));
+  }
+  geo.computeVertexNormals();
+  geo.translate(0, h / 2, 0);
+  g.add(createOutlinedMesh(geo, makeToonMat(color), 0.02, false));
+  // kuip: donker ovaal met een opstaande rand
+  const deckY = h / 2 + (h / 2) * 0.7;
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.03, 18), accCockpitMat);
+  hole.scale.set(w * 0.3, 1, len * 0.14);
+  hole.position.set(0, deckY - 0.005, -len * 0.04);
+  g.add(hole);
+  const rimGeo = new THREE.TorusGeometry(1, 0.11, 5, 20);
+  rimGeo.rotateX(Math.PI / 2);
+  const rim = createOutlinedMesh(rimGeo, accDarkMat, 0.008, false);
+  rim.scale.set(w * 0.33, 0.25, len * 0.15);
+  rim.position.set(0, deckY + 0.012, -len * 0.04);
+  g.add(rim);
+  return g;
+}
+// spanband over de kajak heen (op lengtepositie z van de kajak)
+function kayakStrap(len, w, h, z) {
+  const tt = 0.5 + z / len;
+  const r = Math.pow(Math.sin(Math.PI * tt), 0.55);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w * r + 0.06, 0.025, 0.05), accDarkMat);
+  m.position.set(0, h / 2 + (h / 2) * 0.7 * r + 0.01, z);
+  return m;
+}
+// buisje tussen twee punten
+function accTube(a, b, r, mat) {
+  const d = new THREE.Vector3().subVectors(b, a);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), mat);
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return m;
+}
+// Fiets in het x/y-vlak: achterwiel op x = -0.45, voorwiel op x = +0.45, assen op y = 0
+function buildBike(color) {
+  const g = new THREE.Group();
+  const frameMat = makeToonMat(color);
+  const R = 0.31;
+  const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+  [-0.45, 0.45].forEach((wx) => {
+    const tire = createOutlinedMesh(new THREE.TorusGeometry(R, 0.04, 6, 20), accTireMat, 0.01, false);
+    tire.position.x = wx;
+    g.add(tire);
+    const rimRing = new THREE.Mesh(new THREE.TorusGeometry(R - 0.045, 0.012, 4, 20), accSteelMat);
+    rimRing.position.x = wx;
+    g.add(rimRing);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI;
+      const sr = R - 0.05;
+      g.add(accTube(V(wx - Math.cos(a) * sr, -Math.sin(a) * sr), V(wx + Math.cos(a) * sr, Math.sin(a) * sr), 0.006, accSteelMat));
+    }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.08, 8), accSteelMat);
+    hub.rotation.x = Math.PI / 2;
+    hub.position.x = wx;
+    g.add(hub);
+  });
+  // frame: de klassieke ruit (achtervork, zitbuis, bovenbuis, onderbuis) en de voorvork
+  const rear = V(-0.45, 0), bb = V(-0.06, -0.03), seatTop = V(-0.17, 0.4), headTop = V(0.29, 0.4), headBot = V(0.32, 0.27), front = V(0.45, 0);
+  [[rear, bb, 0.018], [rear, seatTop, 0.016], [bb, seatTop, 0.024], [seatTop, headTop, 0.022], [bb, headBot, 0.026], [headBot, headTop, 0.028]]
+    .forEach(([a, b2, r]) => g.add(accTube(a, b2, r, frameMat)));
+  g.add(accTube(headBot, front, 0.016, accSteelMat));
+  // zadel, stuur en trapper
+  g.add(accTube(seatTop, V(-0.19, 0.47), 0.012, accSteelMat));
+  const saddle = createOutlinedMesh(new THREE.BoxGeometry(0.2, 0.04, 0.09), accSaddleMat, 0.008, false);
+  saddle.position.set(-0.19, 0.49, 0);
+  g.add(saddle);
+  g.add(accTube(headTop, V(0.27, 0.5), 0.014, accSteelMat));
+  g.add(accTube(V(0.27, 0.5, -0.22), V(0.27, 0.5, 0.22), 0.013, accSteelMat));
+  [-0.22, 0.22].forEach((z) => g.add(accTube(V(0.27, 0.5, z), V(0.27, 0.5, z + Math.sign(z) * 0.07), 0.02, accDarkMat)));
+  const crank = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 10), accSteelMat);
+  crank.rotation.x = Math.PI / 2;
+  crank.position.set(-0.06, -0.03, 0.04);
+  g.add(crank);
+  g.add(accTube(V(-0.06, -0.03, 0.06), V(0.02, -0.14, 0.06), 0.012, accDarkMat));
+  return g;
+}
+// drager aan de trekhaak met een fiets erop (dwars achter de achterklep)
+function attachRearBike(body, half, color) {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const z0 = -half;
+  // haak onder de bumper, mast omhoog en twee draagarmen naar achteren
+  body.add(accTube(V(0, 0.42, z0 + 0.1), V(0, 0.42, z0 - 0.28), 0.035, accDarkMat));
+  body.add(accTube(V(0, 0.42, z0 - 0.28), V(0, 1.12, z0 - 0.28), 0.032, accDarkMat));
+  [-0.22, 0.22].forEach((x) => body.add(accTube(V(x, 1.1, z0 - 0.28), V(x, 1.1, z0 - 0.52), 0.022, accDarkMat)));
+  body.add(accTube(V(-0.24, 1.1, z0 - 0.28), V(0.24, 1.1, z0 - 0.28), 0.025, accDarkMat));
+  const bike = buildBike(color);
+  // de bovenbuis (y ~0.4 in de fiets) hangt in de draagarmen
+  bike.position.set(0.05, 1.1 - 0.4 + 0.03, z0 - 0.46);
+  body.add(bike);
+}
+const KAYAK_COLORS = [0xe0783a, 0xf2c230, 0xd8362f, 0x3fa7a0, 0x4f8fd0];
+const BIKE_COLORS = [0x2f8f7a, 0xd8362f, 0x3a6fc4, 0xf2c230, 0x2b2d31];
+
 export function buildWoodyWagonMesh() {
   // De Woody Wagon, vormgegeven met dezelfde zorg als de racewagen: een klassieke houten stationwagen met een
   // ronde neus en spatborden, een rechtopstaande voorruit, een lang dak tot de achterklep, een rode onderkant,
@@ -257,19 +376,12 @@ export function buildWoodyWagonMesh() {
     body.add(slat);
   });
 
-  // Surfplank op het imperiaal (buiten de winter) met een sjorband
+  // Kajak op het imperiaal (buiten de winter), vastgesjord boven de twee dwarsbalken
   const board = new THREE.Group();
-  const boardMesh = createOutlinedMesh(new THREE.CapsuleGeometry(0.22, 1.9, 4, 10), makeToonMat(0x6fb7a8), 0.02, false);
-  boardMesh.rotation.x = Math.PI / 2;
-  boardMesh.scale.set(1, 1, 0.22);
-  board.add(boardMesh);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 2.1), makeToonMat(0xf4f1ea));
-  stripe.position.y = 0.03;
-  board.add(stripe);
-  const strap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.06), dark);
-  strap.position.set(0, 0.04, -0.2);
-  board.add(strap);
-  board.position.set(0.15, 2.14, -0.6);
+  const KL = 3.0;
+  board.add(buildKayak(KL, 0xf2c230));
+  [-0.6, 0.6].forEach((z) => board.add(kayakStrap(KL, 0.5, 0.24, z)));
+  board.position.set(0.1, 2.09, -0.6);
   body.add(board);
   deciduousFoliageObjects.push(board); // in de winter weg (dan staat de kerstboom erop)
   pwWipers(body, 1.12, 0.76, -0.42, 0.44, 0.64);
@@ -1023,12 +1135,13 @@ function pwCarAccessory(body, D, half) {
     box.position.set(0, D.roofY + 0.2, D.roofZ);
     body.add(box);
   } else if (r < 0.24) {
-    // kajak
+    // kajak op twee dwarsdragers, vastgesjord
     rack();
-    const kayak = createOutlinedMesh(new THREE.CapsuleGeometry(0.22, D.roofL + 0.9, 4, 10), makeToonMat(0xe0783a), 0.02, false);
-    kayak.rotation.x = Math.PI / 2;
-    kayak.scale.set(1, 1, 0.5);
-    kayak.position.set(0.25, D.roofY + 0.18, D.roofZ);
+    const KL = D.roofL + 1.0;
+    [-1, 1].forEach((s) => pwBox(body, pwDark, 1.4, 0.05, 0.07, 0, D.roofY + 0.1, D.roofZ + s * D.roofL * 0.3));
+    const kayak = buildKayak(KL, KAYAK_COLORS[Math.floor(Math.random() * KAYAK_COLORS.length)]);
+    [-1, 1].forEach((s) => kayak.add(kayakStrap(KL, 0.5, 0.24, s * D.roofL * 0.3)));
+    kayak.position.set(0.15, D.roofY + 0.125, D.roofZ);
     body.add(kayak);
   } else if (r < 0.34) {
     // koffers onder een spanband
@@ -1036,21 +1149,8 @@ function pwCarAccessory(body, D, half) {
     [[-0.3, 0x7a2f3a], [0.3, 0x2f4a6d]].forEach(([x, c]) => pwBox(body, makeToonMat(c), 0.5, 0.3, 0.7, x, D.roofY + 0.21, D.roofZ, 0.015));
     pwBox(body, pwDark, 1.2, 0.03, 0.06, 0, D.roofY + 0.37, D.roofZ);
   } else if (r < 0.44) {
-    // fiets achterop
-    const bike = new THREE.Group();
-    [-0.4, 0.4].forEach((x) => {
-      const w = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 5, 14), pwDark);
-      w.rotation.y = Math.PI / 2;
-      w.position.set(x, 0, 0);
-      bike.add(w);
-    });
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.05, 0.05), makeToonMat(0x2f8f7a));
-    frame.position.y = 0.2;
-    bike.add(frame);
-    bike.rotation.y = Math.PI / 2;
-    bike.position.set(0, 0.95, -half - 0.3);
-    body.add(bike);
-    pwBox(body, pwDark, 0.5, 0.05, 0.3, 0, 0.62, -half - 0.15);
+    // fiets op een drager aan de trekhaak
+    attachRearBike(body, half, BIKE_COLORS[Math.floor(Math.random() * BIKE_COLORS.length)]);
 
   }
 }

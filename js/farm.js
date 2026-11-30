@@ -1013,11 +1013,12 @@ function buildFarm(farmLot) {
       wagon.position.set(w.x, wy, w.z);
       wagon.rotation.y = yaw + 0.15;
       scene.add(wagon);
-      hardColliders.push({ x: w.x, z: w.z, r: 1.4 });
-      // pompoenen op de wagen
+      registerDestructible(wagon, w.x, wy, w.z, 1.4, 'small', 6, 'Wagon');
+      // pompoenen op de wagen (raakbereik zo groot dat ze meevliegen als je de wagen raakt)
       for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-        const q = toWorld(wx - 0.4 + i * 0.8, wz - 0.4 + j * 0.9);
-        pumpkinExtras.push({ x: q.x, z: q.z, y: wy + 0.94, scale: 0.8 + Math.random() * 0.25 });
+        const ox = -0.4 + i * 0.8, oz = -0.4 + j * 0.9;
+        const q = toWorld(wx + ox, wz + oz);
+        pumpkinExtras.push({ x: q.x, z: q.z, y: wy + 0.94, scale: 0.8 + Math.random() * 0.25, hitR: 1.4 + Math.hypot(ox, oz) });
       }
     }
   }
