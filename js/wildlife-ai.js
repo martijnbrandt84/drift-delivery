@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat } from './scene-setup.js';
+import { scene, makeToonMat } from './scene-setup.js';
+import { animalLeg, makeBodyGeo, furColors, kitVertexMat, addEyes, addNose, addSnout, addEar, addRoundEar, setLegPhases, taperTube, addFluffyTail, createOutlinedMesh, withOutlineScale, kitNoseMat, addLeafEar, foldLegs, lieDrop, GAITS, syncStifles } from './animal-kit.js';
 import { WATER_LEVEL, getClosestNetworkRoad } from './roads.js';
 import { getTerrainHeight } from './terrain.js';
 import { isInsideTownFootprint } from './props.js';
@@ -106,12 +107,196 @@ function alignToGround(a) {
   a.root.rotation.z += (roll - a.root.rotation.z) * 0.35;
 }
 
+// Hert: eigen manier van bewegen. Stappen in vier tellen met buigende knieen (voorknie naar achter, hak
+// naar voren), en bij het vluchten grote sprongen: afzetten met de achterpoten, voorpoten vooruit gestrekt,
+// zweven en landen. Kop en hals knikken mee op het ritme.
+function animateDeerGait(a, speed, dt, elapsed, stride) {
+  const TAU = Math.PI * 2;
+  const leaping = a.bound > 0 && speed > 0;
+  a.cycle = (a.cycle || 0) + speed * dt * (leaping ? stride * 0.55 : stride);
+  const bg = a.bodyGroup;
+  if (leaping) {
+    // een sprong per cyclus: c 0..1 (0 = afzet, 0.5 = hoogste punt, 0.85 = landing)
+    const c = ((a.cycle / TAU) % 1 + 1) % 1;
+    const air = c < 0.85 ? Math.sin((c / 0.85) * Math.PI) : 0;
+    bg.position.y = air * 0.85;
+    bg.rotation.x = THREE.MathUtils.lerp(bg.rotation.x, c < 0.4 ? -0.28 : c < 0.85 ? 0.18 : 0, 10 * dt);
+    a.legs.forEach((l) => {
+      const reach = l.front ? (c < 0.85 ? -0.9 : 0.3) : c < 0.2 ? 0.9 : c < 0.85 ? 0.55 : -0.2;
+      l.pivot.rotation.x = THREE.MathUtils.lerp(l.pivot.rotation.x, reach, 14 * dt);
+      const tuck = c > 0.25 && c < 0.7 ? 1 : 0.15;
+      l.knee.rotation.x = THREE.MathUtils.lerp(l.knee.rotation.x, (l.front ? 1.1 : -0.9) * tuck, 12 * dt);
+    });
+    return;
+  }
+  bg.rotation.x = THREE.MathUtils.lerp(bg.rotation.x, 0, 8 * dt);
+  const amp = Math.min(0.42, speed * 0.18);
+  a.legs.forEach((l) => {
+    const c = a.cycle + l.phase * TAU;
+    // poot naar voren tijdens het optillen, naar achteren als hij op de grond staat
+    l.pivot.rotation.x = -Math.sin(c) * amp;
+    const lift = Math.max(0, Math.cos(c));
+    l.knee.rotation.x = l.front ? 0.06 + lift * amp * 1.3 : -(0.05 + lift * amp * 0.9);
+  });
+  // licht verende pas, de rug blijft rustig
+  bg.position.y = THREE.MathUtils.lerp(bg.position.y, Math.abs(Math.sin(a.cycle * 2)) * Math.min(0.05, speed * 0.02), 10 * dt);
+  if (a.headGroup && speed > 0) a.headGroup.rotation.y = Math.sin(a.cycle * 2) * 0.04;
+}
+
+// Hert: kop, oren en staart. In rust afwisselend grazen (kop helemaal naar de grond), opkijken en
+// rondkijken met draaiende oren; bij schrik kop hoog, oren naar voren en de witte staart omhoog.
+function animateDeerHead(a, speed, dt, elapsed) {
+  const alert = a.alertT > 0 || a.fear > 0;
+  if (!alert && speed === 0) {
+    a.idleT = (a.idleT || 0) - dt;
+    if (a.idleT <= 0) {
+      a.idleMode = Math.random() < 0.6 ? 'graze' : 'look';
+      a.idleT = a.idleMode === 'graze' ? 3 + Math.random() * 4 : 1.5 + Math.random() * 2;
+      a.lookYaw = (Math.random() - 0.5) * 1.2;
+    }
+  }
+  const grazing = !alert && speed === 0 && a.idleMode === 'graze';
+  const looking = !alert && speed === 0 && a.idleMode === 'look';
+  const neckX = alert ? -0.3 : grazing ? 1.85 : looking ? -0.1 : 0.15;
+  const headX = alert ? 0.15 : grazing ? -0.75 + Math.sin(elapsed * 6 + a.phase) * 0.06 : 0.05;
+  const headY = looking ? a.lookYaw : alert ? 0 : a.headGroup.rotation.y;
+  a.neckPivot.rotation.x = THREE.MathUtils.lerp(a.neckPivot.rotation.x, neckX, (alert ? 10 : 3) * dt);
+  a.headGroup.rotation.x = THREE.MathUtils.lerp(a.headGroup.rotation.x, headX, 4 * dt);
+  a.headGroup.rotation.y = THREE.MathUtils.lerp(a.headGroup.rotation.y, headY, 3 * dt);
+  // oren: naar voren gespitst bij schrik, anders af en toe een draai of een flap
+  a.ears.forEach((ear, i) => {
+    const sd = i === 0 ? -1 : 1;
+    const twitch = Math.max(0, Math.sin(elapsed * 1.3 + a.phase * 5 + i * 2.1) - 0.93) * 12;
+    const targetZ = -sd * (alert ? 0.35 : 0.9 - twitch * 0.4);
+    const targetY = alert ? -sd * 0.2 : sd * (0.35 + Math.sin(elapsed * 0.7 + a.phase + i) * 0.3);
+    ear.rotation.z = THREE.MathUtils.lerp(ear.rotation.z, targetZ, 10 * dt);
+    ear.rotation.y = THREE.MathUtils.lerp(ear.rotation.y, targetY, 5 * dt);
+  });
+  // staart: witte vlag omhoog bij schrik en vluchten, anders laag met af en toe een zwiep
+  const tailX = alert ? 2.3 : 0.25 + Math.max(0, Math.sin(elapsed * 2 + a.phase * 3) - 0.85) * 4;
+  a.tail.rotation.x = THREE.MathUtils.lerp(a.tail.rotation.x, tailX, 9 * dt);
+}
+
+// Dieren met knieen (beer, eland, vos, wasbeer, bever): elk zijn eigen looppatroon (fase per poot),
+// knieen die buigen bij het optillen, een verende pas (bob) en bij de zware en waggelende dieren een
+// schommeling van links naar rechts (sway)
+// Lopen en rennen per soort (zie GAITS in animal-kit): stap in vier tellen, en rennend elk zijn eigen gang:
+// beer en vos galopperen, de eland draaft met lange passen, wasbeer en bever maken sprongetjes. Het lijf beweegt
+// mee met de gang: bij galop en sprong schommelt het voor-achter en veert het een keer per pas, bij draf veert
+// het licht twee keer per pas.
+function animateKneeGait(a, speed, dt, stride) {
+  const TAU = Math.PI * 2;
+  const run = speed > (a.walk ?? 1.5) * 1.5;
+  a.gallop = THREE.MathUtils.lerp(a.gallop || 0, run ? 1 : 0, 6 * dt);
+  const gal = a.gallop;
+  const walkPh = GAITS[a.walkGait || 'walk'];
+  const runType = a.runGait || 'gallop';
+  const runPh = GAITS[runType];
+  const twoBeat = runType === 'trot' || runType === 'walk';
+  a.cycle = (a.cycle || 0) + speed * dt * stride * (1 - gal * (twoBeat ? 0.3 : 0.5));
+  // passen naar beenlengte: lange poten (eland) zwaaien minder ver uit, anders kruisen voor- en achterpoot
+  const legScale = Math.min(1, 0.5 / (a.legs[0].upperLen || 0.5));
+  const amp = (Math.min(0.5, speed * 0.2) * (1 - gal) + (twoBeat ? 0.4 : 0.5) * gal * Math.min(1, speed * 0.3)) * legScale;
+  a.legs.forEach((l, i) => {
+    const ph = walkPh[i] * (1 - gal) + runPh[i] * gal;
+    const c = a.cycle + ph * TAU;
+    l.pivot.rotation.x = -Math.sin(c) * amp;
+    const lift = Math.max(0, Math.cos(c));
+    // knie (pols) en hak buigen alleen tijdens het optillen, met mate: de achterhak minder dan de voorpols
+    l.knee.rotation.x = l.front ? 0.04 + lift * amp * 1.3 : -(0.04 + lift * amp * 0.95);
+  });
+  const bg = a.bodyGroup;
+  const moving = Math.min(1, speed * 0.6);
+  const walkBob = Math.abs(Math.sin(a.cycle * 2)) * (a.bob ?? 0.04);
+  const runBob = (twoBeat ? Math.abs(Math.sin(a.cycle * 2)) : 0.5 + 0.5 * Math.sin(a.cycle + 1.2)) * (a.bob ?? 0.04) * (twoBeat ? 1.5 : 3);
+  if (!a.sitting) bg.position.y = THREE.MathUtils.lerp(bg.position.y, (walkBob * (1 - gal) + runBob * gal) * moving, 10 * dt);
+  bg.rotation.z = THREE.MathUtils.lerp(bg.rotation.z, Math.sin(a.cycle) * (a.sway ?? 0) * moving * (1 - gal), 10 * dt);
+  const pitch = twoBeat ? 0 : (runType === 'bound' ? 0.14 : 0.08);
+  if (gal > 0.01 && !a.sitting && !(a.rage > 2)) bg.rotation.x = THREE.MathUtils.lerp(bg.rotation.x, Math.sin(a.cycle + 0.4) * pitch * gal, 10 * dt);
+}
+
+// Kop, oren en staart van de dieren uit de dierenset: rondkijken, snuffelen, oren die draaien en zich spitsen
+// bij schrik; de wasbeer gaat af en toe rechtop zitten, de bever slaat bij schrik met zijn staart, de vos
+// heft zijn staart als hij op zijn hoede is.
+function animateKitHead(a, speed, dt, elapsed) {
+  const alert = a.fear > 0;
+  if (!alert && speed === 0) {
+    a.idleT = (a.idleT || 0) - dt;
+    if (a.idleT <= 0) {
+      const r = Math.random();
+      a.idleMode = a.canSit && r < 0.3 ? 'sit' : r < 0.65 ? 'sniff' : 'look';
+      a.idleT = 1.5 + Math.random() * 3;
+      a.lookYaw = (Math.random() - 0.5) * 1.3;
+    }
+  } else if (speed > 0) a.idleMode = 'walk';
+  const looking = !alert && speed === 0 && a.idleMode === 'look';
+  a.headGroup.rotation.y = THREE.MathUtils.lerp(a.headGroup.rotation.y, looking ? a.lookYaw : 0, 3 * dt);
+  if (a.ears) {
+    a.ears.forEach((ear, i) => {
+      const base = ear.userData.baseZ || 0;
+      const twitch = Math.max(0, Math.sin(elapsed * 1.4 + (a.phase || 0) * 5 + i * 2.3) - 0.94) * 10;
+      ear.rotation.z = THREE.MathUtils.lerp(ear.rotation.z, alert ? base * 0.45 : base * (1 + twitch * 0.25), 10 * dt);
+      ear.rotation.x = THREE.MathUtils.lerp(ear.rotation.x, alert ? -0.35 : 0, 8 * dt);
+    });
+  }
+  if (a.canSit) {
+    a.sitting = !alert && speed === 0 && a.idleMode === 'sit' && !(a.lie > 0.05) && !(a.restT > 0);
+    a.bodyGroup.rotation.x = THREE.MathUtils.lerp(a.bodyGroup.rotation.x, a.sitting ? -0.7 : 0, 5 * dt);
+    if (a.sitting) a.bodyGroup.position.y = THREE.MathUtils.lerp(a.bodyGroup.position.y, 0.09, 5 * dt);
+  }
+  if (a.tail && a.tailSlap) {
+    if (alert && !a.wasAlert) a.slapT = 0.6;
+    if (a.slapT > 0) {
+      a.slapT -= dt;
+      const k = 1 - a.slapT / 0.6;
+      a.tail.rotation.x = k < 0.5 ? -1.1 * Math.sin(k * 2 * Math.PI / 2) : 0.35 * Math.sin((k - 0.5) * 2 * Math.PI);
+    } else a.tail.rotation.x = THREE.MathUtils.lerp(a.tail.rotation.x, 0, 6 * dt);
+  } else if (a.tail && a.species === 'fox') {
+    a.tail.rotation.x = THREE.MathUtils.lerp(a.tail.rotation.x, alert ? -0.35 : 0.15, 5 * dt);
+  }
+  a.wasAlert = alert;
+}
+
+// Eekhoorn: huppen. Per sprong zetten de achterpoten af (naar achteren gestrekt), in de lucht kantelt het
+// lijfje naar voren en steken de voorpootjes uit om te landen. Stil: alles terug in de zithouding.
+function squirrelHop(s, phase, on, dt) {
+  const k = Math.min(1, dt * 14);
+  const c = Math.sin(phase);
+  const target = on ? c : 0;
+  s.bodyGroup.rotation.x += ((on ? 0.25 + c * 0.2 : 0) - s.bodyGroup.rotation.x) * k;
+  s.hinds.forEach((h) => { h.rotation.x += ((on ? 0.3 + target * 0.7 : 0) - h.rotation.x) * k; });
+  s.hands.forEach((h) => { h.position.z += ((on ? 0.12 - target * 0.04 : 0.1) - h.position.z) * k; h.position.y += ((on ? 0.12 + target * 0.02 : 0.15) - h.position.y) * k; });
+}
+
 // Poten laten lopen
 function animateGait(a, speed, dt, elapsed, stride) {
+  const kneeLegs = a.legs && a.legs[0] && a.legs[0].knee;
+  if (a.gait === 'deer') animateDeerGait(a, speed, dt, elapsed, stride);
+  else if (kneeLegs) animateKneeGait(a, speed, dt, stride);
+  if (kneeLegs) {
+    syncStifles(a.legs);
+    animateRest(a, speed, dt, elapsed);
+    return;
+  }
   a.cycle = (a.cycle || 0) + speed * dt * stride;
   const amp = Math.min(0.75, speed * 0.16);
   if (a.legs) a.legs.forEach((l) => { l.pivot.rotation.x = Math.sin(a.cycle) * amp * l.sign; });
   if (a.bodyGroup) a.bodyGroup.position.y = Math.abs(Math.sin(a.cycle)) * Math.min(0.2, speed * 0.03) * a.bobScale;
+}
+
+// Rusten: af en toe gaat een dier liggen (poten onder het lijf gevouwen, lijf op de grond, iets op de zij,
+// rustig ademen). Bij schrik of als het weer gaat lopen staat het vlot op.
+function animateRest(a, speed, dt, elapsed) {
+  const want = a.restT > 0 && speed === 0 && !(a.fear > 0) && !(a.alertT > 0) ? 1 : 0;
+  a.lie = THREE.MathUtils.clamp((a.lie || 0) + (want ? 0.7 : -3) * dt, 0, 1);
+  if (a.lie <= 0) return;
+  const k = a.lie * a.lie * (3 - 2 * a.lie);
+  if (a.lieDrop === undefined) a.lieDrop = lieDrop(a.legs, a.lieStyle || 'tuck');
+  foldLegs(a.legs, k);
+  const bg = a.bodyGroup;
+  const breathe = Math.sin(elapsed * 1.6 + (a.phase || 0) * 4) * 0.012 * k;
+  bg.position.y = bg.position.y * (1 - k) + (-a.lieDrop * bg.scale.y + breathe) * k;
+  bg.rotation.z = bg.rotation.z * (1 - k) + (a.lieSide || 0.1) * k;
 }
 
 const angleTo = (fx, fz, tx, tz) => Math.atan2(tx - fx, tz - fz);
@@ -135,113 +320,164 @@ const mooseFurMat = makeToonMat(0x4a3222);
 const mooseDarkMat = makeToonMat(0x2e2016);
 const mooseAntlerMat = makeToonMat(0xd8c49a);
 
-function createMoose() {
+// ---- Eland: hoge schouderbult, lange hangende snuit met grote neusgaten, hangkeel, brede schepgeweien
+// en lange lichte poten ----
+const mooseLegMat = makeToonMat(0x8b7a64);
+const mooseMuzzleMat = makeToonMat(0x6a4c36); // iets lichtere snuit
+const mooseBodyGeo = makeBodyGeo({
+  len: 1.15, h: 0.55, w: 0.5,
+  hBumps: [[0.12, 0.4, 0.5]], wBumps: [[0.05, 0.4, 0.45]],
+  lifts: [[0.1, 0.42, 0.45]], tuck: [0.1, -0.1, 0.5],
+  haunches: [[0.26, -0.5, 0.32], [0.12, 0.6, 0.28]],
+  colorAt: furColors(0x4a3222, 0x3a2719, 0x3e2b1e)
+});
+// schepvormig gewei: een brede hand met enden langs de bovenrand
+const moosePalmGeo = (() => {
+  const s = new THREE.Shape();
+  const pts = [[0, 0], [0.3, -0.08], [0.72, -0.14], [0.98, -0.04], [0.9, 0.08], [1.0, 0.2], [0.86, 0.22], [0.9, 0.38],
+    [0.74, 0.34], [0.74, 0.52], [0.6, 0.42], [0.56, 0.6], [0.45, 0.44], [0.36, 0.56], [0.3, 0.36], [0.12, 0.14]];
+  pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 3, curveSegments: 6 });
+  g.translate(0, 0, -0.035);
+  // schotelvorm: naar buiten en naar boven omgebogen, zoals een echte schep
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    p.setZ(i, p.getZ(i) + x * x * 0.32 + y * y * 0.18);
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+const createMoose = withOutlineScale(1, function createMoose() {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
-  const torso = createOutlinedMesh(new THREE.SphereGeometry(0.75, 10, 8), mooseFurMat, 0.04, true, false);
-  torso.scale.set(0.85, 0.9, 1.6);
-  torso.position.y = 1.95;
+  const torso = createOutlinedMesh(mooseBodyGeo, kitVertexMat, 0.04, true, false);
+  torso.position.set(0, 1.95, -0.05);
   bodyGroup.add(torso);
-  const hump = createOutlinedMesh(new THREE.SphereGeometry(0.55, 9, 7), mooseFurMat, 0.035, false, false);
-  hump.position.set(0, 2.35, 0.55);
-  bodyGroup.add(hump);
+  const tail = createOutlinedMesh(new THREE.SphereGeometry(0.1, 8, 6), mooseFurMat, 0.018, false, false);
+  tail.scale.set(0.8, 1.3, 0.7);
+  tail.position.set(0, 2.05, -1.2);
+  bodyGroup.add(tail);
+
   const neckPivot = new THREE.Group();
-  neckPivot.position.set(0, 2.25, 1.05);
+  neckPivot.position.set(0, 2.2, 1.0);
   bodyGroup.add(neckPivot);
-  const neck = createOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.38, 0.7, 8), mooseFurMat, 0.03, false, false);
-  neck.position.set(0, 0.1, 0.2);
+  const neck = createOutlinedMesh(new THREE.CylinderGeometry(0.24, 0.34, 0.7, 10), mooseFurMat, 0.03, false, false);
+  neck.position.set(0, 0.05, 0.2);
   neck.rotation.x = 1.0;
   neckPivot.add(neck);
-  const head = createOutlinedMesh(new THREE.BoxGeometry(0.42, 0.45, 0.95), mooseFurMat, 0.03, false, false);
-  head.position.set(0, 0.15, 0.75);
-  head.rotation.x = 0.35;
-  neckPivot.add(head);
-  const muzzle = createOutlinedMesh(new THREE.SphereGeometry(0.26, 8, 6), mooseDarkMat, 0.025, false, false);
-  muzzle.scale.set(1, 0.9, 1.2);
-  muzzle.position.set(0, -0.05, 1.18);
-  neckPivot.add(muzzle);
-  const bell = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.45, 6), mooseDarkMat);
-  bell.position.set(0, -0.32, 0.55);
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.12, 0.62);
+  headGroup.rotation.x = 0.35;
+  neckPivot.add(headGroup);
+  const skull = createOutlinedMesh(new THREE.SphereGeometry(0.26, 12, 10), mooseFurMat, 0.03, false, false);
+  skull.scale.set(0.95, 1.0, 1.15);
+  headGroup.add(skull);
+  addSnout(headGroup, 0.2, 0.19, 0.5, mooseFurMat, 0, -0.04, 0.36, 0, 0.026);
+  const muzzle = createOutlinedMesh(new THREE.SphereGeometry(0.21, 12, 10), mooseMuzzleMat, 0.026, false, false);
+  muzzle.scale.set(1.0, 0.95, 1.1);
+  muzzle.position.set(0, -0.05, 0.62);
+  headGroup.add(muzzle);
+  const lip = createOutlinedMesh(new THREE.SphereGeometry(0.14, 10, 8), mooseDarkMat, 0.02, false, false);
+  lip.scale.set(1.2, 0.6, 0.85);
+  lip.position.set(0, -0.19, 0.67);
+  headGroup.add(lip);
+  addNose(headGroup, 0, -0.02, 0.83, 1.7, mooseDarkMat, false, 'nostrils');
+  addEyes(headGroup, { name: 'eland', headW: 0.49, x: 0.2, y: 0.1, z: 0.1, r: 0.055, yaw: 0.95, ringMat: mooseLegMat });
+  const bell = createOutlinedMesh(new THREE.ConeGeometry(0.09, 0.42, 8), mooseDarkMat, 0.018, false, false);
   bell.rotation.x = Math.PI;
-  neckPivot.add(bell);
-  [-0.22, 0.22].forEach((ex) => {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 5), mooseFurMat);
-    ear.position.set(ex, 0.45, 0.45);
-    ear.rotation.z = ex < 0 ? 1.0 : -1.0;
-    neckPivot.add(ear);
+  bell.position.set(0, -0.42, 0.12);
+  headGroup.add(bell);
+  // eland: lange, brede oren die opzij steken, onder en achter het gewei (goed zichtbaar van voren)
+  const ears = [-1, 1].map((sd) => addLeafEar(headGroup, sd, 0.22, 0.04, -0.14, 0.12, 0.5, mooseFurMat, mooseLegMat, 1.45, { turn: 0.7, back: -0.15 }));
+  [-1, 1].forEach((sd) => {
+    const beam = createOutlinedMesh(new THREE.CylinderGeometry(0.05, 0.07, 0.3, 7), mooseAntlerMat, 0.016, false, false);
+    beam.rotation.z = -sd * 1.25;
+    beam.position.set(sd * 0.22, 0.25, -0.08);
+    headGroup.add(beam);
+    const palm = createOutlinedMesh(moosePalmGeo, mooseAntlerMat, 0.02, false, false);
+    palm.scale.set(sd * 0.78, 0.78, 0.78);
+    palm.position.set(sd * 0.32, 0.29, -0.1);
+    palm.rotation.set(-1.2, sd * 0.3, sd * 0.2);
+    headGroup.add(palm);
   });
-  // Brede schoffelvormige geweien
-  [-1, 1].forEach((side) => {
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 5), mooseAntlerMat);
-    beam.position.set(side * 0.35, 0.5, 0.5);
-    beam.rotation.z = -side * 1.2;
-    neckPivot.add(beam);
-    const palm = createOutlinedMesh(new THREE.BoxGeometry(0.85, 0.08, 0.55), mooseAntlerMat, 0.02, false, false);
-    palm.position.set(side * 0.85, 0.72, 0.45);
-    palm.rotation.z = side * 0.35;
-    neckPivot.add(palm);
-    for (let k = 0; k < 4; k++) {
-      const tine = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3, 4), mooseAntlerMat);
-      tine.position.set(side * (0.6 + k * 0.17), 0.9 + k * 0.05, 0.3 + (k % 2) * 0.25);
-      tine.rotation.z = -side * 0.3;
-      neckPivot.add(tine);
-    }
-  });
+
   const legs = [];
-  [[-0.32, 0.75], [0.32, 0.75], [-0.32, -0.75], [0.32, -0.75]].forEach(([lx, lz], k) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(lx, 1.55, lz);
-    bodyGroup.add(pivot);
-    const leg = createOutlinedMesh(new THREE.CylinderGeometry(0.11, 0.08, 1.5, 6), mooseFurMat, 0.025, false, false);
-    leg.position.y = -0.75;
-    pivot.add(leg);
-    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.12, 6), darkHoofMat);
-    hoof.position.y = -1.5;
-    pivot.add(hoof);
-    legs.push({ pivot, sign: k === 0 || k === 3 ? 1 : -1 });
+  [[-0.3, 0.7, true], [0.3, 0.7, true], [-0.28, -0.6, false], [0.28, -0.6, false]].forEach(([lx, lz, front]) => {
+    legs.push(front
+      ? animalLeg(bodyGroup, lx, 1.85, lz, 1.03, 0.8, 0.22, 0.13, 0.11, mooseFurMat, darkHoofMat, true, { lowerMat: mooseLegMat })
+      : animalLeg(bodyGroup, lx, 1.9, lz, 1.1, 0.78, 0.24, 0.135, 0.11, mooseFurMat, darkHoofMat, false, { lowerMat: mooseLegMat }));
   });
-  return { root, bodyGroup, neckPivot, legs, species: 'moose' };
-}
+  setLegPhases(legs, GAITS.walk);
+  return { root, bodyGroup, neckPivot, headGroup, ears, legs, sway: 0.02, bob: 0.03, species: 'moose' };
+});
 
 const squirrelMat = makeToonMat(0xb5602c);
-const squirrelBellyMat = makeToonMat(0xf2dcc0);
-function createSquirrel() {
+const squirrelBellyMat = makeToonMat(0xf7ead9);
+const squirrelBodyGeo = makeBodyGeo({
+  len: 0.14, h: 0.095, w: 0.085,
+  hBumps: [[0.02, -0.4, 0.4]], wBumps: [[0.02, -0.4, 0.4]],
+  colorAt: furColors(0xb5602c, 0x9a4d22, 0xf7ead9, 0.55, -0.35)
+});
+// ---- Eekhoorn: rechtop zittend lijfje, ronde kop met grote glanzende ogen in een lichte ring,
+// puntoortjes, voorpootjes tegen de borst en een grote S-vormige pluimstaart ----
+const createSquirrel = withOutlineScale(0.8, function createSquirrel() {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
-  const body = createOutlinedMesh(new THREE.SphereGeometry(0.13, 8, 6), squirrelMat, 0.015, false, false);
-  body.scale.set(0.85, 0.9, 1.3);
-  body.position.y = 0.14;
-  bodyGroup.add(body);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), squirrelBellyMat);
-  belly.position.set(0, 0.11, 0.06);
-  bodyGroup.add(belly);
-  const head = createOutlinedMesh(new THREE.SphereGeometry(0.09, 7, 6), squirrelMat, 0.013, false, false);
-  head.position.set(0, 0.24, 0.15);
-  bodyGroup.add(head);
-  [-0.05, 0.05].forEach((ex) => {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 4), squirrelMat);
-    ear.position.set(ex, 0.33, 0.13);
-    bodyGroup.add(ear);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.015, 4, 4), foxDarkMat);
-    eye.position.set(ex * 0.9, 0.26, 0.23);
-    bodyGroup.add(eye);
+  const torso = createOutlinedMesh(squirrelBodyGeo, kitVertexMat, 0.014, false, false);
+  torso.position.set(0, 0.14, 0);
+  torso.rotation.x = -0.45;
+  bodyGroup.add(torso);
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.25, 0.1);
+  bodyGroup.add(headGroup);
+  const skull = createOutlinedMesh(new THREE.SphereGeometry(0.072, 12, 10), squirrelMat, 0.012, false, false);
+  skull.scale.set(1, 0.95, 1.05);
+  headGroup.add(skull);
+  const cheeks = new THREE.Mesh(new THREE.SphereGeometry(0.05, 9, 7), squirrelBellyMat);
+  cheeks.scale.set(1.3, 0.6, 0.9);
+  cheeks.position.set(0, -0.03, 0.03);
+  headGroup.add(cheeks);
+  addSnout(headGroup, 0.042, 0.026, 0.05, squirrelMat, 0, -0.018, 0.065, 0.1, 0.01);
+  addNose(headGroup, 0, -0.02, 0.095, 0.4, kitNoseMat, false, 'round');
+  addEyes(headGroup, { name: 'eekhoorn', headW: 0.144, x: 0.045, y: 0.015, z: 0.04, r: 0.017, yaw: 0.95, ringMat: squirrelBellyMat, cute: true });
+  [-1, 1].forEach((sd) => addEar(headGroup, sd, 0.04, 0.055, -0.02, 0.022, 0.065, squirrelMat, squirrelBellyMat, 0.2, 0.6));
+  // voorpootjes tegen de borst, grote achterpoten (dij met lange voet) die bij het springen afzetten
+  const hands = [];
+  const hinds = [];
+  [-1, 1].forEach((sd) => {
+    const hand = createOutlinedMesh(new THREE.SphereGeometry(0.022, 7, 6), squirrelMat, 0.008, false, false);
+    hand.scale.set(1, 1.3, 1);
+    hand.position.set(sd * 0.035, 0.15, 0.1);
+    bodyGroup.add(hand);
+    hands.push(hand);
+    const hip = new THREE.Group();
+    hip.position.set(sd * 0.06, 0.08, -0.03);
+    bodyGroup.add(hip);
+    const haunch = createOutlinedMesh(new THREE.SphereGeometry(0.05, 9, 7), squirrelMat, 0.01, false, false);
+    haunch.scale.set(0.65, 0.9, 1.2);
+    haunch.position.y = -0.01;
+    hip.add(haunch);
+    const foot = createOutlinedMesh(new THREE.SphereGeometry(0.026, 8, 6), squirrelMat, 0.008, false, false);
+    foot.scale.set(0.7, 0.4, 1.8);
+    foot.position.set(0, -0.068, 0.04);
+    hip.add(foot);
+    hinds.push(hip);
   });
-  // Grote pluimstaart
+  // grote S-vormige pluimstaart
   const tail = new THREE.Group();
-  tail.position.set(0, 0.16, -0.14);
+  tail.position.set(0, 0.1, -0.12);
   bodyGroup.add(tail);
-  const t1 = createOutlinedMesh(new THREE.SphereGeometry(0.1, 7, 6), squirrelMat, 0.014, false, false);
-  t1.scale.set(0.9, 1.4, 0.9);
-  t1.position.set(0, 0.1, -0.06);
-  tail.add(t1);
-  const t2 = createOutlinedMesh(new THREE.SphereGeometry(0.1, 7, 6), squirrelMat, 0.014, false, false);
-  t2.scale.set(0.9, 1.1, 1.0);
-  t2.position.set(0, 0.3, 0.02);
-  tail.add(t2);
-  return { root, bodyGroup, tail, species: 'squirrel' };
-}
+  // brede, platte pluim uit een vorm, langs de rug omhoog met een krul naar achteren aan het eind
+  addFluffyTail(tail, [[0, 0.0, 0.03], [0, 0.07, -0.08], [0, 0.2, -0.13], [0, 0.33, -0.1], [0, 0.42, -0.14]],
+    (t) => 0.03 + 0.07 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.78)),
+    (t) => (t > 0.7 ? 0xc46e3a : 0xb5602c), 0.012, 0.45);
+  return { root, bodyGroup, headGroup, tail, hands, hinds, species: 'squirrel' };
+});
 
 const eagleBrownMat = makeToonMat(0x4a3424);
 const eagleWhiteMat = makeToonMat(0xf8f4ea);
@@ -352,11 +588,11 @@ function initAnimal(a, opts) {
 const SPEC = {
   turkey: { walk: 1.15, run: 6.2, bodyR: 0.4, roam: 11, stride: 9, flee: 15 },
   deer: { walk: 1.9, run: 7.5, bodyR: 0.6, roam: 16, stride: 4.2, flee: 16 },
-  bear: { walk: 1.4, run: 4.5, bodyR: 0.9, roam: 18, stride: 3.2, flee: 0 },
-  fox: { walk: 2.8, run: 7.0, bodyR: 0.4, roam: 14, stride: 8, flee: 13 },
-  raccoon: { walk: 1.8, run: 5.0, bodyR: 0.35, roam: 10, stride: 10, flee: 11 },
-  beaver: { walk: 1.1, run: 3.5, bodyR: 0.4, roam: 8, stride: 10, flee: 10, wader: true },
-  moose: { walk: 1.2, run: 4.2, bodyR: 1.0, roam: 12, stride: 2.4, flee: 12, wader: true },
+  bear: { walk: 1.4, run: 4.5, bodyR: 0.8, roam: 18, stride: 3.7, flee: 0, runGait: 'gallop', lieStyle: 'sphinx' },
+  fox: { walk: 2.8, run: 7.0, bodyR: 0.4, roam: 14, stride: 8, flee: 13, walkGait: 'trot', runGait: 'gallop', lieStyle: 'loaf' },
+  raccoon: { walk: 1.8, run: 5.0, bodyR: 0.35, roam: 10, stride: 10, flee: 11, runGait: 'trot', lieStyle: 'none' },
+  beaver: { walk: 1.1, run: 3.5, bodyR: 0.4, roam: 8, stride: 10, flee: 10, wader: true, runGait: 'walk', lieStyle: 'none' },
+  moose: { walk: 1.2, run: 4.2, bodyR: 1.0, roam: 12, stride: 2.4, flee: 12, wader: true, runGait: 'trot' },
   chicken: { walk: 0.7, run: 5.2, bodyR: 0.22, roam: 6, stride: 14, flee: 8 }
 };
 turkeys.forEach((a) => initAnimal(a, { ...SPEC.turkey, spec: SPEC.turkey }));
@@ -653,6 +889,7 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     if (a.species === 'bear') {
       const close = dist < 14 + fleeBoost * 0.5 || (horn && Math.hypot(p.x - horn.x, p.z - horn.z) < 40);
       if (close) {
+        a.restT = 0;
         a.angle = turnTowards(a.angle, angleTo(p.x, p.z, px, pz), 4 * dt);
         a.root.rotation.y = a.angle;
         if (a.neckPivot) a.neckPivot.rotation.x = THREE.MathUtils.lerp(a.neckPivot.rotation.x, -0.35, 6 * dt);
@@ -676,15 +913,25 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     const fleeR = a.flee + fleeBoost;
     if (a.flee > 0 && (dist < fleeR || (horn && Math.hypot(p.x - horn.x, p.z - horn.z) < 38))) {
       if (a.fear <= 0 && a.species === 'turkey') sound.playTurkeyGobble();
+      if (a.fear <= 0 && a.species === 'deer') {
+        a.alertT = dist < 8 ? 0.15 : 0.5; // even verstijven voor het wegspringt (vlakbij: meteen weg)
+        a.bound = 2.2 + Math.random();
+      }
       a.fear = 1.6 + Math.random();
       const src = dist < fleeR || !horn ? { x: px, z: pz } : horn;
       a.angle = angleTo(src.x, src.z, p.x, p.z) + (Math.random() - 0.5) * 0.6;
       a.crossing = null;
     }
 
+    if (a.restT > 0) a.restT -= dt;
+    if (a.fear > 0 || a.alertT > 0) a.restT = 0;
     let speed = 0;
     let allowRoad = false;
-    if (a.fear > 0) {
+    if (a.alertT > 0) {
+      // verstijfd van schrik: kop omhoog, oren naar voren, staart omhoog; nog niet lopen
+      a.alertT -= dt;
+      speed = 0;
+    } else if (a.fear > 0) {
       a.fear -= dt;
       speed = a.run;
       if (a.dash > 0) {
@@ -694,7 +941,7 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
       allowRoad = true; // vluchten mag over de weg, liever van de weg af dan blijven staan
       if (!step(a, speed, dt, true)) speed = 0;
       // Spring-effect als de auto vlakbij is
-      if (dist < 7 && a.bodyGroup && (a.species === 'deer' || a.species === 'fox')) a.bodyGroup.position.y = 0.4;
+      if (dist < 7 && a.bodyGroup && a.species === 'fox') a.bodyGroup.position.y = 0.4;
       if (a.bound > 0) {
         a.bound -= dt;
         speed = a.run * 1.2;
@@ -724,6 +971,13 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
       } else if (a.timer <= 0) {
         a.walking = !a.walking || a.species === 'fox' || a.species === 'turkey';
         a.timer = a.walking ? 1.8 + Math.random() * 3 : 2 + Math.random() * 3.5;
+        // soms gaat een dier een tijdje liggen (ook de vos, die anders altijd rondscharrelt)
+        if (a.legs && a.legs[0] && a.legs[0].knee && a.lieStyle !== 'none' && Math.random() < 0.22 && !a.crossing) {
+          a.walking = false;
+          a.restT = 12 + Math.random() * 20;
+          a.timer = a.restT;
+          a.lieSide = (Math.random() < 0.5 ? -1 : 1) * (0.06 + Math.random() * 0.08);
+        }
         const dHome = Math.hypot(a.homeX - p.x, a.homeZ - p.z);
         a.angle = dHome > a.roam ? angleTo(p.x, p.z, a.homeX, a.homeZ) : a.angle + (Math.random() - 0.5) * 2.2;
       }
@@ -743,13 +997,18 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     a.root.rotation.y = turnTowards(a.root.rotation.y, a.angle, 8 * dt);
     alignToGround(a);
     animateGait(a, speed, dt, elapsed, a.stride);
-    if (a.bound > 0 && a.bodyGroup) a.bodyGroup.position.y = Math.abs(Math.sin(a.cycle * 0.5)) * 0.9; // hertensprongen
+    if (a.bound > 0 && a.bodyGroup && a.gait !== 'deer') a.bodyGroup.position.y = Math.abs(Math.sin(a.cycle * 0.5)) * 0.9; // sprongen
 
     // Kop: grazen bij stilstand, omhoog bij schrik
-    if (a.neckPivot && a.species !== 'bear') {
-      const target = a.fear > 0 ? -0.15 : speed === 0 ? (a.species === 'moose' ? 0.9 : 0.72) : 0;
+    if (a.gait === 'deer') {
+      animateDeerHead(a, speed, dt, elapsed);
+    } else if (a.neckPivot && a.species !== 'bear') {
+      const small = a.species === 'fox' || a.species === 'raccoon' || a.species === 'beaver';
+      const rest = a.species === 'moose' ? 0.9 : small ? (a.idleMode === 'sniff' ? 0.55 : 0.05) : 0.72;
+      const target = a.fear > 0 ? -0.15 : speed === 0 && !a.sitting ? rest : 0;
       a.neckPivot.rotation.x = THREE.MathUtils.lerp(a.neckPivot.rotation.x, target, 4 * dt);
     }
+    if (a.headGroup && a.gait !== 'deer') animateKitHead(a, speed, dt, elapsed);
     if (a.species === 'chicken') {
       // pikken in de grond bij stilstand, rennend met de kop naar voren
       a.headPivot.rotation.x = speed === 0 ? Math.max(0, Math.sin(elapsed * 7 + a.phase * 3)) * 1.1 : 0.2;
@@ -761,7 +1020,20 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
       a.leftWing.rotation.z = flap;
       a.rightWing.rotation.z = -flap;
     }
-    if (a.tail) a.tail.rotation.y = Math.sin(elapsed * (speed > 0 ? 9 : 3) + a.cycle) * (speed > 3 ? 0.15 : 0.35);
+    if (a.tail) {
+      const wag = Math.sin(elapsed * (speed > 0 ? 9 : 3) + a.cycle) * (speed > 3 ? 0.15 : 0.35);
+      // opgerold liggend (vos, wasbeer): de staart krult om het lijf naar voren
+      const wrap = a.lieStyle === 'loaf' && a.species !== 'beaver' ? (a.lieSide > 0 ? -1.25 : 1.25) : 0;
+      const k = a.lie || 0;
+      a.tail.rotation.y = wag * (1 - k) + wrap * k;
+    }
+    if (a.lie > 0 && a.neckPivot) {
+      // liggend: kop laag (de beer legt hem op zijn voorpoten), vos en wasbeer draaien hem een beetje opzij
+      const k = a.lie;
+      const low = a.lieStyle === 'sphinx' ? 0.45 : a.lieStyle === 'loaf' ? 0.25 : 0.1;
+      a.neckPivot.rotation.x = a.neckPivot.rotation.x * (1 - k) + low * k;
+      if (a.lieStyle === 'loaf' && a.headGroup) a.headGroup.rotation.y = a.headGroup.rotation.y * (1 - k) + (a.lieSide > 0 ? -0.5 : 0.5) * k;
+    }
   }
 
   // --- Eenden en zwanen (dobberen rond hun plekje) ---
@@ -827,6 +1099,7 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
           const nz = p.z + Math.cos(s.angle) * 2.6 * dt;
           p.set(nx, getTerrainHeight(nx, nz) + Math.abs(Math.sin(elapsed * 16 + i)) * 0.1, nz);
         }
+        squirrelHop(s, elapsed * 16 + i, s.moving, dt);
         s.root.rotation.set(0, s.angle, 0);
         s.root.rotation.order = 'YXZ';
         s.tail.rotation.x = Math.sin(elapsed * 6 + i) * 0.2;
@@ -842,6 +1115,7 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
       const nz = p.z + Math.cos(s.angle) * 5 * dt;
       p.set(nx, getTerrainHeight(nx, nz) + Math.abs(Math.sin(elapsed * 20 + i)) * 0.12, nz);
       s.root.rotation.set(0, s.angle, 0);
+      squirrelHop(s, elapsed * 20 + i, true, dt);
       if (Math.hypot(nx - tx, nz - tz) < 0.3) {
         s.state = 'up';
         s.timer = 4 + Math.random() * 4;

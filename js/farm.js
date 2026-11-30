@@ -8,6 +8,26 @@ import { hardColliders, registerDestructible } from './demolition.js';
 import { getTerrainHeight } from './terrain.js';
 import { spawnParticle } from './effects.js';
 import { tagMap } from './map-tags.js';
+import { animalLeg, makeBodyGeo, kitVertexMat, addEyes, addSnout, addEar, addLeafEar, hitLocal, taperTube, foldLegs, lieDrop, GAITS, syncStifles, bakeBodyTexture, outlineK } from './animal-kit.js';
+// kop van de koe (vorm) en drie kleurvarianten als textuur: zonder vlek, met een zwarte vlek over het linker- of
+// rechteroog. De textuur geeft scherpe randen aan de vlek en de roze snuit.
+// cartoonachtige koeienkop: kort en rond met een breed voorhoofd; de grote roze snoet zit er los voor
+const cowHeadGeo = makeBodyGeo({
+  len: 0.3, h: 0.19, w: 0.21, square: 0.82, segW: 40, segH: 28, keepUV: true,
+  wBumps: [[-0.05, 0.62, 0.32], [0.02, -0.5, 0.35]], hBumps: [[-0.04, 0.7, 0.32], [0.025, -0.45, 0.35]], lifts: [[-0.03, 0.8, 0.4]],
+  colorAt: (x, y, z, c) => c.set(0xffffff)
+});
+// brede, afgeplatte roze snoet (afgeronde rechthoek), geen bal
+const cowSnoetGeo = makeBodyGeo({ len: 0.11, h: 0.13, w: 0.2, square: 0.7, segW: 32, segH: 20, colorAt: (x, y, z, c) => c.set(0xffffff) });
+const cowHeadMats = [-1, 0, 1].map((side) => {
+  const white = new THREE.Color(0xf4f1ea);
+  const pink = new THREE.Color(0xf0bcb6);
+  const black = new THREE.Color(0x2b2b2b);
+  return makeToonMat(0xffffff, { map: bakeBodyTexture((x, y, z, c) => {
+    c.copy(white);
+    if (side && x * side > 0.3 && y > -0.1 && z > -0.55 && z < 0.35) c.copy(black);
+  }) });
+});
 import { ANIMAL_MASS, KNOCK_STYLE, startKnock, updateKnock } from './animal-knock.js';
 import { deciduousFoliageObjects } from './scene-setup.js';
 import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from './island-scenery.js';
@@ -658,45 +678,167 @@ function createOpenShed__build(len, depth, pal) {
   return g;
 }
 
-// Eenvoudige low-poly koe (zwart-wit) voor de wei van Sunny Acres
+// Koe (zwart-wit) voor de wei: ronde romp uit een stuk met vlekken (elke koe anders), uier, staart met kwast,
+// brede kop met roze neus, grote zachte ogen, hoorntjes en zijwaartse oren, poten met knie en hoef.
+// userData.legs (scharnieren) en userData.head (kop, standaardhoogte 1.35) blijven zoals de wei ze gebruikt.
 const cowWhiteMat = makeToonMat(0xf4f1ea);
 const cowBlackMat = makeToonMat(0x2b2b2b);
 const cowPinkMat = makeToonMat(0xe8a0a0);
 const cowHornMat = makeToonMat(0xe8dcc0);
+const cowHoofMat = makeToonMat(0x3a332e); // donkere hoeven
+const cowRimMat = makeToonMat(0xb9ada0); // licht randje om het oog (zichtbaar op een zwarte vlek)
+const cowNostrilMat = new THREE.MeshBasicMaterial({ color: 0x3a1f22 });
+// Vlekken als textuur (scherpe, vloeiende randen), getekend in de uv-ruimte van de romp
+const cowBodyGeoShared = makeBodyGeo({
+  // ronde ton: minder doosachtig, een diepe buik die in het midden iets doorhangt, een schoft die net boven
+  // de rug uitkomt, heupknobbels achter, en heupen/schouders die de poten omsluiten
+  len: 1.0, h: 0.5, w: 0.47, square: 0.76, segW: 32, segH: 22, keepUV: true,
+  hBumps: [[0.015, -0.55, 0.35], [0.03, 0.5, 0.3]], wBumps: [[-0.03, -0.6, 0.35], [0.03, 0.05, 0.5], [0.02, 0.45, 0.35]],
+  lifts: [[0.03, -0.62, 0.22], [0.035, 0.55, 0.25]], tuck: [-0.12, -0.05, 0.6],
+  haunches: [[0.13, -0.52, 0.3], [0.1, 0.6, 0.28]],
+  colorAt: (x, y, z, c) => c.set(0xffffff)
+});
+function cowSpotMat() {
+  const spots = [];
+  // drie vlekken per flank (en soms een over de rug), zodat elke koe aan beide kanten duidelijk gevlekt is
+  for (let k = 0; k < 6; k++) {
+    const side = k % 2 ? 1 : -1;
+    const v = new THREE.Vector3(side * (0.55 + Math.random() * 0.4), Math.random() * 0.8 - 0.15, (Math.floor(k / 2) - 1) * 0.6 + (Math.random() - 0.5) * 0.3).normalize();
+    spots.push({ v, r: 0.32 + Math.random() * 0.18, seed: Math.random() * 6 });
+  }
+  if (Math.random() < 0.6) spots.push({ v: new THREE.Vector3(0, 1, Math.random() - 0.5).normalize(), r: 0.35, seed: Math.random() * 6 });
+  const W = 512, H = 256;
+  const data = new Uint8Array(W * H * 4);
+  const white = [244, 241, 234];
+  const black = [43, 43, 43];
+  const d = new THREE.Vector3();
+  for (let py = 0; py < H; py++) {
+    const theta = ((py + 0.5) / H) * Math.PI;
+    for (let px = 0; px < W; px++) {
+      const phi = ((px + 0.5) / W) * Math.PI * 2;
+      // richting op de bol zoals SphereGeometry hem maakt, daarna gedraaid zoals de romp (polen voor en achter)
+      const ox = -Math.cos(phi) * Math.sin(theta);
+      const oy = Math.cos(theta);
+      const oz = Math.sin(phi) * Math.sin(theta);
+      d.set(ox, -oz, oy);
+      let k = 0;
+      for (const s of spots) {
+        const wob = 0.06 * Math.sin(d.x * 7 + d.z * 5 + s.seed) * Math.cos(d.y * 6 + s.seed);
+        const edge = s.r + wob - d.angleTo(s.v);
+        k = Math.max(k, THREE.MathUtils.clamp(edge * 60 + 0.5, 0, 1)); // scherpe, maar gladde rand
+      }
+      // v loopt in de textuur van onder naar boven
+      const j = ((H - 1 - py) * W + px) * 4;
+      data[j] = white[0] + (black[0] - white[0]) * k;
+      data[j + 1] = white[1] + (black[1] - white[1]) * k;
+      data[j + 2] = white[2] + (black[2] - white[2]) * k;
+      data[j + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, W, H);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return makeToonMat(0xffffff, { map: tex });
+}
 function createCow() {
   const g = new THREE.Group();
-  const body = createOutlinedMesh(new THREE.BoxGeometry(0.95, 0.85, 1.75), cowWhiteMat, 0.035);
-  body.position.y = 1.05;
+  const body = createOutlinedMesh(cowBodyGeoShared, cowSpotMat(), 0.035);
+  body.position.set(0, 1.08, -0.04);
   g.add(body);
-  [[0.48, 1.15, 0.3, 0.5, 0.6], [-0.48, 0.95, -0.4, 0.55, 0.5], [0.2, 1.48, -0.2, 0.7, 0.5]].forEach(([px, py, pz, sw, sd]) => {
-    const spot = new THREE.Mesh(new THREE.BoxGeometry(px === 0.2 ? sw : 0.04, px === 0.2 ? 0.04 : 0.5, sd), cowBlackMat);
-    spot.position.set(px === 0.2 ? px : px + Math.sign(px) * 0.01, py, pz);
-    g.add(spot);
+  // uier tussen de achterpoten, met vier speentjes
+  const udder = createOutlinedMesh(new THREE.SphereGeometry(0.16, 14, 10), cowPinkMat, 0.016, false);
+  udder.scale.set(1, 0.68, 1.1);
+  udder.position.set(0, 0.56, -0.42);
+  g.add(udder);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+    const teat = createOutlinedMesh(new THREE.CylinderGeometry(0.022, 0.026, 0.08, 8), cowPinkMat, 0.008, false);
+    teat.position.set(sx * 0.065, 0.47, -0.42 + sz * 0.07);
+    g.add(teat);
   });
-  const head = createOutlinedMesh(new THREE.BoxGeometry(0.55, 0.55, 0.6), cowWhiteMat, 0.03);
-  head.position.set(0, 1.35, 1.1);
+  // staart met zwarte kwast
+  const tail = new THREE.Group();
+  // staartaanzet precies op het achterwerk (straal vanuit het lijf naar achteren)
+  const tailHit = hitLocal(body.children[0].geometry, new THREE.Vector3(0, 0.33, 0), new THREE.Vector3(0, 0, -1));
+  tail.position.set(0, 1.08 + 0.33, -0.04 + (tailHit ? tailHit.point.z + 0.03 : -0.85));
+  g.add(tail);
+  const tailRope = createOutlinedMesh(new THREE.CylinderGeometry(0.025, 0.032, 0.92, 6), cowWhiteMat, 0.012, false);
+  tailRope.position.y = -0.46;
+  tail.add(tailRope);
+  const tuft = createOutlinedMesh(new THREE.SphereGeometry(0.06, 8, 6), cowBlackMat, 0.012, false);
+  tuft.scale.set(1, 1.6, 1);
+  tuft.position.y = -0.96;
+  tail.add(tuft);
+  tail.rotation.x = 0.28; // hangt schuin langs de billen naar beneden
+  g.userData.tail = tail;
+
+  // hals: van de schoft naar de kop
+  // hals uit een stuk: begint breed diep in de borst en loopt taps en licht gebogen naar de kop, met een
+  // zachte halskwab eronder; zo is er geen harde rand tussen lijf en hals
+  const neckWhite = new THREE.Color(0xf4f1ea);
+  const neck = createOutlinedMesh(taperTube([[0, 1.0, 0.5], [0, 1.12, 0.86], [0, 1.24, 1.06], [0, 1.33, 1.18]], (t) => 0.4 - 0.17 * t, (t, c) => c.copy(neckWhite), 20, 16), kitVertexMat, 0.03, false);
+  neck.scale.x = 0.92;
+  g.add(neck);
+  const dewlap = createOutlinedMesh(new THREE.SphereGeometry(0.2, 14, 10), cowWhiteMat, 0.026, false);
+  dewlap.scale.set(0.62, 1, 1.2);
+  dewlap.position.set(0, 0.96, 0.92);
+  dewlap.rotation.x = -0.5;
+  g.add(dewlap);
+  const head = new THREE.Group();
+  head.position.set(0, 1.35, 1.2);
   g.add(head);
-  const snout = createOutlinedMesh(new THREE.BoxGeometry(0.5, 0.28, 0.2), cowPinkMat, 0.02, false);
-  snout.position.set(0, 1.2, 1.45);
-  g.add(snout);
-  [-0.22, 0.22].forEach((hx) => {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.25, 5), cowHornMat);
-    horn.position.set(hx, 1.7, 1.05);
-    g.add(horn);
+  // cartoonachtige kop: kort en rond, licht omlaag, met een grote roze snoet, grote ogen, een kuifje tussen
+  // de hoorntjes en oren opzij
+  const patchSide = Math.random() < 0.6 ? (Math.random() < 0.5 ? -1 : 1) : 0;
+  const headGeo = cowHeadGeo;
+  const face = new THREE.Group();
+  face.position.set(0, 0.04, 0.08);
+  face.rotation.x = 0.48;
+  face.scale.setScalar(1.22);
+  head.add(face);
+  face.add(createOutlinedMesh(headGeo, cowHeadMats[patchSide + 1], 0.03, false));
+  const snoet = createOutlinedMesh(cowSnoetGeo, cowPinkMat, 0.026, false);
+  snoet.position.set(0, -0.085, 0.27);
+  face.add(snoet);
+  [-1, 1].forEach((sd) => {
+    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), cowNostrilMat);
+    nostril.scale.set(0.8, 1.15, 0.45);
+    nostril.position.set(sd * 0.08, -0.075, 0.375);
+    nostril.rotation.set(-0.3, sd * 0.35, sd * 0.35);
+    face.add(nostril);
+    const horn = createOutlinedMesh(new THREE.ConeGeometry(0.04, 0.17, 8), cowHornMat, 0.012, false);
+    horn.position.set(sd * 0.15, 0.2, -0.14);
+    horn.rotation.z = -sd * 0.7;
+    face.add(horn);
+    // koeienoren: breed blad dat opzij en iets omlaag hangt, de roze binnenkant naar voren
+    addLeafEar(face, sd, 0.19, 0.07, -0.15, 0.085, 0.23, cowWhiteMat, cowPinkMat, 1.85, { turn: 0.45, back: 0.1, cup: 0.5 });
   });
+  // kuifje tussen de hoorntjes
+  [[-0.04, 0.0, -0.3], [0.0, 0.02, 0], [0.04, 0.0, 0.3]].forEach(([x, dy, tilt]) => {
+    const tuft = createOutlinedMesh(new THREE.ConeGeometry(0.035, 0.09, 7), cowWhiteMat, 0.01, false);
+    tuft.position.set(x, 0.2 + dy, -0.06);
+    tuft.rotation.set(0.5, 0, tilt);
+    face.add(tuft);
+  });
+  addEyes(face, { name: 'koe', x: 0.14, y: 0.1, z: 0.04, r: 0.042, yaw: 0.8, embed: 0.1, ringMat: cowRimMat, onto: { geo: headGeo, up: 0.2 } });
+
   const legs = [];
-  [[-0.32, 0.6], [0.32, 0.6], [-0.32, -0.6], [0.32, -0.6]].forEach(([lx, lz]) => {
-    // Pivot bovenaan de poot zodat hij kan zwaaien tijdens het lopen
-    const pivot = new THREE.Group();
-    pivot.position.set(lx, 0.7, lz);
-    const leg = createOutlinedMesh(new THREE.BoxGeometry(0.2, 0.7, 0.2), cowWhiteMat, 0.02, false);
-    leg.position.y = -0.35;
-    pivot.add(leg);
-    g.add(pivot);
-    legs.push(pivot);
+  const legObjs = [];
+  // poten binnen de schouders en heupen (anders steekt de bovenkant als een plaatje uit het lijf), stevig
+  [[-0.23, 0.58, true], [0.23, 0.58, true], [-0.22, -0.52, false], [0.22, -0.52, false]].forEach(([lx, lz, front]) => {
+    const leg = front
+      ? animalLeg(g, lx, 1.02, lz, 0.55, 0.44, 0.18, 0.135, 0.12, cowWhiteMat, cowHoofMat, true)
+      : animalLeg(g, lx, 1.06, lz, 0.59, 0.44, 0.19, 0.135, 0.12, cowWhiteMat, cowHoofMat, false);
+    legs.push(leg.pivot);
+    legObjs.push(leg);
   });
   g.userData.legs = legs;
+  g.userData.legObjs = legObjs;
+  g.userData.lieDrop = lieDrop(legObjs);
   g.userData.head = head;
+  // onderlinge maat: de koe was naast hert en eland te klein (1,1x echte maat tegen 1,4x)
+  g.scale.setScalar(1.25);
   return g;
 }
 
@@ -945,7 +1087,7 @@ function buildFarm(farmLot) {
       cow.position.set(w.x, getTerrainHeight(w.x, w.z), w.z);
       cow.rotation.y = Math.random() * Math.PI * 2;
       scene.add(cow);
-      const collider = { x: w.x, z: w.z, r: 1.1 }; // geen harde botsrand: koeien zijn aan te rijden (hitCows)
+      const collider = { x: w.x, z: w.z, r: 1.35 }; // geen harde botsrand: koeien zijn aan te rijden (hitCows)
       cows.push({
         mesh: cow, collider, lx, lz, tx: lx, tz: lz, toWorld, yaw,
         bounds: { minX: pMinX + 2.5, maxX: pMaxX - 2.5, minZ: pMinZ + 2.5, maxZ: pMaxZ - 2.5 },
@@ -1097,6 +1239,7 @@ export function updateCows(px, pz, dt, elapsed) {
       c.collider.z = pos.z;
     }
     if (distPlayer < 10 && c.speed < 2) {
+      c.restT = 0;
       // Schrikken: doel aan de andere kant van de wei kiezen
       const away = Math.atan2(pos.x - px, pos.z - pz) - c.yaw;
       c.tx = THREE.MathUtils.clamp(c.lx + Math.sin(away) * 9, b.minX, b.maxX);
@@ -1110,9 +1253,19 @@ export function updateCows(px, pz, dt, elapsed) {
     if (d < 0.3) {
       c.speed = 0;
       c.idle -= dt;
-      // Grazen: kop gaat op en neer
-      c.mesh.userData.head.position.y = 1.35 - (Math.sin(elapsed * 1.4 + c.phase) * 0.5 + 0.5) * 0.45;
-      if (c.idle <= 0) {
+      // Grazen: kop gaat op en neer (liggend niet: dan herkauwt ze met de kop omhoog)
+      c.mesh.userData.head.position.y = 1.35 - (Math.sin(elapsed * 1.4 + c.phase) * 0.5 + 0.5) * 0.45 * (1 - (c.lie || 0));
+      c.mesh.userData.legObjs.forEach((l) => {
+        l.pivot.rotation.x *= 1 - Math.min(1, dt * 6);
+        l.knee.rotation.x *= 1 - Math.min(1, dt * 6);
+        if (l.stifle) l.stifle.rotation.x *= 1 - Math.min(1, dt * 6);
+        if (l.elbow) l.elbow.rotation.x *= 1 - Math.min(1, dt * 6);
+      });
+      if (c.idle <= 0 && !(c.restT > 0) && Math.random() < 0.3) {
+        // een tijdje gaan liggen en herkauwen
+        c.restT = 20 + Math.random() * 25;
+        c.idle = c.restT;
+      } else if (c.idle <= 0) {
         for (let tries = 0; tries < 6; tries++) {
           const nx = THREE.MathUtils.lerp(b.minX, b.maxX, Math.random());
           const nz = THREE.MathUtils.lerp(b.minZ, b.maxZ, Math.random());
@@ -1136,14 +1289,41 @@ export function updateCows(px, pz, dt, elapsed) {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       c.mesh.rotation.y += diff * Math.min(1, dt * 3);
-      const swing = Math.sin(elapsed * (c.speed > 1.5 ? 11 : 6) + c.phase) * 0.45;
-      c.mesh.userData.legs.forEach((leg, i) => { leg.rotation.x = i % 3 === 0 ? swing : -swing; });
+      // stappen in vier tellen (linksachter, linksvoor, rechtsachter, rechtsvoor) met buigende knieen; rennen
+      // is een logge handgalop in drie tellen met een schommelend, verend lijf
+      const run = c.speed > 1.5;
+      const rate = run ? 7 : 4.5;
+      const gait = run ? GAITS.canter : GAITS.walk;
+      c.mesh.userData.legObjs.forEach((l, i) => {
+        const ph = elapsed * rate + c.phase + gait[i] * Math.PI * 2;
+        l.pivot.rotation.x = -Math.sin(ph) * (run ? 0.5 : 0.3);
+        l.knee.rotation.x = l.front ? 0.04 + Math.max(0, Math.cos(ph)) * (run ? 0.65 : 0.4) : -(0.04 + Math.max(0, Math.cos(ph)) * (run ? 0.5 : 0.3));
+      });
+      syncStifles(c.mesh.userData.legObjs);
       c.mesh.userData.head.position.y = 1.35;
       c.collider.x = w.x;
       c.collider.z = w.z;
       alignCow(c);
+      if (run) {
+        pos.y += (0.5 + 0.5 * Math.sin(elapsed * rate + c.phase + 1.2)) * 0.12;
+        c.mesh.rotation.x += Math.sin(elapsed * rate + c.phase + 0.4) * 0.07;
+      }
+      c.baseY = pos.y;
       if (c.speed > 1.5 && d < 1) c.speed = 0.9;
     }
+    // liggen: poten onder het lijf, lijf op de grond, iets op de zij, rustig ademen en herkauwen
+    if (c.restT > 0) c.restT -= dt;
+    const wantLie = c.restT > 0 && c.speed === 0 ? 1 : 0;
+    c.lie = THREE.MathUtils.clamp((c.lie || 0) + (wantLie ? 0.6 : -3) * dt, 0, 1);
+    const head = c.mesh.userData.head;
+    if (c.lie > 0) {
+      const k = c.lie * c.lie * (3 - 2 * c.lie);
+      if (c.baseY === undefined) c.baseY = pos.y;
+      foldLegs(c.mesh.userData.legObjs, k);
+      pos.y = c.baseY - (c.mesh.userData.lieDrop * c.mesh.scale.y - Math.sin(elapsed * 1.5 + c.phase) * 0.01) * k;
+      c.mesh.rotation.z = (c.phase % 2 > 1 ? 0.08 : -0.08) * k;
+      head.rotation.y = Math.sin(elapsed * 2.2 + c.phase) * 0.06 * k;
+    } else if (head.rotation.y !== 0) head.rotation.y = 0;
   }
 }
 
