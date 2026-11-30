@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { scene, makeToonMat } from './scene-setup.js';
+import { birdBody, birdHead, flightWing, addBeak, featherGeo } from './bird-kit.js';
 import { animalLeg, makeBodyGeo, furColors, kitVertexMat, addEyes, addNose, addSnout, addEar, addRoundEar, setLegPhases, taperTube, addFluffyTail, createOutlinedMesh, withOutlineScale, kitNoseMat, addLeafEar, foldLegs, lieDrop, GAITS, syncStifles } from './animal-kit.js';
 import { WATER_LEVEL, getClosestNetworkRoad } from './roads.js';
 import { getTerrainHeight } from './terrain.js';
+import { iceState } from './drive-surface.js';
+import { getLakeShoreRadius } from './water-lots.js';
 import { isInsideTownFootprint } from './props.js';
 import { MOOSE_LAKE, ISLAND_CENTER, getIslandPolar, getCoastRadius } from './landscape.js';
 import { hardColliders, destructibles } from './demolition.js';
@@ -481,36 +484,60 @@ const createSquirrel = withOutlineScale(0.8, function createSquirrel() {
 
 const eagleBrownMat = makeToonMat(0x4a3424);
 const eagleWhiteMat = makeToonMat(0xf8f4ea);
+// Amerikaanse zeearend: donkerbruin lijf en egaal bruine vleugels met losse slagpennen aan de punten, witte kop en
+// staart, gele haaksnavel en gele klauwen tegen de buik
+const eagleBodyGeo = birdBody({
+  len: 0.62, h: 0.3, w: 0.3, breast: 0.04, taper: 0.06,
+  colorAt: (x, y, z, c) => c.set(0x4a3424)
+});
+const eagleHeadGeo = birdHead(0.2, (x, y, z, c) => c.set(0xf8f4ea), 1.15);
+const eagleTailFeather = featherGeo(0.55, 0.16, (t, c) => c.set(0xf8f4ea));
+const fishSilverMat = makeToonMat(0xa9b8c4);
 function createEagle() {
   const root = new THREE.Group();
-  const body = createOutlinedMesh(new THREE.SphereGeometry(0.35, 8, 7), eagleBrownMat, 0.03, false, false);
-  body.scale.set(0.8, 0.7, 1.7);
+  const body = createOutlinedMesh(eagleBodyGeo, kitVertexMat, 0.03, false, false);
   root.add(body);
-  const head = createOutlinedMesh(new THREE.SphereGeometry(0.22, 8, 7), eagleWhiteMat, 0.025, false, false);
+  const head = createOutlinedMesh(eagleHeadGeo, kitVertexMat, 0.025, false, false);
   head.position.set(0, 0.12, 0.62);
   root.add(head);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 5), beakYellowMat);
-  beak.rotation.x = Math.PI / 2;
-  beak.position.set(0, 0.08, 0.86);
-  root.add(beak);
-  const tail = createOutlinedMesh(new THREE.BoxGeometry(0.5, 0.06, 0.45), eagleWhiteMat, 0.02, false, false);
-  tail.position.set(0, 0, -0.75);
+  addBeak(head, -0.02, 0.17, 0.24, 0.07, beakYellowMat, 'hook');
+  addEyes(head, { name: 'arend', headW: 0.4, x: 0.11, y: 0.05, z: 0.08, r: 0.044, yaw: 0.8, embed: 0.35, onto: { geo: eagleHeadGeo } });
+  // witte waaierstaart (plat, naar achteren)
+  const tail = new THREE.Group();
+  tail.position.set(0, 0, -0.55);
+  tail.rotation.x = -Math.PI / 2;
   root.add(tail);
-  const wings = [];
-  [-1, 1].forEach((side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.2, 0.08, 0.05);
-    root.add(pivot);
-    const wing = createOutlinedMesh(new THREE.BoxGeometry(1.9, 0.07, 0.75), eagleBrownMat, 0.025, false, false);
-    wing.position.set(side * 0.95, 0, 0);
-    pivot.add(wing);
-    const tip = createOutlinedMesh(new THREE.BoxGeometry(0.6, 0.06, 0.5), mooseDarkMat, 0.02, false, false);
-    tip.position.set(side * 2.1, 0, -0.08);
-    pivot.add(tip);
-    wings.push({ pivot, side });
+  [-0.35, -0.12, 0.12, 0.35].forEach((a) => {
+    const f = createOutlinedMesh(eagleTailFeather, kitVertexMat, 0.016, false, false);
+    f.rotation.z = a;
+    tail.add(f);
   });
-  root.scale.setScalar(1.5);
-  return { root, wings };
+  // klauwen tegen de buik
+  [-1, 1].forEach((sd) => {
+    const foot = createOutlinedMesh(new THREE.SphereGeometry(0.08, 8, 6), beakYellowMat, 0.012, false, false);
+    foot.scale.set(0.8, 0.6, 1.3);
+    foot.position.set(sd * 0.12, -0.24, -0.15);
+    root.add(foot);
+  });
+  // vis in de klauwen (alleen zichtbaar na een duik)
+  const fish = new THREE.Group();
+  fish.position.set(0, -0.34, -0.1);
+  const fishBody = createOutlinedMesh(new THREE.SphereGeometry(0.12, 12, 8), fishSilverMat, 0.014, false, false);
+  fishBody.scale.set(0.45, 0.7, 2.2);
+  fish.add(fishBody);
+  const fishTail = createOutlinedMesh(new THREE.ConeGeometry(0.1, 0.16, 4), fishSilverMat, 0.01, false, false);
+  fishTail.rotation.x = Math.PI / 2;
+  fishTail.scale.set(0.3, 1, 1);
+  fishTail.position.z = -0.32;
+  fish.add(fishTail);
+  fish.visible = false;
+  root.add(fish);
+  const wings = [-1, 1].map((side) => {
+    const pivot = flightWing(root, side, 0.2, 0.08, 0.15, 2.1, 0.85, eagleBrownMat, { fingers: 5, feathers: 6, outline: 0.025 });
+    return { pivot, side };
+  });
+  root.scale.setScalar(0.68); // spanwijdte ongeveer 3,4 m: groot, maar geen vliegtuig
+  return { root, wings, fish };
 }
 
 // ---------- Plaatsen ----------
@@ -793,7 +820,7 @@ function updateWaterFlight(dk, dt, elapsed) {
   const z = f.sz + (f.tz - f.sz) * e;
   // eend: boog door de lucht; zwaan: rent over het water en komt maar net los
   const h = Math.sin(u * Math.PI) * f.peak;
-  dk.root.position.set(x, WATER_LEVEL + 0.06 + h, z);
+  dk.root.position.set(x, WATER_LEVEL + (dk.floatY ?? 0.06) + h, z);
   dk.root.rotation.x = dk.swan ? -0.15 : -0.25 * Math.cos(u * Math.PI);
   const flap = Math.sin(elapsed * (dk.swan ? 16 : 24)) * 0.9;
   dk.wings.forEach((w) => { w.pivot.rotation.z = w.sd * flap; });
@@ -1013,12 +1040,49 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
       // pikken in de grond bij stilstand, rennend met de kop naar voren
       a.headPivot.rotation.x = speed === 0 ? Math.max(0, Math.sin(elapsed * 7 + a.phase * 3)) * 1.1 : 0.2;
       if (a.fear > 0) a.angle += Math.sin(elapsed * 9 + a.phase) * 3 * dt; // zigzaggen
+      if (a.rooster) {
+        // de haan kraait af en toe: borst vooruit, kop omhoog, snavel open
+        a.crowT = (a.crowT ?? 6 + Math.random() * 10) - (a.fear > 0 ? 0 : dt);
+        if (a.crowT < 0 && a.fear <= 0) {
+          a.walking = false; // hij blijft staan om te kraaien
+          const k = Math.sin(Math.min(1, -a.crowT / 1.6) * Math.PI);
+          a.headPivot.rotation.x = -0.7 * k;
+          a.bodyGroup.rotation.x = -0.25 * k;
+          if (a.jaw) a.jaw.rotation.x = 0.5 * k * (0.7 + 0.3 * Math.sin(elapsed * 30));
+          if (a.crowT < -1.6) a.crowT = 12 + Math.random() * 18;
+        } else {
+          a.bodyGroup.rotation.x *= 1 - Math.min(1, dt * 6);
+          if (a.jaw) a.jaw.rotation.x = 0;
+        }
+      }
     }
     if (a.species === 'turkey' || a.species === 'chicken') {
-      if (a.species === 'turkey') a.headPivot.rotation.x = speed > 0 && a.fear <= 0 ? Math.max(0, Math.sin(elapsed * 5 + a.cycle)) * 0.55 : 0;
+      // kopknikken bij het lopen: de kop blijft even op zijn plek en schiet dan naar voren (zoals echte hoenders)
+      if (a.headBaseZ === undefined) a.headBaseZ = a.headPivot.position.z;
+      const nod = speed > 0 ? ((a.cycle * 2) / (Math.PI * 2)) % 1 : 0;
+      const amp = a.species === 'turkey' ? 0.09 : 0.045;
+      a.headPivot.position.z = a.headBaseZ + (nod < 0.75 ? -nod / 0.75 : -(1 - nod) / 0.25) * amp + amp * 0.5 * (speed > 0 ? 1 : 0);
+      let droop = 0;
+      if (a.species === 'turkey') {
+        // pronken: af en toe zet de kalkoen zijn waaier op, blaast zich op, laat de vleugels hangen en draait
+        // langzaam rond; met de kop naar achteren getrokken
+        a.strutT = (a.strutT ?? 4 + Math.random() * 10) - (a.fear <= 0 ? dt : 0);
+        const strutting = a.strutT < 0 && a.fear <= 0;
+        a.strut = THREE.MathUtils.lerp(a.strut || 0, strutting ? 1 : 0, (strutting ? 2.5 : 6) * dt);
+        if (strutting) {
+          a.walking = false;
+          a.angle += 0.35 * dt;
+          if (a.strutT < -6) a.strutT = 14 + Math.random() * 18;
+        }
+        const k = a.strut;
+        if (a.setFan) a.setFan(k);
+        a.bodyGroup.scale.setScalar(1 + 0.07 * k);
+        a.headPivot.rotation.x = speed > 0 && a.fear <= 0 ? Math.max(0, Math.sin(elapsed * 5 + a.cycle)) * 0.35 : -0.3 * k;
+        droop = 0.35 * k;
+      }
       const flap = a.fear > 0 ? Math.sin(elapsed * 28) * 0.7 : 0;
-      a.leftWing.rotation.z = flap;
-      a.rightWing.rotation.z = -flap;
+      a.leftWing.rotation.z = flap - droop;
+      a.rightWing.rotation.z = -flap + droop;
     }
     if (a.tail) {
       const wag = Math.sin(elapsed * (speed > 0 ? 9 : 3) + a.cycle) * (speed > 3 ? 0.15 : 0.35);
@@ -1049,13 +1113,56 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
       continue;
     }
     if (horn && Math.hypot(dk.root.position.x - horn.x, dk.root.position.z - horn.z) < 30) dk.scared = 2.5;
-    const spd = dk.scared > 0 ? 4 : 1;
+    // in de winter staan ze op het ijs (pootjes zichtbaar) en schuifelen ze langzaam rond
+    const onIce = iceState.frozen && iceState.isIce(dk.root.position.x, dk.root.position.z);
+    if (dk.legs) dk.legs.forEach((l) => { l.visible = onIce; });
+    const spd = (dk.scared > 0 ? 4 : 1) * (onIce ? 0.4 : 1);
     if (dk.scared > 0) dk.scared -= dt;
     dk.orbitAng = (dk.orbitAng ?? dk.phase) + dt * dk.orbitSpeed * spd;
     const ang = dk.orbitAng;
-    dk.root.position.set(dk.centerX + Math.cos(ang) * dk.orbitR, WATER_LEVEL + 0.06 + Math.sin(elapsed * 2.2 + dk.bobPhase) * 0.025, dk.centerZ + Math.sin(ang) * dk.orbitR);
+    const baseY = onIce ? iceState.surfaceY + (dk.swan ? 0.1 : 0.04) * (dk.root.scale.y) : WATER_LEVEL + (dk.floatY ?? 0.06) + Math.sin(elapsed * 2.2 + dk.bobPhase) * 0.025;
+    dk.root.position.set(dk.centerX + Math.cos(ang) * dk.orbitR, baseY, dk.centerZ + Math.sin(ang) * dk.orbitR);
     dk.root.rotation.y = -ang + Math.PI / 2;
+    if (onIce) {
+      // waggelen op het ijs
+      const w = Math.sin(elapsed * 5 + dk.bobPhase);
+      dk.bodyGroup.rotation.z = w * 0.08;
+      dk.legs.forEach((l, k) => { l.rotation.x = (k ? -w : w) * 0.4; });
+      dk.bodyGroup.position.y = 0;
+      dk.bodyGroup.rotation.x = 0;
+      continue;
+    }
+    dk.bodyGroup.rotation.z = 0;
     dk.bodyGroup.position.y = Math.abs(Math.sin(elapsed * 6 + dk.bobPhase)) * 0.03;
+    if (dk.swan) {
+      // dreigen: kom je te dicht bij (maar niet zo dicht dat hij wegvliegt), dan legt de zwaan zijn hals laag
+      // naar voren en zet hij zijn vleugels op
+      const near = distSq < 16 * 16;
+      dk.hiss = THREE.MathUtils.lerp(dk.hiss || 0, near ? 1 : 0, 4 * dt);
+      if (dk.neckGroup) dk.neckGroup.rotation.x = 0.75 * dk.hiss;
+      if (dk.folded) dk.folded.forEach((w) => { w.rotation.z = -w.userData.sd * (0.25 + 0.55 * dk.hiss); });
+      if (near) dk.root.rotation.y = Math.atan2(px - dk.root.position.x, pz - dk.root.position.z);
+    } else {
+      // grondelen: kopje-onder met het achterwerk omhoog, daarna even met de vleugels flapperen
+      dk.dabT = (dk.dabT ?? 3 + Math.random() * 12) - dt;
+      let tip = 0;
+      if (dk.dabT < 0) {
+        const tt = -dk.dabT;
+        tip = tt < 2.4 ? Math.sin(Math.min(1, tt / 0.4) * Math.PI / 2) * (tt > 2.0 ? (2.4 - tt) / 0.4 : 1) : 0;
+        const flapping = tt > 2.4 && tt < 3.3;
+        dk.wings.forEach((w) => {
+          w.pivot.visible = flapping;
+          w.pivot.rotation.z = w.sd * Math.sin(elapsed * 20) * 0.8;
+        });
+        if (flapping) dk.bodyGroup.rotation.x = -0.35;
+        if (tt > 3.3) {
+          dk.dabT = 8 + Math.random() * 14;
+          dk.wings.forEach((w) => { w.pivot.visible = false; });
+        }
+      }
+      if (!(dk.dabT < 0 && -dk.dabT > 2.4)) dk.bodyGroup.rotation.x = 1.25 * tip;
+      dk.bodyGroup.position.y -= 0.06 * tip;
+    }
   }
 
   // --- Eekhoorns: scharrelen bij hun boom, vluchten de stam in ---
@@ -1153,6 +1260,56 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
   // --- Arenden: cirkelen hoog boven het eiland ---
   for (let i = 0; i < eagles.length; i++) {
     const e = eagles[i];
+    if (e.dive) {
+      // duik: in een boog omlaag naar het water, vlak over het water de vis grijpen en met de vis weer omhoog
+      const d = e.dive;
+      d.t += dt;
+      const T = d.t;
+      let x, y, z;
+      if (T < 4) {
+        const k = T / 4;
+        const kk = k * k * (3 - 2 * k);
+        x = d.from.x + (d.to.x - d.from.x) * kk;
+        z = d.from.z + (d.to.z - d.from.z) * kk;
+        y = d.from.y + (WATER_LEVEL + 0.6 - d.from.y) * Math.sin((k * Math.PI) / 2);
+      } else if (T < 4.8) {
+        const k = (T - 4) / 0.8;
+        x = d.to.x + d.dir.x * 6 * k;
+        z = d.to.z + d.dir.z * 6 * k;
+        y = WATER_LEVEL + 0.6 + Math.sin(k * Math.PI) * 0.4;
+        if (e.fish) e.fish.visible = true;
+      } else {
+        const k = Math.min(1, (T - 4.8) / 6);
+        const kk = k * k * (3 - 2 * k);
+        x = d.to.x + d.dir.x * 6 + (d.back.x - d.to.x - d.dir.x * 6) * kk;
+        z = d.to.z + d.dir.z * 6 + (d.back.z - d.to.z - d.dir.z * 6) * kk;
+        y = WATER_LEVEL + 0.6 + (d.back.y - WATER_LEVEL - 0.6) * Math.sin((k * Math.PI) / 2);
+        if (k >= 1) {
+          e.dive = null;
+          if (e.fish) e.fish.visible = false;
+          e.diveTimer = 45 + Math.random() * 60;
+        }
+      }
+      const p0 = e.root.position.clone();
+      e.root.position.set(x, y, z);
+      const heading = Math.atan2(x - p0.x, z - p0.z);
+      e.root.rotation.order = 'YXZ';
+      e.root.rotation.set(T < 4 ? 0.35 : T < 4.8 ? -0.1 : -0.3, heading, 0);
+      const flap = T > 4.4 ? Math.sin(elapsed * 10) * 0.55 : T < 4 ? -0.35 : 0.1;
+      e.wings.forEach((w) => { w.pivot.rotation.z = w.side * (0.08 + flap); });
+      continue;
+    }
+    e.diveTimer = (e.diveTimer ?? 20 + Math.random() * 40) - dt;
+    if (e.diveTimer <= 0 && Math.hypot(e.root.position.x - px, e.root.position.z - pz) < 220) {
+      // doel: een plek op het grote meer, niet te ver van waar hij nu vliegt
+      const a = Math.random() * Math.PI * 2;
+      const r = getLakeShoreRadius(a) * (0.3 + Math.random() * 0.4);
+      const to = { x: Math.cos(a) * r, z: Math.sin(a) * r };
+      const from = e.root.position.clone();
+      const dl = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+      e.dive = { t: 0, from, to, dir: { x: (to.x - from.x) / dl, z: (to.z - from.z) / dl }, back: from.clone() };
+      continue;
+    }
     e.ang += (e.speed / e.radius) * dt * e.dir;
     // Het cirkelcentrum drijft langzaam over het eiland
     e.driftAng += dt * 0.02;

@@ -3,6 +3,7 @@ import { scene, makeToonMat, createOutlinedMesh } from './scene-setup.js';
 import { WATER_LEVEL } from './roads.js';
 import { ISLAND_CENTER, getCoastRadius } from './landscape.js';
 import { spawnParticle } from './effects.js';
+import { makeBodyGeo, bakeBodyTexture, hitLocal } from './animal-kit.js';
 
 // =========================================================
 // ORKA'S: zwemmen rond het eiland, laten hun rugvin zien
@@ -10,48 +11,99 @@ import { spawnParticle } from './effects.js';
 // =========================================================
 const orcaBlackMat = makeToonMat(0x1d1f24);
 const orcaWhiteMat = makeToonMat(0xf4f4f0);
+const orcaEyeMat = makeToonMat(0x0b0c0f);
 
+// Lijf uit een vorm: vol en rond bij de kop, naar achteren smal en zijdelings plat uitlopend naar de staart.
+// Het zwart-witpatroon is een textuur met scherpe randen: witte kin en buik die achter opzwiept langs de flank,
+// de witte vlek achter het oog en het grijze zadel achter de rugvin.
+const orcaBodyGeo = makeBodyGeo({
+  len: 3.6, h: 1.05, w: 1.15, segW: 48, segH: 30, keepUV: true,
+  hBumps: [[-0.55, -0.95, 0.55], [0.06, 0.4, 0.5]],
+  wBumps: [[-0.75, -0.95, 0.6], [0.05, 0.3, 0.5]],
+  lifts: [[0.08, -0.85, 0.35], [-0.05, 0.95, 0.25]],
+  colorAt: (x, y, z, c) => c.set(0xffffff)
+});
+const orcaPatternMat = (() => {
+  const black = new THREE.Color(0x1d1f24);
+  const white = new THREE.Color(0xf4f4f0);
+  const grey = new THREE.Color(0xa4a9b0);
+  const bump = (v, c, w) => Math.exp(-((v - c) * (v - c)) / (w * w));
+  return makeToonMat(0xffffff, { map: bakeBodyTexture((x, y, z, c) => {
+    c.copy(black);
+    // buik, en de witte vlek die achter langs de flank omhoog zwiept
+    const bellyLine = -0.42 + 0.42 * bump(z, -0.42, 0.18);
+    if (y < bellyLine && z > -0.7) c.copy(white);
+    if (y < -0.3 && z > 0.6 && z < 0.95) c.copy(white); // witte onderkaak; het puntje van de snuit blijft zwart
+    if (z > 0.95) c.copy(black);
+    // oogvlek: langwerpig, schuin omhoog naar achteren, boven en achter het oog
+    // oogvlek: een rond-ovale vlek (niet langgerekt), licht schuin omhoog naar achteren
+    const ex = (z - 0.62) / 0.12;
+    const ey = (y - 0.27 - (0.62 - z) * 0.3) / 0.16;
+    if (Math.abs(x) > 0.35 && ex * ex + ey * ey < 1) c.copy(white);
+    // grijs zadel achter de rugvin: een zachte halve maan over de rug
+    const sz = (z + 0.28) / 0.2;
+    const sy = (y - 1.0) / 0.32;
+    if (sz * sz + sy * sy < 1 && y > 0.7) c.copy(grey);
+  }, 1024, 512) });
+})();
+// Rugvin: hoog en licht naar achteren gebogen, met afgeronde randen
+const orcaFinGeo = (() => {
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.95, 0);
+  sh.quadraticCurveTo(-0.2, 0.9, 0.15, 2.15);
+  sh.quadraticCurveTo(0.35, 1.0, 0.8, 0);
+  sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 2, curveSegments: 10 });
+  g.translate(0, 0, -0.08);
+  g.rotateY(-Math.PI * 0.5);
+  return g;
+})();
+// Staartvin: twee brede, licht naar achteren gebogen lobben met een inkeping in het midden
+const orcaFlukeGeo = (() => {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, 0.15);
+  sh.quadraticCurveTo(0.7, 0.25, 1.35, -0.45);
+  sh.quadraticCurveTo(0.8, -0.35, 0.1, -0.55);
+  sh.lineTo(0, -0.42);
+  sh.lineTo(-0.1, -0.55);
+  sh.quadraticCurveTo(-0.8, -0.35, -1.35, -0.45);
+  sh.quadraticCurveTo(-0.7, 0.25, 0, 0.15);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2, curveSegments: 10 });
+  g.translate(0, 0, -0.05);
+  g.rotateX(Math.PI / 2);
+  return g;
+})();
 function createOrca() {
   const g = new THREE.Group();
-  // Lijf: gestrekte bol, neus naar +z
-  const body = createOutlinedMesh(new THREE.SphereGeometry(1, 14, 10), orcaBlackMat, 0.05);
-  body.scale.set(1.15, 1.05, 3.6);
+  const body = createOutlinedMesh(orcaBodyGeo, orcaPatternMat, 0.05);
   g.add(body);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), orcaWhiteMat);
-  belly.scale.set(0.95, 0.7, 2.8);
-  belly.position.set(0, -0.38, 0.5);
-  g.add(belly);
-  // Witte oogvlekken
-  [-1, 1].forEach((side) => {
-    const patch = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), orcaWhiteMat);
-    patch.scale.set(0.4, 0.55, 1.2);
-    patch.position.set(side * 0.82, 0.38, 2.3);
-    g.add(patch);
+  // eigen oog, geen comic-oog: de witte oogvlek leest al als oog. Een klein glanzend zwart ovaaltje op de
+  // huid, aan de voorrand van de witte vlek, zoals bij een echte orka
+  [-1, 1].forEach((sd) => {
+    const hit = hitLocal(orcaBodyGeo, new THREE.Vector3(0, 0.2, 2.82), new THREE.Vector3(sd, 0, 0.15).normalize());
+    if (!hit) return;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), orcaEyeMat);
+    eye.scale.set(1.35, 0.85, 0.35);
+    eye.position.copy(hit.point).addScaledVector(hit.normal, 0.01);
+    eye.lookAt(eye.position.clone().add(hit.normal));
+    g.add(eye);
   });
-  // Hoge rugvin (het herkenbare silhouet boven water)
-  const finShape = new THREE.Shape();
-  finShape.moveTo(-0.9, 0);
-  finShape.lineTo(0.25, 2.1);
-  finShape.lineTo(0.75, 0);
-  finShape.closePath();
-  const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.2, bevelEnabled: false });
-  finGeo.translate(0, 0, -0.1);
-  finGeo.rotateY(-Math.PI * 0.5);
-  const fin = createOutlinedMesh(finGeo, orcaBlackMat, 0.04);
-  fin.position.set(0, 0.85, -0.2);
+  const fin = createOutlinedMesh(orcaFinGeo, orcaBlackMat, 0.04);
+  fin.position.set(0, 0.88, -0.2);
   g.add(fin);
-  // Borstvinnen
+  // borstvinnen: ronde peddels laag aan de voorkant
   [-1, 1].forEach((side) => {
-    const flipper = createOutlinedMesh(new THREE.BoxGeometry(1.3, 0.12, 0.7), orcaBlackMat, 0.025, false);
-    flipper.position.set(side * 1.25, -0.45, 1.0);
-    flipper.rotation.z = side * -0.4;
+    const flipper = createOutlinedMesh(new THREE.SphereGeometry(1, 16, 10), orcaBlackMat, 0.025, false);
+    flipper.scale.set(0.62, 0.1, 0.38);
+    flipper.position.set(side * 1.15, -0.55, 1.2);
+    flipper.rotation.set(0.25, side * 0.5, side * -0.45);
     g.add(flipper);
   });
-  // Staart met horizontale vinnen
+  // staart met horizontale vinnen
   const tailGroup = new THREE.Group();
-  tailGroup.position.set(0, 0.05, -3.4);
-  const flukes = createOutlinedMesh(new THREE.BoxGeometry(2.6, 0.12, 0.8), orcaBlackMat, 0.03, false);
-  flukes.position.z = -0.4;
+  tailGroup.position.set(0, 0.12, -3.35);
+  const flukes = createOutlinedMesh(orcaFlukeGeo, orcaBlackMat, 0.03, false);
+  flukes.position.z = -0.1;
   tailGroup.add(flukes);
   g.add(tailGroup);
   g.userData.tail = tailGroup;
@@ -128,6 +180,16 @@ export function updateOrcas(elapsed, dt, px, pz) {
       }
     }
 
+    // spuiten: als de rug boven water komt, een fontein van nevel uit het blaasgat (alleen in de buurt)
+    if (o.breachT < 0 && swim > 0.92 && o.lastSwim <= 0.92 && Math.hypot(px - p.x, pz - p.z) < 170) {
+      const bx = p.x + Math.sin(yaw) * 1.6 * o.scale;
+      const bz = p.z + Math.cos(yaw) * 1.6 * o.scale;
+      for (let k = 0; k < 14; k++) {
+        tmpPos.set(bx + (Math.random() - 0.5) * 0.4, WATER_LEVEL + 0.4 + k * 0.18, bz + (Math.random() - 0.5) * 0.4);
+        spawnParticle(tmpPos, k < 8 ? 'smoke' : 'splash', 1.1 + Math.random() * 0.6);
+      }
+    }
+    o.lastSwim = swim;
     o.mesh.position.set(p.x, y, p.z);
     o.mesh.rotation.order = 'YXZ';
     o.mesh.rotation.set(pitch, yaw, Math.sin(elapsed * 0.8 + o.phase) * 0.06);

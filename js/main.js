@@ -18,6 +18,7 @@ import {
 import { chimneySmokes, giantStarMesh, houseWindows, townClockHands, clearPaths, bayMarkers } from './town.js';
 import { updateWildlife, notifyHorn, hitAnimals, animalAhead } from './wildlife-ai.js';
 import { updateGulls } from './gulls.js';
+import { updateHerons } from './herons.js';
 import { lighthouseBeamPivot, lighthouseBeamMat } from './scenery.js';
 import { updateMinimap, updateFullMap, toggleFullMap, isFullMapOpen, toggleContours } from './minimap.js';
 import {
@@ -1005,6 +1006,7 @@ function animate() {
   const pz = playerVeh.root.position.z;
   updateWildlife(dt, elapsed, px, pz, flight.active ? 0 : totalSpeed);
   updateGulls(dt, elapsed, px, pz, flight.active ? 0 : totalSpeed);
+  updateHerons(dt, elapsed, px, pz, flight.active ? 0 : totalSpeed);
 
   // --- 3. Burgerverkeer ---
   collectVehicleRoots();

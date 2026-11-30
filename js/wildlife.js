@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { scene, makeToonMat } from './scene-setup.js';
 import { animalLeg, makeBodyGeo, furColors, kitVertexMat, addEyes, addNose, addSnout, addEar, addRoundEar, setLegPhases, taperTube, addFluffyTail, bakeBodyTexture, createOutlinedMesh, withOutlineScale, hitLocal, eyeStyle, addLeafEar, darkInk, GAITS } from './animal-kit.js';
+import { birdBody, birdHead, foldedWing, flightWing, birdLeg, addBeak, featherGeo } from './bird-kit.js';
 import { getClosestNetworkRoad, WATER_LEVEL } from './roads.js';
 import { getDistToRivers, getLakeShoreRadius } from './water-lots.js';
 import { getTerrainHeight } from './terrain.js';
@@ -22,6 +23,7 @@ const turkeyFeatherMat = makeToonMat(0x593724);
 const turkeyTailMat = makeToonMat(0x8c512d);
 const turkeyHeadBlueMat = makeToonMat(0x4c749c);
 const wattleRedMat = makeToonMat(0xe62e2e);
+const turkeyBarMat = makeToonMat(0xe9e0cf);
 export const beakYellowMat = makeToonMat(0xf4a226);
 
 const deerFurMat = makeToonMat(0xb57242);
@@ -78,77 +80,89 @@ const beaverGrooveMat = makeToonMat(0x2e2119);
 
 const duckBodyMat = makeToonMat(0x3d3f33);
 const duckWhiteMat = makeToonMat(0xf2ead8);
-const duckBeakMat = makeToonMat(0xf4a226);
+const duckBeakMat = makeToonMat(0xe8b437);
+const duckHeadMat = makeToonMat(0x2f7a46);
 const swanWhiteMat = makeToonMat(0xfaf8f2);
 
+// ---- Wilde kalkoen: bol bronskleurig lijf, een grote waaierstaart met lichte banden aan de punten, een kale
+// blauwe kop met rode lel en snood, vleugels met lichte strepen en roze poten ----
+const turkeyBodyGeo = birdBody({
+  len: 0.56, h: 0.36, w: 0.35, breast: 0.06, taper: 0.12, tailLift: 0.06,
+  colorAt: (x, y, z, c) => {
+    c.set(0x4e301e);
+    if (z > 0.3 && y > -0.4) c.set(0x6b4126); // bronzen borst
+    if (y < -0.55) c.set(0x3a2416);
+  }
+});
+const turkeyFeather = featherGeo(0.46, 0.15, (t, c) => {
+  c.set(0x6b4128);
+  if (t > 0.62) c.set(0x2e1c12); // donkere band
+  if (t > 0.8) c.set(0xe2cda0); // lichte punt
+});
+const turkeyHeadGeo = birdHead(0.1, (x, y, z, c) => c.set(0x86a6cc));
+const turkeyLegMat = makeToonMat(0xc79b8a);
+const turkeyBeakMat = makeToonMat(0xd8b48e);
+const turkeyNeckMat = makeToonMat(0x7c9bc2);
 function createWildTurkey() {
   const root = new THREE.Group();
   const bodyGrp = new THREE.Group();
   root.add(bodyGrp);
-
-  const plumpBody = createOutlinedMesh(new THREE.SphereGeometry(0.45, 10, 9), turkeyFeatherMat, 0.03, true, false);
-  plumpBody.scale.set(0.95, 0.92, 1.2);
-  plumpBody.position.y = 0.58;
-  bodyGrp.add(plumpBody);
-
-  const fanGeo = new THREE.CylinderGeometry(0.72, 0.2, 0.11, 11, 1, false, 0, Math.PI);
-  const fanTail = createOutlinedMesh(fanGeo, turkeyTailMat, 0.028, false, false);
-  fanTail.rotation.x = Math.PI * 0.42;
-  fanTail.rotation.y = Math.PI * 0.5;
-  fanTail.position.set(0, 0.84, -0.46);
+  const body = createOutlinedMesh(turkeyBodyGeo, kitVertexMat, 0.03, true, false);
+  body.position.y = 0.6;
+  body.rotation.x = -0.12; // borst iets omhoog
+  bodyGrp.add(body);
+  // waaierstaart: elf veren in een halve cirkel, iets naar achteren gekanteld
+  const fanTail = new THREE.Group();
+  fanTail.position.set(0, 0.7, -0.4);
+  fanTail.rotation.x = -0.32;
   bodyGrp.add(fanTail);
-
-  const tailTipBand = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.73, 0.66, 0.12, 11, 1, true, 0, Math.PI),
-    turkeyFeatherMat
-  );
-  tailTipBand.rotation.x = Math.PI * 0.42;
-  tailTipBand.rotation.y = Math.PI * 0.5;
-  tailTipBand.position.set(0, 0.85, -0.47);
-  bodyGrp.add(tailTipBand);
-
+  const fanFeathers = [];
+  for (let i = 0; i < 11; i++) {
+    const a = -1.4 + (i * 2.8) / 10;
+    const f = createOutlinedMesh(turkeyFeather, kitVertexMat, 0.012, false, false);
+    f.rotation.z = a;
+    f.position.z = -0.01 * Math.abs(i - 5);
+    f.userData.a = a;
+    fanTail.add(f);
+    fanFeathers.push(f);
+  }
+  // in rust ligt de staart dicht als een wig naar achteren; bij het pronken gaat hij open als een waaier
+  const setFan = (k) => {
+    fanTail.rotation.x = -1.2 + 0.88 * k;
+    fanTail.position.y = 0.66 + 0.04 * k;
+    fanFeathers.forEach((f) => { f.rotation.z = f.userData.a * (0.22 + 0.78 * k); });
+  };
+  setFan(0);
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.78, 0.36);
+  headPivot.position.set(0, 0.8, 0.34);
   bodyGrp.add(headPivot);
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.36, 7), turkeyHeadBlueMat);
-  neck.position.set(0, 0.16, 0.05);
+  const neck = createOutlinedMesh(new THREE.CylinderGeometry(0.06, 0.11, 0.34, 10), turkeyNeckMat, 0.016, false, false);
+  neck.position.set(0, 0.15, 0.04);
+  neck.rotation.x = 0.25;
   headPivot.add(neck);
-
-  const head = createOutlinedMesh(new THREE.SphereGeometry(0.16, 8, 8), turkeyHeadBlueMat, 0.02, false, false);
-  head.position.set(0, 0.35, 0.11);
+  const head = createOutlinedMesh(turkeyHeadGeo, kitVertexMat, 0.016, false, false);
+  head.position.set(0, 0.34, 0.1);
   headPivot.add(head);
-
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.21, 6), beakYellowMat);
-  beak.rotation.x = Math.PI * 0.5;
-  beak.position.set(0, 0.35, 0.27);
-  headPivot.add(beak);
-
-  const wattle = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 6), wattleRedMat);
-  wattle.scale.set(0.65, 1.9, 0.7);
-  wattle.position.set(0, 0.22, 0.22);
+  addBeak(headPivot, 0.33, 0.2, 0.09, 0.032, turkeyBeakMat, 'cone');
+  // rode snood over de snavel en een lel onder de keel
+  const snood = createOutlinedMesh(new THREE.CapsuleGeometry(0.018, 0.08, 4, 8), wattleRedMat, 0.008, false, false);
+  snood.position.set(0.012, 0.36, 0.22);
+  snood.rotation.x = 0.4;
+  headPivot.add(snood);
+  const wattle = createOutlinedMesh(new THREE.SphereGeometry(0.05, 10, 8), wattleRedMat, 0.01, false, false);
+  wattle.scale.set(0.7, 1.6, 0.8);
+  wattle.position.set(0, 0.24, 0.18);
   headPivot.add(wattle);
-
-  const leftWing = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.52), turkeyTailMat);
-  leftWing.position.set(-0.43, 0.6, 0);
-  bodyGrp.add(leftWing);
-
-  const rightWing = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.52), turkeyTailMat);
-  rightWing.position.set(0.43, 0.6, 0);
-  bodyGrp.add(rightWing);
-
+  addEyes(headPivot, { name: 'kalkoen', headW: 0.2, x: 0.07, y: 0.37, z: 0.1, r: 0.031, yaw: 1.0, embed: 0.35, onto: { geo: turkeyHeadGeo, offset: [0, 0.34, 0.1] } });
+  // vleugels opgevouwen langs de flank, met lichte strepen aan de punt (klapperen bij schrik)
+  const leftWing = foldedWing(bodyGrp, -1, 0.27, 0.74, 0.18, 0.58, 0.3, turkeyTailMat);
+  const rightWing = foldedWing(bodyGrp, 1, 0.27, 0.74, 0.18, 0.58, 0.3, turkeyTailMat);
   const legs = [];
-  [-0.14, 0.14].forEach((lx, k) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(lx, 0.36, 0);
-    bodyGrp.add(pivot);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.36, 5), beakYellowMat);
-    leg.position.y = -0.18;
-    pivot.add(leg);
+  [-0.13, 0.13].forEach((lx, k) => {
+    const pivot = birdLeg(bodyGrp, lx, 0.32, 0.04, 0.32, 0.03, turkeyLegMat, { toe: 0.13 });
     legs.push({ pivot, sign: k === 0 ? 1 : -1 });
   });
-
-  return { root, bodyGrp, bodyGroup: bodyGrp, headPivot, fanTail, leftWing, rightWing, legs, species: 'turkey' };
+  return { root, bodyGrp, bodyGroup: bodyGrp, headPivot, fanTail, setFan, leftWing, rightWing, legs, species: 'turkey' };
 }
 
 
@@ -671,66 +685,134 @@ const createBeaver = withOutlineScale(1, function createBeaver() {
   return { root, bodyGroup, neckPivot, headGroup, ears, tail, legs, sway: 0.1, bob: 0.015, tailSlap: true, species: 'beaver' };
 });
 
-function createDuck() {
+// ---- Wilde eend (woerd): groene kop met een witte halsring, kastanjebruine borst, grijs lijf, zwart achterwerk
+// met een krul, brede gele snavel. Vleugels om op te vliegen zitten klaar (onzichtbaar tot hij opvliegt) ----
+const duckBodyGeo = birdBody({
+  len: 0.32, h: 0.17, w: 0.2, breast: 0.03, taper: 0.085, tailLift: 0.075,
+  colorAt: (x, y, z, c) => {
+    c.set(0xbdb9ae);
+    if (y > 0.45) c.set(0x8d8678); // donkerder rug
+    if (z > 0.5) c.set(0x7b4632); // borst
+    if (z < -0.8 && y > -0.2) c.set(0x2a2b25); // donker achterwerk
+  }
+});
+const duckHeadGeo = birdHead(0.1, (x, y, z, c) => c.set(0x2f7a46));
+// vrouwtje: bruin gespikkeld met een donkere oogstreep en een oranjebruine snavel
+const duckFemaleBodyGeo = birdBody({
+  len: 0.32, h: 0.17, w: 0.2, breast: 0.03, taper: 0.085, tailLift: 0.075,
+  colorAt: (x, y, z, c) => {
+    c.set(0x9a7450);
+    if (Math.sin(x * 41) * Math.sin(z * 37 + 1) * Math.sin(y * 29 + 2) > 0.25) c.set(0x6a4b30);
+    if (y < -0.5) c.set(0xb08c66);
+  }
+});
+const duckFemaleHeadGeo = birdHead(0.1, (x, y, z, c) => {
+  c.set(0x9a7a56);
+  if (Math.abs(y - 0.12) < 0.1 && Math.abs(x) > 0.3 && z > -0.2) c.set(0x4e3826); // oogstreep
+  if (y > 0.55) c.set(0x5e4430); // donkere kruin
+});
+const duckFemaleBillMat = makeToonMat(0xcf8a40);
+const duckFemaleWingMat = makeToonMat(0x8a6a4a);
+const duckLegMat = makeToonMat(0xf08a2c);
+const duckWingMat = makeToonMat(0x8d8678);
+const duckSpecMat = makeToonMat(0x3b5fb0);
+function createDuck(female = false) {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
-
-  const body = createOutlinedMesh(new THREE.SphereGeometry(0.22, 8, 7), duckBodyMat, 0.02, true, false);
-  body.scale.set(1.0, 0.85, 1.5);
-  body.position.y = 0.18;
+  const body = createOutlinedMesh(female ? duckFemaleBodyGeo : duckBodyGeo, kitVertexMat, 0.02, true, false);
+  body.position.y = 0.17;
   bodyGroup.add(body);
-
-  const neckRing = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 6), duckWhiteMat);
-  neckRing.position.set(0, 0.3, 0.26);
-  bodyGroup.add(neckRing);
-
-  const head = createOutlinedMesh(new THREE.SphereGeometry(0.13, 7, 7), duckBodyMat, 0.015, false, false);
-  head.position.set(0, 0.42, 0.32);
+  const neck = createOutlinedMesh(new THREE.CylinderGeometry(0.065, 0.09, 0.16, 12), female ? duckFemaleWingMat : duckHeadMat, 0.014, false, false);
+  neck.position.set(0, 0.3, 0.25);
+  neck.rotation.x = 0.25;
+  bodyGroup.add(neck);
+  if (!female) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.083, 0.014, 6, 16), duckWhiteMat);
+    ring.rotation.x = Math.PI / 2 - 0.25;
+    ring.position.set(0, 0.25, 0.235);
+    bodyGroup.add(ring);
+  }
+  const headGeo = female ? duckFemaleHeadGeo : duckHeadGeo;
+  const head = createOutlinedMesh(headGeo, kitVertexMat, 0.015, false, false);
+  head.position.set(0, 0.42, 0.3);
   bodyGroup.add(head);
-
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 5), duckBeakMat);
-  beak.rotation.x = Math.PI * 0.5;
-  beak.position.set(0, 0.41, 0.46);
-  bodyGroup.add(beak);
-
-  return { root, bodyGroup };
+  addBeak(head, -0.015, 0.08, 0.13, 0.05, female ? duckFemaleBillMat : duckBeakMat, 'flat', { nailMat: bearNoseMat });
+  addEyes(head, { name: 'eend', headW: 0.19, x: 0.06, y: 0.03, z: 0.03, r: 0.022, yaw: 1.0, embed: 0.35, onto: { geo: headGeo } });
+  if (!female) {
+    // krulletje op het achterwerk (alleen de woerd)
+    const curl = createOutlinedMesh(new THREE.TorusGeometry(0.03, 0.01, 5, 10, Math.PI * 1.4), bearNoseMat, 0.006, false, false);
+    curl.position.set(0, 0.3, -0.25);
+    curl.rotation.y = Math.PI / 2;
+    bodyGroup.add(curl);
+  }
+  const wingMat = female ? duckFemaleWingMat : duckWingMat;
+  [-1, 1].forEach((sd) => foldedWing(bodyGroup, sd, 0.12, 0.24, 0.08, 0.32, 0.15, wingMat));
+  const wings = [-1, 1].map((sd) => {
+    const pivot = flightWing(bodyGroup, sd, 0.12, 0.22, 0.06, 0.56, 0.25, wingMat);
+    pivot.visible = false;
+    return { pivot, sd };
+  });
+  // oranje pootjes met zwemvliezen: alleen zichtbaar als hij op het ijs staat
+  const legs = [-0.06, 0.06].map((x) => {
+    const leg = birdLeg(bodyGroup, x, 0.08, 0.02, 0.12, 0.014, duckLegMat, { toe: 0.06, web: true });
+    leg.visible = false;
+    return leg;
+  });
+  return { root, bodyGroup, wings, legs, female, floatY: -0.06 };
 }
 
+// ---- Knobbelzwaan: groot wit lijf met licht opgezette vleugels, een S-vormige hals, oranje snavel met
+// zwarte knobbel ----
+const swanBodyGeo = birdBody({
+  len: 0.48, h: 0.25, w: 0.3, breast: 0.04, taper: 0.1, tailLift: 0.11,
+  colorAt: (x, y, z, c) => c.set(0xfaf8f2)
+});
+const swanHeadGeo = birdHead(0.085, (x, y, z, c) => c.set(0xfaf8f2), 1.25);
+const swanBillMat = makeToonMat(0xe8742a);
 function createSwan() {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
-
-  const body = createOutlinedMesh(new THREE.SphereGeometry(0.28, 9, 8), swanWhiteMat, 0.022, true, false);
-  body.scale.set(0.95, 0.84, 1.65);
+  const body = createOutlinedMesh(swanBodyGeo, kitVertexMat, 0.022, true, false);
   body.position.y = 0.22;
   bodyGroup.add(body);
-
-  const lowerNeck = createOutlinedMesh(new THREE.CylinderGeometry(0.06, 0.095, 0.32, 6), swanWhiteMat, 0.018, false, false);
-  lowerNeck.position.set(0, 0.38, 0.32);
-  lowerNeck.rotation.x = 0.35;
-  bodyGroup.add(lowerNeck);
-
-  const upperNeck = createOutlinedMesh(new THREE.CylinderGeometry(0.055, 0.06, 0.28, 6), swanWhiteMat, 0.018, false, false);
-  upperNeck.position.set(0, 0.58, 0.41);
-  upperNeck.rotation.x = -0.15;
-  bodyGroup.add(upperNeck);
-
-  const head = createOutlinedMesh(new THREE.SphereGeometry(0.1, 7, 7), swanWhiteMat, 0.015, false, false);
-  head.position.set(0, 0.72, 0.44);
-  bodyGroup.add(head);
-
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.18, 5), beakYellowMat);
-  beak.rotation.x = Math.PI * 0.54;
-  beak.position.set(0, 0.7, 0.56);
-  bodyGroup.add(beak);
-
-  const billBase = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 5), bearNoseMat);
-  billBase.position.set(0, 0.71, 0.49);
-  bodyGroup.add(billBase);
-
-  return { root, bodyGroup };
+  const white = new THREE.Color(0xfaf8f2);
+  // hals en kop op een scharnier aan de borst: zo kan de zwaan dreigen (hals laag naar voren)
+  const neckGroup = new THREE.Group();
+  neckGroup.position.set(0, 0.3, 0.34);
+  bodyGroup.add(neckGroup);
+  const neck = createOutlinedMesh(taperTube([[0, 0, 0], [0, 0.25, 0.12], [0, 0.48, 0.04], [0, 0.6, 0.08]], (t) => 0.085 - 0.03 * t, (t, c) => c.copy(white), 20, 12), kitVertexMat, 0.018, false, false);
+  neckGroup.add(neck);
+  const head = createOutlinedMesh(swanHeadGeo, kitVertexMat, 0.015, false, false);
+  head.position.set(0, 0.62, 0.12);
+  head.rotation.x = 0.35;
+  neckGroup.add(head);
+  addBeak(head, -0.02, 0.08, 0.14, 0.04, swanBillMat, 'flat', { nailMat: bearNoseMat });
+  const knob = createOutlinedMesh(new THREE.SphereGeometry(0.03, 8, 6), bearNoseMat, 0.006, false, false);
+  knob.position.set(0, 0.02, 0.09);
+  head.add(knob);
+  addEyes(head, { name: 'zwaan', headW: 0.16, x: 0.05, y: 0.02, z: 0.03, r: 0.02, yaw: 1.0, embed: 0.35, onto: { geo: swanHeadGeo } });
+  // vleugels licht opgezet boven de rug, zoals zwanen ze dragen
+  const folded = [-1, 1].map((sd) => {
+    const w = foldedWing(bodyGroup, sd, 0.15, 0.36, 0.18, 0.62, 0.3, swanWhiteMat);
+    w.rotation.z = -sd * 0.25;
+    w.userData.sd = sd;
+    return w;
+  });
+  const wings = [-1, 1].map((sd) => {
+    const pivot = flightWing(bodyGroup, sd, 0.18, 0.3, 0.06, 1.1, 0.42, swanWhiteMat, { feathers: 7 });
+    pivot.visible = false;
+    return { pivot, sd };
+  });
+  // zwanen zijn veel groter dan eenden (ongeveer twee keer zo lang)
+  root.scale.setScalar(1.3);
+  const legs = [-0.08, 0.08].map((x) => {
+    const leg = birdLeg(bodyGroup, x, 0.1, 0.02, 0.18, 0.02, bearNoseMat, { toe: 0.09, web: true });
+    leg.visible = false;
+    return leg;
+  });
+  return { root, bodyGroup, wings, neckGroup, folded, legs, floatY: -0.1 };
 }
 
 function findSafeWildlifeSpot(nearTownAllowed = false, minY = 0.7, maxY = 9.0) {
@@ -903,8 +985,8 @@ function findDuckSpot() {
 
 for (let i = 0; i < 8; i++) {
   const sp = findDuckSpot();
-  const duck = createDuck();
-  duck.root.position.set(sp.x, WATER_LEVEL + 0.06, sp.z);
+  const duck = createDuck(i % 2 === 1);
+  duck.root.position.set(sp.x, WATER_LEVEL - 0.06, sp.z);
   scene.add(duck.root);
   ducks.push({
     ...duck,
@@ -923,8 +1005,8 @@ for (let i = 0; i < 4; i++) {
   const rr = MOOSE_LAKE.r * (0.2 + Math.random() * 0.45);
   const cx = MOOSE_LAKE.x + Math.cos(ang) * rr;
   const cz = MOOSE_LAKE.z + Math.sin(ang) * rr;
-  const duck = createDuck();
-  duck.root.position.set(cx, WATER_LEVEL + 0.06, cz);
+  const duck = createDuck(i % 2 === 1);
+  duck.root.position.set(cx, WATER_LEVEL - 0.06, cz);
   scene.add(duck.root);
   ducks.push({
     ...duck,
@@ -940,7 +1022,7 @@ for (let i = 0; i < 4; i++) {
 for (let i = 0; i < 2; i++) {
   const sp = findDuckSpot();
   const swan = createSwan();
-  swan.root.position.set(sp.x, WATER_LEVEL + 0.07, sp.z);
+  swan.root.position.set(sp.x, WATER_LEVEL - 0.1, sp.z);
   scene.add(swan.root);
   ducks.push({
     ...swan,
@@ -957,50 +1039,130 @@ for (let i = 0; i < 2; i++) {
 const henWhiteMat = makeToonMat(0xf6f1e6);
 const henBrownMat = makeToonMat(0xa8552c);
 const combRedMat = makeToonMat(0xd8262f);
+// Kip: rond lijfje met opgewipte staartveren, rode kam van drie bolletjes en lelletjes, gele snavel en poten
+const henGeos = [0xf6f1e6, 0xa8552c].map((hex) => birdBody({
+  len: 0.27, h: 0.17, w: 0.16, breast: 0.035, taper: 0.04, tailLift: 0.07,
+  colorAt: (x, y, z, c) => { c.set(hex); if (y < -0.6) c.offsetHSL(0, 0, -0.06); }
+}));
+const henHeadGeos = [0xf6f1e6, 0xa8552c].map((hex) => birdHead(0.085, (x, y, z, c) => c.set(hex)));
+const henFeathers = [0xf6f1e6, 0xa8552c].map((hex) => featherGeo(0.2, 0.08, (t, c) => { c.set(hex); if (hex !== 0xf6f1e6 && t > 0.6) c.set(0x3a2a20); }));
+// ---- Haan: roodbruin met gouden nekveren, zwarte borst, een hoge rode kam en lange lellen, en een hoge staart
+// van groenzwarte sikkelveren. Hij kraait af en toe (kop omhoog, snavel open) ----
+const roosterBodyGeo = birdBody({
+  len: 0.29, h: 0.19, w: 0.17, breast: 0.04, taper: 0.04, tailLift: 0.08,
+  colorAt: (x, y, z, c) => {
+    c.set(0x8e321d);
+    if (z > 0.35 && y > -0.1) c.set(0xd98a2f); // gouden nekveren tot op de borst
+    if (y < -0.25 && z > -0.3) c.set(0x2b2b24); // zwarte borst en buik
+  }
+});
+const roosterHeadGeo = birdHead(0.09, (x, y, z, c) => c.set(0xd98a2f));
+const roosterSickle = featherGeo(0.44, 0.09, (t, c) => c.set(t > 0.25 ? 0x1f4033 : 0x2b2b24), 0.18, 2.2);
+const roosterTailFeather = featherGeo(0.3, 0.09, (t, c) => c.set(0x2b2b24), 0.18, 1.2);
+const roosterHackleMat = makeToonMat(0xd98a2f);
+function createRooster() {
+  const root = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  root.add(bodyGroup);
+  const body = createOutlinedMesh(roosterBodyGeo, kitVertexMat, 0.018, true, false);
+  body.position.y = 0.38;
+  body.rotation.x = 0.1;
+  bodyGroup.add(body);
+  // hoge staart: sikkelveren die omhoog en naar achteren boog
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.48, -0.22);
+  bodyGroup.add(tail);
+  // korte staartveren in een waaiertje, met twee lange gebogen sikkelveren erboven die naar achteren afhangen
+  [-0.4, -0.15, 0.15, 0.4].forEach((a) => {
+    const f = createOutlinedMesh(roosterTailFeather, kitVertexMat, 0.01, false, false);
+    f.rotation.set(-0.35, 0, a);
+    tail.add(f);
+  });
+  [-0.12, 0.12].forEach((a) => {
+    const f = createOutlinedMesh(roosterSickle, kitVertexMat, 0.01, false, false);
+    f.rotation.set(-0.15, 0, a);
+    tail.add(f);
+  });
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.52, 0.17);
+  bodyGroup.add(headPivot);
+  // gouden nekveren
+  const hackle = createOutlinedMesh(new THREE.CylinderGeometry(0.06, 0.1, 0.14, 12), roosterHackleMat, 0.012, false, false);
+  hackle.position.set(0, 0.0, -0.01);
+  hackle.rotation.x = 0.3;
+  headPivot.add(hackle);
+  const head = createOutlinedMesh(roosterHeadGeo, kitVertexMat, 0.014, false, false);
+  head.position.set(0, 0.09, 0.04);
+  headPivot.add(head);
+  [[-0.06, 0.18, 0.03], [-0.03, 0.205, 0.036], [0.005, 0.215, 0.04], [0.04, 0.2, 0.034], [0.07, 0.17, 0.028]].forEach(([z, y, r]) => {
+    const bump = createOutlinedMesh(new THREE.SphereGeometry(r, 8, 6), combRedMat, 0.006, false, false);
+    bump.scale.set(0.55, 1.15, 1);
+    bump.position.set(0, y, 0.04 + z);
+    headPivot.add(bump);
+  });
+  [-1, 1].forEach((sd) => {
+    const w = createOutlinedMesh(new THREE.SphereGeometry(0.026, 6, 5), combRedMat, 0.005, false, false);
+    w.scale.set(0.6, 1.8, 0.7);
+    w.position.set(sd * 0.014, 0.0, 0.12);
+    headPivot.add(w);
+  });
+  const beak = addBeak(headPivot, 0.085, 0.12, 0.065, 0.024, beakYellowMat, 'cone');
+  addEyes(headPivot, { name: 'haan', headW: 0.17, x: 0.05, y: 0.11, z: 0.06, r: 0.019, yaw: 1.0, embed: 0.35, onto: { geo: roosterHeadGeo, offset: [0, 0.09, 0.04] } });
+  const leftWing = foldedWing(bodyGroup, -1, 0.12, 0.44, 0.06, 0.28, 0.15, henBrownMat);
+  const rightWing = foldedWing(bodyGroup, 1, 0.12, 0.44, 0.06, 0.28, 0.15, henBrownMat);
+  const legs = [];
+  [-0.065, 0.065].forEach((lx, i) => {
+    const pivot = birdLeg(bodyGroup, lx, 0.26, 0.02, 0.24, 0.018, beakYellowMat, { toe: 0.08 });
+    legs.push({ pivot, sign: i === 0 ? 1 : -1 });
+  });
+  return { root, bodyGroup, headPivot, leftWing, rightWing, legs, jaw: beak.children[1], rooster: true, species: 'chicken' };
+}
 function createChicken(brown) {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
+  const k = brown ? 1 : 0;
   const mat = brown ? henBrownMat : henWhiteMat;
-  const body = createOutlinedMesh(new THREE.SphereGeometry(0.2, 8, 7), mat, 0.018, true, false);
-  body.scale.set(0.9, 0.85, 1.15);
+  const body = createOutlinedMesh(henGeos[k], kitVertexMat, 0.018, true, false);
   body.position.y = 0.34;
+  body.rotation.x = 0.12; // achterwerk omhoog
   bodyGroup.add(body);
-  const tail = createOutlinedMesh(new THREE.ConeGeometry(0.09, 0.22, 5), mat, 0.012, false, false);
-  tail.rotation.x = -0.9;
-  tail.position.set(0, 0.48, -0.2);
+  // opgewipte staart: drie veren in een waaiertje
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.42, -0.2);
+  tail.rotation.x = -0.55;
   bodyGroup.add(tail);
+  [-0.35, 0, 0.35].forEach((a) => {
+    const f = createOutlinedMesh(henFeathers[k], kitVertexMat, 0.01, false, false);
+    f.rotation.z = a;
+    tail.add(f);
+  });
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 0.46, 0.16);
   bodyGroup.add(headPivot);
-  const head = createOutlinedMesh(new THREE.SphereGeometry(0.1, 7, 6), mat, 0.014, false, false);
+  const head = createOutlinedMesh(henHeadGeos[k], kitVertexMat, 0.014, false, false);
   head.position.set(0, 0.08, 0.04);
   headPivot.add(head);
-  const comb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.08, 0.12), combRedMat);
-  comb.position.set(0, 0.19, 0.04);
-  headPivot.add(comb);
-  const wattle = new THREE.Mesh(new THREE.SphereGeometry(0.035, 5, 4), combRedMat);
-  wattle.position.set(0, 0.0, 0.12);
-  headPivot.add(wattle);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 5), beakYellowMat);
-  beak.rotation.x = Math.PI * 0.5;
-  beak.position.set(0, 0.07, 0.15);
-  headPivot.add(beak);
-  const leftWing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.26), mat);
-  leftWing.position.set(-0.18, 0.36, 0);
-  bodyGroup.add(leftWing);
-  const rightWing = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.26), mat);
-  rightWing.position.set(0.18, 0.36, 0);
-  bodyGroup.add(rightWing);
+  [[-0.035, 0.155, 0.026], [0, 0.175, 0.03], [0.035, 0.16, 0.024]].forEach(([z, y, r]) => {
+    const bump = createOutlinedMesh(new THREE.SphereGeometry(r, 8, 6), combRedMat, 0.006, false, false);
+    bump.scale.set(0.6, 1, 1);
+    bump.position.set(0, y, 0.04 + z);
+    headPivot.add(bump);
+  });
+  [-1, 1].forEach((sd) => {
+    const w = createOutlinedMesh(new THREE.SphereGeometry(0.02, 6, 5), combRedMat, 0.005, false, false);
+    w.scale.set(0.7, 1.3, 0.7);
+    w.position.set(sd * 0.012, 0.015, 0.12);
+    headPivot.add(w);
+  });
+  addBeak(headPivot, 0.075, 0.115, 0.06, 0.022, beakYellowMat, 'cone');
+  addEyes(headPivot, { name: 'kip', headW: 0.16, x: 0.05, y: 0.1, z: 0.06, r: 0.018, yaw: 1.0, embed: 0.35, onto: { geo: henHeadGeos[k], offset: [0, 0.08, 0.04] } });
+  const leftWing = foldedWing(bodyGroup, -1, 0.12, 0.4, 0.06, 0.26, 0.14, mat);
+  const rightWing = foldedWing(bodyGroup, 1, 0.12, 0.4, 0.06, 0.26, 0.14, mat);
   const legs = [];
-  [-0.07, 0.07].forEach((lx, k) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(lx, 0.2, 0);
-    bodyGroup.add(pivot);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 4), beakYellowMat);
-    leg.position.y = -0.1;
-    pivot.add(leg);
-    legs.push({ pivot, sign: k === 0 ? 1 : -1 });
+  [-0.06, 0.06].forEach((lx, i) => {
+    const pivot = birdLeg(bodyGroup, lx, 0.22, 0.02, 0.2, 0.016, beakYellowMat, { toe: 0.07 });
+    legs.push({ pivot, sign: i === 0 ? 1 : -1 });
   });
   return { root, bodyGroup, headPivot, leftWing, rightWing, legs, species: 'chicken' };
 }
@@ -1017,7 +1179,8 @@ function createChicken(brown) {
       const lz = -1 + (Math.random() - 0.5) * 6;
       const x = farm.x + lx * c + lz * s;
       const z = farm.z - lx * s + lz * c;
-      const hen = createChicken(i % 3 === 0);
+      // een haan tussen de kippen
+      const hen = i === 0 ? createRooster() : createChicken(i % 3 === 0);
       hen.root.position.set(x, getTerrainHeight(x, z), z);
       const ang = Math.random() * Math.PI * 2;
       hen.root.rotation.y = ang;

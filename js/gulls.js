@@ -3,6 +3,8 @@ import { scene, createOutlinedMesh, makeToonMat } from './scene-setup.js';
 import { WATER_LEVEL, getClosestNetworkRoad } from './roads.js';
 import { ruralLots, SANDBAR_ISLAND } from './water-lots.js';
 import { getTerrainHeight } from './terrain.js';
+import { birdBody, birdHead, flightWing, birdLeg, addBeak } from './bird-kit.js';
+import { addEyes, kitVertexMat } from './animal-kit.js';
 
 // =========================================================
 // MEEUWEN bij het viskraampje en op het noordstrand.
@@ -13,44 +15,40 @@ const gullWhiteMat = makeToonMat(0xf7f6f1);
 const gullGreyMat = makeToonMat(0xa9b4bc);
 const gullTipMat = makeToonMat(0x2b2b2b);
 const gullBeakMat = makeToonMat(0xf2c230);
-const gullLegMat = makeToonMat(0xe0904a);
+const gullLegMat = makeToonMat(0xe3a08f);
 
+const gullRedMat = makeToonMat(0xd8402f);
+// Zilvermeeuw: wit lijf en kop, lichtgrijze rug en vleugels met zwarte punten, gele snavel met een rode vlek,
+// roze poten met zwemvliezen
+const gullBodyGeo = birdBody({
+  len: 0.2, h: 0.13, w: 0.13, breast: 0.02, taper: 0.04, tailLift: 0.02,
+  colorAt: (x, y, z, c) => { c.set(0xf7f6f1); if (y > 0.35 && z < 0.4) c.set(0xb4bec6); }
+});
+const gullHeadGeo = birdHead(0.075, (x, y, z, c) => c.set(0xf7f6f1));
 function createGull() {
   const root = new THREE.Group();
-  const body = createOutlinedMesh(new THREE.SphereGeometry(0.16, 8, 6), gullWhiteMat, 0.014, false, false);
-  body.scale.set(0.85, 0.8, 1.5);
+  const body = createOutlinedMesh(gullBodyGeo, kitVertexMat, 0.014, false, false);
   body.position.y = 0.3;
   root.add(body);
-  const head = createOutlinedMesh(new THREE.SphereGeometry(0.09, 7, 6), gullWhiteMat, 0.012, false, false);
-  head.position.set(0, 0.42, 0.2);
+  const head = createOutlinedMesh(gullHeadGeo, kitVertexMat, 0.012, false, false);
+  head.position.set(0, 0.42, 0.18);
   root.add(head);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.1, 5), gullBeakMat);
-  beak.rotation.x = Math.PI / 2;
-  beak.position.set(0, 0.41, 0.32);
-  root.add(beak);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.14), gullGreyMat);
-  tail.position.set(0, 0.32, -0.27);
+  const beak = addBeak(head, -0.01, 0.06, 0.1, 0.02, gullBeakMat, 'cone', { spotMat: gullRedMat });
+  addEyes(head, { name: 'meeuw', headW: 0.15, x: 0.045, y: 0.02, z: 0.02, r: 0.019, yaw: 1.0, embed: 0.35, onto: { geo: gullHeadGeo } });
+  const tail = createOutlinedMesh(new THREE.ConeGeometry(0.07, 0.14, 4), gullWhiteMat, 0.01, false, false);
+  tail.scale.set(1, 1, 0.25);
+  tail.rotation.x = -Math.PI / 2;
+  tail.position.set(0, 0.32, -0.25);
   root.add(tail);
   const wings = [-1, 1].map((sd) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(sd * 0.1, 0.36, 0);
-    const w = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.2), gullGreyMat);
-    w.position.x = sd * 0.21;
-    pivot.add(w);
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.026, 0.16), gullTipMat);
-    tip.position.x = sd * 0.47;
-    pivot.add(tip);
-    pivot.rotation.y = sd * 1.4; // opgevouwen: plat langs het lijf naar achteren
-    root.add(pivot);
+    const pivot = flightWing(root, sd, 0.08, 0.39, 0.08, 0.78, 0.2, gullGreyMat, { tipMat: gullTipMat, tipFrac: 0.3 });
+    pivot.rotation.order = 'YXZ';
+    pivot.rotation.set(-0.55, sd * 1.62, 0); // opgevouwen op de rug, punten over de staart
+    pivot.scale.x = 0.55;
     return { pivot, sd };
   });
-  const legs = [-0.05, 0.05].map((x) => {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 4), gullLegMat);
-    leg.position.set(x, 0.1, 0.02);
-    root.add(leg);
-    return leg;
-  });
-  return { root, wings, legs };
+  const legs = [-0.04, 0.04].map((x) => birdLeg(root, x, 0.2, 0.02, 0.2, 0.011, gullLegMat, { toe: 0.06, web: true }));
+  return { root, wings, legs, jaw: beak.children[1] };
 }
 
 const gulls = [];
@@ -132,8 +130,11 @@ function setFolded(g, folded) {
   g.folded = folded;
   g.legs.forEach((l) => { l.visible = folded; });
   g.wings.forEach((w) => {
-    w.pivot.rotation.y = folded ? w.sd * 1.4 : 0;
-    w.pivot.rotation.z = 0;
+    // opgevouwen: de vleugel ligt schuin op de rug en wijst naar achteren, met de zwarte punten gekruist over
+    // de staart; gespreid: plat opzij om te vliegen
+    w.pivot.rotation.order = 'YXZ';
+    w.pivot.rotation.set(folded ? -0.55 : 0, folded ? w.sd * 1.62 : 0, 0);
+    w.pivot.scale.x = folded ? 0.55 : 1; // opgevouwen ligt de vleugel dubbel
   });
 }
 
@@ -148,6 +149,7 @@ function updateColony(col, dt, elapsed, px, pz, playerSpeed) {
     const g = col.gulls[i];
     const p = g.root.position;
     g.timer -= dt;
+    screech(g, elapsed, dt);
     if (g.state === 'ground') {
       // pikken en af en toe een paar stapjes; vliegt op als je dichtbij komt
       const d = Math.hypot(p.x - px, p.z - pz);
@@ -178,8 +180,28 @@ function updateColony(col, dt, elapsed, px, pz, playerSpeed) {
         g.state = 'circle';
         g.timer = 7 + Math.random() * 6;
       }
+    } else if (g.state === 'hover') {
+      // stil hangen in de wind boven het kraampje: vleugels gespreid en trillend, af en toe krijsen
+      g.t += dt;
+      p.y = g.hoverY + Math.sin(elapsed * 2.4 + g.phase) * 0.15;
+      g.root.rotation.z = Math.sin(elapsed * 1.7 + g.phase) * 0.06;
+      g.wings.forEach((w) => { w.pivot.rotation.z = w.sd * (0.12 + Math.sin(elapsed * 30 + g.phase) * 0.05); });
+      if (g.t > g.hoverDur) {
+        g.state = 'circle';
+        g.timer = Math.max(g.timer, 3);
+      }
     } else if (g.state === 'circle') {
       g.angle += g.circleDir * dt * (5.5 / g.circleR);
+      // af en toe stil gaan hangen in de wind
+      g.hoverIn = (g.hoverIn ?? 6 + Math.random() * 14) - dt;
+      if (g.hoverIn <= 0) {
+        g.hoverIn = 12 + Math.random() * 20;
+        g.state = 'hover';
+        g.t = 0;
+        g.hoverDur = 2.5 + Math.random() * 3;
+        g.hoverY = p.y;
+        g.root.rotation.z = 0;
+      }
       const x = home.x + Math.sin(g.angle) * g.circleR;
       const z = home.z + Math.cos(g.angle) * g.circleR;
       const y = baseY + g.circleH + Math.sin(elapsed * 0.7 + g.phase) * 0.8;
@@ -217,6 +239,13 @@ function updateColony(col, dt, elapsed, px, pz, playerSpeed) {
       }
     }
   }
+}
+
+function screech(g, elapsed, dt) {
+  if (!g.jaw) return;
+  const loud = g.state === 'takeoff' || g.state === 'hover' || (g.state === 'ground' && Math.sin(elapsed * 0.6 + g.phase * 3) > 0.93);
+  const open = loud ? Math.max(0, Math.sin(elapsed * 9 + g.phase)) * 0.55 : 0;
+  g.jaw.rotation.x = THREE.MathUtils.lerp(g.jaw.rotation.x, open, Math.min(1, dt * 18));
 }
 
 function flap(g, elapsed, speed) {
