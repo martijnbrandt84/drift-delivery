@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, makeToonMat } from './scene-setup.js';
+import { scene, makeToonMat, bakeOutlineScale } from './scene-setup.js';
 import { animalLeg, makeBodyGeo, furColors, kitVertexMat, addEyes, addNose, addSnout, addEar, addRoundEar, setLegPhases, taperTube, addFluffyTail, bakeBodyTexture, createOutlinedMesh, withOutlineScale, hitLocal, eyeStyle, addLeafEar, darkInk, GAITS } from './animal-kit.js';
 import { birdBody, birdHead, foldedWing, flightWing, birdLeg, addBeak, featherGeo } from './bird-kit.js';
 import { getClosestNetworkRoad, WATER_LEVEL } from './roads.js';
@@ -671,6 +671,7 @@ const createBeaver = withOutlineScale(1, function createBeaver() {
   tailTilt.add(tailRoot);
   const paddle = createOutlinedMesh(new THREE.SphereGeometry(0.17, 22, 12), beaverTailMat, 0.018, false, false);
   paddle.scale.set(1, 0.26, 1.75);
+  bakeOutlineScale(paddle); // lijn rondom even dik
   paddle.position.set(0, 0, -0.34);
   tailTilt.add(paddle);
 
@@ -1104,6 +1105,7 @@ function createRooster() {
   [-1, 1].forEach((sd) => {
     const w = createOutlinedMesh(new THREE.SphereGeometry(0.026, 6, 5), combRedMat, 0.005, false, false);
     w.scale.set(0.6, 1.8, 0.7);
+    bakeOutlineScale(w); // lijn rondom even dik
     w.position.set(sd * 0.014, 0.0, 0.12);
     headPivot.add(w);
   });

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, makeToonMat } from './scene-setup.js';
+import { scene, makeToonMat, bakeOutlineScale } from './scene-setup.js';
 import { birdBody, birdHead, flightWing, addBeak, featherGeo } from './bird-kit.js';
 import { animalLeg, makeBodyGeo, furColors, kitVertexMat, addEyes, addNose, addSnout, addEar, addRoundEar, setLegPhases, taperTube, addFluffyTail, createOutlinedMesh, withOutlineScale, kitNoseMat, addLeafEar, foldLegs, lieDrop, GAITS, syncStifles } from './animal-kit.js';
 import { WATER_LEVEL, getClosestNetworkRoad } from './roads.js';
@@ -10,7 +10,7 @@ import { isInsideTownFootprint } from './props.js';
 import { MOOSE_LAKE, ISLAND_CENTER, getIslandPolar, getCoastRadius } from './landscape.js';
 import { hardColliders, destructibles } from './demolition.js';
 import { sound } from './audio.js';
-import { ANIMAL_MASS, KNOCK_STYLE, startKnock, updateKnock } from './animal-knock.js';
+import { ANIMAL_MASS, KNOCK_STYLE, startKnock, updateKnock, shoveKnocked } from './animal-knock.js';
 import { turkeys, deerList, foxes, ducks, chickens, foxDarkMat, beakYellowMat, darkHoofMat } from './wildlife.js';
 
 // =========================================================
@@ -467,6 +467,7 @@ const createSquirrel = withOutlineScale(0.8, function createSquirrel() {
     hip.add(haunch);
     const foot = createOutlinedMesh(new THREE.SphereGeometry(0.026, 8, 6), squirrelMat, 0.008, false, false);
     foot.scale.set(0.7, 0.4, 1.8);
+    bakeOutlineScale(foot); // lijn rondom even dik
     foot.position.set(0, -0.068, 0.04);
     hip.add(foot);
     hinds.push(hip);
@@ -524,10 +525,12 @@ function createEagle() {
   fish.position.set(0, -0.34, -0.1);
   const fishBody = createOutlinedMesh(new THREE.SphereGeometry(0.12, 12, 8), fishSilverMat, 0.014, false, false);
   fishBody.scale.set(0.45, 0.7, 2.2);
+  bakeOutlineScale(fishBody); // lijn rondom even dik
   fish.add(fishBody);
   const fishTail = createOutlinedMesh(new THREE.ConeGeometry(0.1, 0.16, 4), fishSilverMat, 0.01, false, false);
   fishTail.rotation.x = Math.PI / 2;
   fishTail.scale.set(0.3, 1, 1);
+  bakeOutlineScale(fishTail); // lijn rondom even dik
   fishTail.position.z = -0.32;
   fish.add(fishTail);
   fish.visible = false;
@@ -685,11 +688,16 @@ export function hitAnimals(x, z, r, velX, velZ, vehicleKg) {
   }
   for (let i = 0; i < landAnimals.length; i++) {
     const a = landAnimals[i];
-    if (a.knock) continue;
     const p = a.root.position;
     const dx = p.x - x;
     const dz = p.z - z;
     const reach = r + (a.bodyR || 0.5) * 1.1;
+    if (a.knock) {
+      // een geraakt dier blijft in de weg: een wankelende beer of eland duw je voor je uit (en houdt de auto tegen),
+      // een klein dier dat nog op de grond ligt krijgt nog een duw
+      shoveKnocked(a, dx, dz, reach, velX, velZ, out, p.y - Math.max(getTerrainHeight(p.x, p.z), WATER_LEVEL - 0.3));
+      continue;
+    }
     if (dx * dx + dz * dz > reach * reach) continue;
     const dist = Math.hypot(dx, dz) || 0.001;
     const mass = ANIMAL_MASS[a.species] ?? 40;

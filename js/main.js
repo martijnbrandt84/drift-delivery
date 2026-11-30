@@ -911,8 +911,10 @@ function animate() {
   }
 
   const finalSurface = getDriveHeightAndWaterState(nextX, nextZ, curY);
-  const aheadSurface = getDriveHeightAndWaterState(nextX + newFx * 2.2, nextZ + newFz * 2.2);
-  const slopePitch = -Math.atan2(aheadSurface.height - finalSurface.height, 2.2);
+  // meetpunt voor de helling krijgt de huidige hoogte mee: onder een brug (bijv. op het ijs) telt het brugdek
+  // er niet mee, anders gaat de auto op zijn achterkant staan
+  const aheadSurface = getDriveHeightAndWaterState(nextX + newFx * 2.2, nextZ + newFz * 2.2, finalSurface.height);
+  const slopePitch = THREE.MathUtils.clamp(-Math.atan2(aheadSurface.height - finalSurface.height, 2.2), -0.6, 0.6);
 
   setAlignedTransform(playerVeh.root, nextX, finalSurface.height, nextZ, carState.angle, slopePitch);
 
@@ -1131,7 +1133,8 @@ function animate() {
 
   // --- 3a. Sfeer bij de voertuigen: remlichten, uitlaatwolkjes, ruitenwissers, stopbord van de schoolbus ---
   {
-    const raining = weatherIndex === 1;
+    // wissers bij regen en bij sneeuw (ook in de winter, als het sneeuwt)
+    const raining = weatherIndex === 1 || weatherIndex === 2 || isChristmasMode;
     const smoke = (p) => spawnParticle(p.clone(), 'smoke', 0.35);
     const mood = (veh, spd) => {
       updateVehicleMood(veh, dt, elapsed, spd, veh.prevSpeed ?? spd, raining, smoke);
@@ -1142,6 +1145,15 @@ function animate() {
       if ((tv.veh.root.position.x - px) ** 2 + (tv.veh.root.position.z - pz) ** 2 < 160 * 160) mood(tv.veh, tv.currentSpeed);
     });
     parkedCars.forEach((pv) => { if (pv.body.userData.schoolBus) { pv.parked = true; mood(pv, 0); } });
+    // politieauto's (snelheid uit de verplaatsing sinds het vorige beeld)
+    policePool.forEach((u) => {
+      const r = u.veh.root;
+      if (!r.visible || (r.position.x - px) ** 2 + (r.position.z - pz) ** 2 > 160 * 160) return;
+      const prev = u.veh.prevPos || (u.veh.prevPos = r.position.clone());
+      const spd = dt > 0 ? Math.hypot(r.position.x - prev.x, r.position.z - prev.z) / dt : 0;
+      prev.copy(r.position);
+      mood(u.veh, spd);
+    });
   }
 
   // --- 3b. Politie op patrouille / terug naar de route / garage ---
@@ -1241,8 +1253,8 @@ function animate() {
     }
 
     const finalCopSurf = getDriveHeightAndWaterState(cNextX, cNextZ, copCurY);
-    const copAheadSurf = getDriveHeightAndWaterState(cNextX + cFx * 2.0, cNextZ + cFz * 2.0);
-    const copPitch = -Math.atan2(copAheadSurf.height - finalCopSurf.height, 2.0);
+    const copAheadSurf = getDriveHeightAndWaterState(cNextX + cFx * 2.0, cNextZ + cFz * 2.0, finalCopSurf.height);
+    const copPitch = THREE.MathUtils.clamp(-Math.atan2(copAheadSurf.height - finalCopSurf.height, 2.0), -0.6, 0.6);
 
     setAlignedTransform(cop.veh.root, cNextX, finalCopSurf.height, cNextZ, cop.angle, copPitch);
     cop.veh.wheels.forEach((w) => { w.rotation.x += (Math.hypot(cop.vx, cop.vz) * dt) / 0.46; });
@@ -1547,6 +1559,19 @@ function animate() {
   updateFullMap(mapX, mapZ, mapAngle, activeCops);
 
   renderer.render(scene, camera);
+  hideLoadingScreen();
+}
+
+// Laadscherm weg na het tweede beeld (het eerste beeld compileert de shaders en hapert nog)
+let framesDrawn = 0;
+function hideLoadingScreen() {
+  if (framesDrawn > 2) return;
+  framesDrawn++;
+  if (framesDrawn !== 2) return;
+  const ls = document.getElementById('loading-screen');
+  if (!ls) return;
+  ls.classList.add('done');
+  setTimeout(() => { if (ls.remove) ls.remove(); }, 700);
 }
 
 window.addEventListener('resize', () => {

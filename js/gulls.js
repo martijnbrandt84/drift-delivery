@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat } from './scene-setup.js';
+import { scene, createOutlinedMesh, makeToonMat, bakeOutlineScale } from './scene-setup.js';
 import { WATER_LEVEL, getClosestNetworkRoad } from './roads.js';
 import { ruralLots, SANDBAR_ISLAND } from './water-lots.js';
 import { getTerrainHeight } from './terrain.js';
@@ -37,6 +37,7 @@ function createGull() {
   addEyes(head, { name: 'meeuw', headW: 0.15, x: 0.045, y: 0.02, z: 0.02, r: 0.019, yaw: 1.0, embed: 0.35, onto: { geo: gullHeadGeo } });
   const tail = createOutlinedMesh(new THREE.ConeGeometry(0.07, 0.14, 4), gullWhiteMat, 0.01, false, false);
   tail.scale.set(1, 1, 0.25);
+  bakeOutlineScale(tail); // lijn rondom even dik
   tail.rotation.x = -Math.PI / 2;
   tail.position.set(0, 0.32, -0.25);
   root.add(tail);

@@ -2052,7 +2052,7 @@ function buildRoadsideDiner() {
     const x1 = -14.7;
     const z0 = -12.4;
     const z1 = 2.4;
-    const floor = createOutlinedMesh(new THREE.BoxGeometry(x1 - x0, 0.16, z1 - z0), makeToonMat(0xe2d6c2), 0.02, false, true);
+    const floor = createOutlinedMesh(new THREE.BoxGeometry(x1 - x0, 0.16, z1 - z0), makeToonMat(0xe2d6c2), 0.03, false, true);
     floor.position.set((x0 + x1) * 0.5, 0.08, (z0 + z1) * 0.5);
     g.add(floor);
     // Lage haag langs de buitenkant (tegen de drive-thru), met een opening aan de voorkant
@@ -2795,9 +2795,9 @@ function hipRoof(w, d, h, mat) {
   const geo = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1);
   geo.rotateY(Math.PI / 4);
   geo.translate(0, 0.5, 0);
-  const mesh = createOutlinedMesh(geo, mat, 0.05);
-  mesh.scale.set(w + 0.9, h, d + 0.9);
-  return mesh;
+  // eerst op maat, dan omlijnen (anders rekt de lijn mee tot een kwart meter dik)
+  geo.scale(w + 0.9, h, d + 0.9);
+  return createOutlinedMesh(geo, mat, 0.05);
 }
 
 function addVillaWindows(g, xs, ys, z, rotY = 0) {

@@ -10,6 +10,28 @@
 </head>
 <body>
 
+  <!-- Laadscherm: staat er meteen (nog voor de spelcode binnen is) en verdwijnt na het eerste beeld.
+       Alles beweegt met CSS-transformaties, zodat het blijft lopen terwijl de wereld wordt opgebouwd. -->
+  <div id="loading-screen">
+    <div class="ls-card">
+      <div class="ls-title"><span class="brand-dot"></span><span>Pinewood Island</span></div>
+      <div class="ls-scene">
+        <div class="ls-tree ls-tree-a"></div>
+        <div class="ls-tree ls-tree-b"></div>
+        <div class="ls-tree ls-tree-c"></div>
+        <div class="ls-road"><div class="ls-dashes"></div></div>
+        <div class="ls-car">
+          <div class="ls-car-cabin"></div>
+          <div class="ls-car-body"><div class="ls-car-wood"></div></div>
+          <div class="ls-wheel ls-wheel-f"></div>
+          <div class="ls-wheel ls-wheel-r"></div>
+        </div>
+      </div>
+      <div class="ls-bar"><div class="ls-fill"></div></div>
+      <div class="ls-sub">Loading the island…</div>
+    </div>
+  </div>
+
   <div id="menu-card">
     <div class="card-header">
       <div class="brand-title">

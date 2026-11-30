@@ -33,7 +33,9 @@ function computeExactDriveSurface(x, z, currentY = null) {
 
   if (rs && marginDist <= 0.45) {
     // Alleen op grond/water blijven als de auto al duidelijk onder de brug zit (bijv. in water of laag in de vallei)
-    if (onAnyBridge && currentY !== null && currentY < effectiveRoadY - 1.5 && effectiveRoadY - terrH > 2.0) {
+    // (op het ijs of in het water telt de vrije ruimte vanaf het water, niet vanaf de bodem)
+    const under = Math.max(terrH, WATER_LEVEL - 0.12);
+    if (onAnyBridge && currentY !== null && currentY < effectiveRoadY - 1.2 && effectiveRoadY - under > 1.35) {
       return { height: Math.max(terrH, WATER_LEVEL - 0.12), onAsphalt: false };
     }
     return { height: effectiveRoadY + 0.10, onAsphalt: true };

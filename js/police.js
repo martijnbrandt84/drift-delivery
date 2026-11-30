@@ -363,6 +363,26 @@ export function markUnitLost(unit) {
   unit.state = 'lost';
 }
 
+// Een politieauto die geparkeerd staat of terugrijdt is massief: de speler wordt eruit geduwd en verliest de
+// snelheid in die richting (je rijdt er dus niet doorheen)
+function blockPlayer(unit, playerVeh, carState) {
+  const p = playerVeh.root.position;
+  const dx = p.x - unit.veh.root.position.x;
+  const dz = p.z - unit.veh.root.position.z;
+  const dist = Math.hypot(dx, dz);
+  const minD = playerVeh.radius + unit.veh.radius;
+  if (dist >= minD || dist < 0.001) return;
+  const nx = dx / dist;
+  const nz = dz / dist;
+  p.x += nx * (minD - dist);
+  p.z += nz * (minD - dist);
+  const into = carState.vx * nx + carState.vz * nz;
+  if (into < 0) {
+    carState.vx -= into * nx * 1.3;
+    carState.vz -= into * nz * 1.3;
+  }
+}
+
 export function updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, vehicleImpacts = null, animalAhead = null, vehicleAhead = null) {
   // Zwaailicht op het bureau knippert altijd een beetje
   const flash = Math.floor(elapsed * 3) % 2 === 0;
@@ -383,6 +403,7 @@ export function updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, veh
       continue;
     }
     if (unit.state === 'garage') {
+      blockPlayer(unit, playerVeh, carState);
       unit.garageTimer -= dt;
       if (unit.garageTimer <= 0) {
         leaveGarage(unit);
@@ -438,6 +459,7 @@ export function updatePolicePatrol(dt, elapsed, px, pz, playerVeh, carState, veh
       continue;
     }
     if (unit.state === 'return') {
+      blockPlayer(unit, playerVeh, carState);
       // Rij naar het dichtstbijzijnde punt van de eigen route en sluit daar aan
       const r = ROUTES[unit.routeIdx];
       const pos = unit.veh.root.position;

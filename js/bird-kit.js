@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createOutlinedMesh, makeBodyGeo, smoothSeams } from './animal-kit.js';
-import { makeToonMat } from './scene-setup.js';
+import { makeToonMat, bakeOutlineScale } from './scene-setup.js';
 
 // =========================================================
 // VOGELSET: dezelfde familie als de zoogdieren (warme inktlijn, ronde toonvormen, comic-ogen), voor alle
@@ -111,6 +111,7 @@ export function foldedWing(parent, sd, x, y, z, len, h, mat, opts = {}) {
   if (opts.tipMat) {
     const tip = createOutlinedMesh(new THREE.SphereGeometry(h * 0.32, 10, 8), opts.tipMat, 0.008, false, false);
     tip.scale.set(0.35, 0.55, 1.6);
+    bakeOutlineScale(tip); // lijn rondom even dik
     tip.position.set(sd * h * 0.1, -h * 0.1, -len * 0.92);
     pivot.add(tip);
   }
@@ -164,8 +165,10 @@ export function addBeak(group, y, z, len, w, mat, style = 'cone', opts = {}) {
   group.add(beak);
   if (style === 'flat') {
     // eend/zwaan: brede, platte snavel met een ronde punt
-    const upper = createOutlinedMesh(new THREE.SphereGeometry(1, 16, 10), mat, 0.008, false, false);
-    upper.scale.set(w, w * 0.32, len * 0.55);
+    // eerst op maat, dan omlijnen (een geschaalde eenheidsbol laat zijn lijn mee krimpen)
+    const upperGeo = new THREE.SphereGeometry(1, 16, 10);
+    upperGeo.scale(w, w * 0.32, len * 0.55);
+    const upper = createOutlinedMesh(upperGeo, mat, 0.008, false, false);
     upper.position.set(0, 0, len * 0.5);
     upper.rotation.x = 0.08;
     beak.add(upper);

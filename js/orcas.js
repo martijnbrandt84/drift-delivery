@@ -93,8 +93,9 @@ function createOrca() {
   g.add(fin);
   // borstvinnen: ronde peddels laag aan de voorkant
   [-1, 1].forEach((side) => {
-    const flipper = createOutlinedMesh(new THREE.SphereGeometry(1, 16, 10), orcaBlackMat, 0.025, false);
-    flipper.scale.set(0.62, 0.1, 0.38);
+    const flipperGeo = new THREE.SphereGeometry(1, 16, 10);
+    flipperGeo.scale(0.62, 0.1, 0.38); // eerst op maat, dan omlijnen
+    const flipper = createOutlinedMesh(flipperGeo, orcaBlackMat, 0.025, false);
     flipper.position.set(side * 1.15, -0.55, 1.2);
     flipper.rotation.set(0.25, side * 0.5, side * -0.45);
     g.add(flipper);

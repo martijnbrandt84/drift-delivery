@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, makeToonMat } from './scene-setup.js';
+import { scene, makeToonMat, bakeOutlineScale } from './scene-setup.js';
 import { WATER_LEVEL, getClosestNetworkRoad } from './roads.js';
 import { getTerrainHeight } from './terrain.js';
 import { getLakeShoreRadius } from './water-lots.js';
@@ -49,6 +49,7 @@ function createHeron() {
   // visje dwars in de snavel (na een geslaagde stoot)
   const fish = createOutlinedMesh(new THREE.SphereGeometry(0.05, 10, 6), heronFishMat, 0.008, false, false);
   fish.scale.set(2.4, 0.6, 0.6);
+  bakeOutlineScale(fish); // lijn rondom even dik
   fish.position.set(0, -0.012, 0.25);
   fish.visible = false;
   head.add(fish);

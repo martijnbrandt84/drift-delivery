@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createOutlinedMesh as baseOutlinedMesh, makeToonMat, outlineMat } from './scene-setup.js';
+import { createOutlinedMesh as baseOutlinedMesh, makeToonMat, outlineMat, bakeOutlineScale } from './scene-setup.js';
 
 // Lijndikte die meeschaalt met de grootte van het dier: tijdens het bouwen van een dier staat outlineK.k op de
 // schaal van dat dier (klein dier dunnere lijn, groot dier dikkere), zodat alle dieren even 'getekend' ogen.
@@ -222,6 +222,7 @@ export function animalLeg(parent, x, y, z, upperLen, lowerLen, rTop, rKnee, rFoo
     const pr = rFoot * (opts.pawScale || 1.35);
     const paw = createOutlinedMesh(new THREE.SphereGeometry(pr, 12, 9), footMat, 0.012, false, false);
     paw.scale.set(1, 0.5, 1.45);
+    bakeOutlineScale(paw); // lijn rondom even dik
     paw.position.set(0, 0, pr * 0.45);
     foot.add(paw);
     if (opts.toes) {
@@ -490,6 +491,7 @@ export function addEar(group, sd, x, y, z, r, len, mat, innerMat, splay = 0.9, f
   pivot.userData.baseZ = pivot.rotation.z;
   const ear = createOutlinedMesh(new THREE.ConeGeometry(r, len, 7), mat, 0.012, false, false);
   ear.scale.set(1, 1, flat);
+  bakeOutlineScale(ear); // lijn rondom even dik
   ear.position.y = len * 0.45;
   pivot.add(ear);
   if (innerMat) {

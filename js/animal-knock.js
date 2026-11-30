@@ -20,7 +20,9 @@ export const KNOCK_STYLE = {
 export function startKnock(a, mass, velX, velZ, vehicleKg, style = 'fall') {
   const speed = Math.hypot(velX, velZ);
   const share = THREE.MathUtils.clamp(vehicleKg / (vehicleKg + mass * 9), 0.04, 0.8);
-  const launch = speed * share;
+  // een klein dier (kip, vos, wasbeer, bever) krijgt een echte stoot en vliegt iets harder weg dan de auto rijdt,
+  // zodat de auto er niet overheen rijdt
+  const launch = speed * (mass < 40 ? Math.min(1.2, share * 1.5) : share);
   const len = speed || 1;
   const hop = THREE.MathUtils.clamp(1 - mass / 300, 0.05, 1);
   const side = Math.random() < 0.5 ? -1 : 1;
@@ -37,7 +39,39 @@ export function startKnock(a, mass, velX, velZ, vehicleKg, style = 'fall') {
     t: 0,
     age: 0
   };
-  return 1 - Math.min(0.6, (mass / vehicleKg) * 2.2);
+  let brake = 1 - Math.min(0.6, (mass / vehicleKg) * 2.2);
+  // een zwaar dier (beer, eland, koe) vliegt maar langzaam weg: de auto mag er niet sneller achteraan dan het
+  // dier wegschuift, anders rijdt hij er dwars doorheen
+  if (style === 'stagger') brake = Math.min(brake, share + 0.08);
+  return brake;
+}
+
+// Een zwaar dier dat al geraakt is blijft massief: de auto wordt uit het dier geduwd en duwt het dier voor zich
+// uit (het dier krijgt de snelheid van de auto in de richting van de botsing mee). Geeft true als er contact was.
+// Lichte dieren duwen de auto niet terug, maar worden wel voor de auto uit geduwd zolang ze laag bij de grond zijn.
+export function shoveKnocked(a, dx, dz, reach, velX, velZ, out, heightAboveGround = 0) {
+  const k = a.knock;
+  if (!k) return false;
+  const heavy = k.style === 'stagger';
+  if (!heavy && heightAboveGround > 0.6) return false; // hoog in de lucht: de auto rijdt eronderdoor
+  const dist = Math.hypot(dx, dz) || 0.001;
+  if (dist >= reach) return false;
+  const nx = dx / dist;
+  const nz = dz / dist;
+  if (heavy) {
+    const overlap = reach - dist;
+    out.pushX -= nx * overlap;
+    out.pushZ -= nz * overlap;
+  }
+  const closing = velX * nx + velZ * nz; // hoe hard de auto naar het dier toe rijdt
+  const animalAlong = k.vx * nx + k.vz * nz;
+  if (closing > animalAlong) {
+    const add = (closing - animalAlong) * (heavy ? 0.9 : 1.15);
+    k.vx += nx * add;
+    k.vz += nz * add;
+    if (k.phase !== 'air') k.phase = 'slide';
+  }
+  return true;
 }
 
 // Werkt de val bij; geeft true terug zolang het dier nog niet weer op zijn poten staat

@@ -28,7 +28,7 @@ const cowHeadMats = [-1, 0, 1].map((side) => {
     if (side && x * side > 0.3 && y > -0.1 && z > -0.55 && z < 0.35) c.copy(black);
   }) });
 });
-import { ANIMAL_MASS, KNOCK_STYLE, startKnock, updateKnock } from './animal-knock.js';
+import { ANIMAL_MASS, KNOCK_STYLE, startKnock, updateKnock, shoveKnocked } from './animal-knock.js';
 import { deciduousFoliageObjects } from './scene-setup.js';
 import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from './island-scenery.js';
 
@@ -798,7 +798,7 @@ function createCow() {
   face.scale.setScalar(1.22);
   head.add(face);
   face.add(createOutlinedMesh(headGeo, cowHeadMats[patchSide + 1], 0.03, false));
-  const snoet = createOutlinedMesh(cowSnoetGeo, cowPinkMat, 0.026, false);
+  const snoet = createOutlinedMesh(cowSnoetGeo, cowPinkMat, 0.016, false);
   snoet.position.set(0, -0.085, 0.27);
   face.add(snoet);
   [-1, 1].forEach((sd) => {
@@ -1189,11 +1189,14 @@ export function hitCows(x, z, r, velX, velZ, vehicleKg) {
   const out = { brake: 1, pushX: 0, pushZ: 0, hit: null };
   const speed = Math.hypot(velX, velZ);
   for (const c of cows) {
-    if (c.knock) continue;
     const p = c.mesh.position;
     const dx = p.x - x;
     const dz = p.z - z;
     const reach = r + c.collider.r;
+    if (c.knock) {
+      shoveKnocked(c, dx, dz, reach, velX, velZ, out); // een wankelende koe blijft massief
+      continue;
+    }
     if (dx * dx + dz * dz > reach * reach) continue;
     const dist = Math.hypot(dx, dz) || 0.001;
     if (speed > 2.5) {

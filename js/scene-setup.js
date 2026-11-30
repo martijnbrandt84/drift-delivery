@@ -108,6 +108,31 @@ export function createOutlinedMesh(geometry, material, thickness = 0.05, castSha
     const outline = new THREE.Mesh(buildInflatedOutlineGeo(geometry, thickness), outlineMat);
     group.add(outline);
   }
+  group.userData.olT = thickness;
+  return group;
+}
+
+// LIJNDIKTE (huisregel): de lijn is een vaste dikte in meters rond de vorm, en hoort te passen bij de maat van
+// het onderdeel: ongeveer 0,03 x maat^0,45 (maat = meetkundig gemiddelde van breedte, hoogte en diepte), met
+// 0,006 m voor de kleinste details en hooguit ~0,055 m voor gebouwen. Bij dieren schaalt outlineK dit mee.
+// Let op: wordt een omlijnde vorm daarna ongelijk uitgerekt (mesh.scale), dan rekt de lijn mee en wordt hij aan
+// de ene kant dik en aan de andere dun. Geef de vorm dan eerst zijn maat (geo.scale) of roep bakeOutlineScale aan.
+export function outlineFor(size) {
+  return THREE.MathUtils.clamp(0.03 * Math.pow(Math.max(size, 0.001), 0.45), 0.006, 0.055);
+}
+// Verwerkt een ongelijke schaal van een omlijnde vorm (uit createOutlinedMesh) in de vorm zelf en legt de lijn
+// opnieuw, zodat hij rondom even dik is. Spiegelen (negatieve schaal) laat hij ongemoeid.
+export function bakeOutlineScale(group) {
+  const s = group.scale;
+  if (s.x < 0 || s.y < 0 || s.z < 0) return group;
+  if (Math.abs(s.x - s.y) < 1e-6 && Math.abs(s.y - s.z) < 1e-6) return group;
+  const [main, outline] = group.children;
+  if (!main || !main.geometry) return group;
+  const g = main.geometry.clone();
+  g.applyMatrix4(new THREE.Matrix4().makeScale(s.x, s.y, s.z));
+  main.geometry = g;
+  if (outline && group.userData.olT > 0) outline.geometry = buildInflatedOutlineGeo(g, group.userData.olT);
+  s.set(1, 1, 1);
   return group;
 }
 

@@ -212,7 +212,7 @@ for (let k = 0; k < 7; k++) {
   });
 }
 // met omlijning (vlakke bladeren, lijn langs gemiddelde normalen zodat hij dicht blijft)
-const bakedFern = createMergedToonProp(fernParts, fernMat, 0.018, false, 'outline');
+const bakedFern = createMergedToonProp(fernParts, fernMat, 0.035, false, 'outline'); // net als stronken en stammen
 
 const logBarkMat = makeToonMat(0x6b4a32);
 const logEndMat = makeToonMat(0xd8b07a);

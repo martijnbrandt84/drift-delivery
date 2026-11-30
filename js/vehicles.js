@@ -192,8 +192,8 @@ function buildKayak(len, color, w = 0.5, h = 0.24) {
   g.add(hole);
   const rimGeo = new THREE.TorusGeometry(1, 0.11, 5, 20);
   rimGeo.rotateX(Math.PI / 2);
+  rimGeo.scale(w * 0.33, 0.25, len * 0.15); // eerst op maat, dan omlijnen
   const rim = createOutlinedMesh(rimGeo, accDarkMat, 0.008, false);
-  rim.scale.set(w * 0.33, 0.25, len * 0.15);
   rim.position.set(0, deckY + 0.012, -len * 0.04);
   g.add(rim);
   return g;
@@ -741,20 +741,94 @@ export function buildPoliceCruiserMesh() {
 }
 
 // Lading in de laadbak van een pickup: elke pickup krijgt iets eigens
+// Hond van de boer: zittend in de laadbak, rond en zacht zoals de andere dieren, met comic-ogen (zonder
+// lichtpuntje), flaporen, halsband, tong uit de bek en een staart die over de bodem kwispelt
+const dogFurMat = makeToonMat(0xc88a4a);
+const dogEarMat = makeToonMat(0x8a5530);
+const dogMuzzleMat = makeToonMat(0xecd0a4);
+const dogNoseMat = makeToonMat(0x1d1612);
+const dogCollarMat = makeToonMat(0xc8262f);
+const dogTongueMat = makeToonMat(0xe57a8a);
+const dogEyeWhiteMat = makeToonMat(0xffffff);
+const dogPupilMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+function buildPickupDog() {
+  const dog = new THREE.Group();
+  // de vorm wordt eerst op maat gemaakt en daarna pas omlijnd: zo is de lijn overal even dik (een geschaalde
+  // eenheidsbol zou zijn lijn mee laten krimpen)
+  const blob = (mat, sx, sy, sz, x, y, z, rx = 0, rz = 0, ol = 0.015) => {
+    const geo = new THREE.SphereGeometry(1, 16, 12);
+    geo.scale(sx, sy, sz);
+    const m = createOutlinedMesh(geo, mat, ol, false);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, 0, rz);
+    dog.add(m);
+    return m;
+  };
+  // achterlijf en dijen (zittend), borst rechtop
+  blob(dogFurMat, 0.2, 0.17, 0.24, 0, 0.17, -0.08);
+  [-1, 1].forEach((sd) => {
+    blob(dogFurMat, 0.075, 0.13, 0.16, sd * 0.14, 0.14, -0.02);
+    blob(dogFurMat, 0.06, 0.04, 0.1, sd * 0.13, 0.035, 0.1);
+  });
+  blob(dogFurMat, 0.16, 0.27, 0.17, 0, 0.38, 0.05, 0.22);
+  // voorpoten
+  [-1, 1].forEach((sd) => {
+    const leg = createOutlinedMesh(new THREE.CylinderGeometry(0.042, 0.048, 0.34, 8), dogFurMat, 0.012, false);
+    leg.position.set(sd * 0.08, 0.17, 0.17);
+    dog.add(leg);
+    blob(dogFurMat, 0.055, 0.04, 0.08, sd * 0.08, 0.025, 0.21);
+  });
+  // kop met snuit, neus, tong en flaporen
+  blob(dogFurMat, 0.14, 0.13, 0.145, 0, 0.68, 0.13);
+  blob(dogMuzzleMat, 0.085, 0.065, 0.1, 0, 0.635, 0.25, 0, 0, 0.011);
+  blob(dogNoseMat, 0.035, 0.028, 0.03, 0, 0.665, 0.345, 0, 0, 0.008);
+  blob(dogTongueMat, 0.032, 0.055, 0.018, 0.01, 0.57, 0.31, 0.25, 0, 0.008);
+  [-1, 1].forEach((sd) => blob(dogEarMat, 0.04, 0.11, 0.075, sd * 0.135, 0.65, 0.1, 0, sd * 0.28, 0.011));
+  // comic-ogen: witte oogbol met zwarte pupil, ruim uit elkaar
+  [-1, 1].forEach((sd) => {
+    const eye = createOutlinedMesh(new THREE.SphereGeometry(0.036, 14, 10), dogEyeWhiteMat, 0.009, false, false);
+    eye.position.set(sd * 0.062, 0.725, 0.235);
+    dog.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.019, 10, 8), dogPupilMat);
+    pupil.scale.set(1, 1, 0.5);
+    pupil.position.set(sd * 0.064, 0.722, 0.268);
+    dog.add(pupil);
+  });
+  // halsband
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 6, 16), dogCollarMat);
+  collar.position.set(0, 0.54, 0.1);
+  collar.rotation.x = Math.PI / 2 + 0.35;
+  dog.add(collar);
+  // staart die over de bodem van de laadbak ligt
+  const tailCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.1, -0.28), new THREE.Vector3(0.1, 0.05, -0.4), new THREE.Vector3(0.24, 0.04, -0.4)]);
+  const tail = createOutlinedMesh(new THREE.TubeGeometry(tailCurve, 8, 0.03, 6, false), dogFurMat, 0.012, false);
+  dog.add(tail);
+  return dog;
+}
+
 function pwPickupCargo(body, bedMid, bedLen, y) {
   const r = Math.random();
-  const woodMat = makeToonMat(0x9a6a3e);
+  // binnenmaat van de laadbak (wanden van 0,12 m, voorwand en klep van 0,1 m): de lading blijft daarbinnen
+  const IN_X = 0.94;
+  const IN_F = bedMid + bedLen / 2 - 0.1;
+  const IN_B = bedMid - bedLen / 2 + 0.13;
+  const inLen = IN_F - IN_B;
+  const inMid = (IN_F + IN_B) / 2;
   if (r < 0.2) {
-    // hooibalen
+    // hooibalen: twee in de lengte naast elkaar, een derde dwars erbovenop
     const hay = makeToonMat(0xd9b45a);
-    [[-0.45, -0.5], [0.45, -0.5], [0, 0.45]].forEach(([x, dz]) => pwBox(body, hay, 0.8, 0.5, 0.95, x, y + 0.25, bedMid + dz, 0.02));
+    [-1, 1].forEach((sd) => pwBox(body, hay, 0.86, 0.46, inLen - 0.04, sd * 0.47, y + 0.23, inMid, 0.02));
+    pwBox(body, hay, 1.5, 0.42, 0.62, 0, y + 0.46 + 0.21, inMid, 0.02);
   } else if (r < 0.4) {
-    // gereedschapskist dwars voorin en een ladder erop
-    pwBox(body, makeToonMat(0xb8bcc2), 1.9, 0.32, 0.5, 0, y + 0.16, bedMid + bedLen / 2 - 0.3, 0.02);
-    [-0.3, 0.3].forEach((x) => pwBox(body, makeToonMat(0xd8d2c4), 0.06, 0.06, bedLen + 0.6, x, y + 0.62, bedMid + 0.2));
-    for (let k = 0; k < 5; k++) pwBox(body, makeToonMat(0xd8d2c4), 0.6, 0.05, 0.05, 0, y + 0.62, bedMid - 0.6 + k * 0.4);
+    // gereedschapskist dwars tegen de voorwand en een ladder erop (een ladder steekt achter uit, zoals echt)
+    pwBox(body, makeToonMat(0xb8bcc2), IN_X * 2 - 0.04, 0.32, 0.46, 0, y + 0.16, IN_F - 0.25, 0.02);
+    // de ladder ligt op de kist en de klep: hij begint bij de voorwand (niet in de achterruit) en steekt achter uit
+    const LL = 2.1;
+    const ladderMid = IN_F - LL / 2;
+    [-0.3, 0.3].forEach((x) => pwBox(body, makeToonMat(0xd8d2c4), 0.06, 0.06, LL, x, y + 0.42, ladderMid, 0.012));
+    for (let k = 0; k < 5; k++) pwBox(body, makeToonMat(0xd8d2c4), 0.6, 0.05, 0.05, 0, y + 0.42, IN_F - 0.15 - k * 0.45, 0.012);
   } else if (r < 0.55) {
-    // kerstbomen (alleen in de winter) en anders een paar kisten
+    // kerstbomen (alleen in de winter) en anders verhuisdozen
     const tree = new THREE.Group();
     [-0.4, 0.4].forEach((x) => {
       const cone = createOutlinedMesh(new THREE.ConeGeometry(0.35, 1.6, 7), makeToonMat(0x2f5e3a), 0.02, false);
@@ -765,30 +839,30 @@ function pwPickupCargo(body, bedMid, bedLen, y) {
     tree.visible = false;
     body.add(tree);
     pineSnowCapObjects.push(tree);
-    [[-0.45, 0], [0.4, 0.3]].forEach(([x, dz]) => pwBox(body, woodMat, 0.6, 0.4, 0.5, x, y + 0.2, bedMid + dz, 0.02));
+    // kartonnen dozen met een plakbandstrook, netjes binnen de bak (twee achteraan, één voorin, één erbovenop)
+    const card = makeToonMat(0xc79a62);
+    const tape = makeToonMat(0xe8d6b0);
+    const box = (w, h, d, x, z, yy) => {
+      pwBox(body, card, w, h, d, x, yy + h / 2, z, 0.02);
+      pwBox(body, tape, w + 0.01, 0.012, 0.1, x, yy + h + 0.006, z);
+    };
+    box(0.62, 0.48, 0.56, -0.5, IN_B + 0.3, y);
+    box(0.56, 0.42, 0.5, 0.45, IN_B + 0.27, y);
+    box(0.7, 0.4, 0.5, -0.1, IN_F - 0.27, y);
+    box(0.46, 0.34, 0.42, -0.45, IN_B + 0.32, y + 0.48);
   } else if (r < 0.7) {
-    // de hond van de boer, zittend in de laadbak
-    const dog = new THREE.Group();
-    const fur = makeToonMat(0x8a5a32);
-    const b = createOutlinedMesh(new THREE.BoxGeometry(0.32, 0.36, 0.55), fur, 0.015, false);
-    b.position.y = 0.3;
-    dog.add(b);
-    const h = createOutlinedMesh(new THREE.BoxGeometry(0.28, 0.26, 0.3), fur, 0.015, false);
-    h.position.set(0, 0.62, 0.22);
-    dog.add(h);
-    [-0.1, 0.1].forEach((x) => {
-      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.08), makeToonMat(0x5c3a20));
-      ear.position.set(x, 0.78, 0.2);
-      dog.add(ear);
-    });
-    dog.position.set(0.3, y, bedMid + 0.3);
+    // de hond van de boer, zittend achterin en kijkend naar voren
+    const dog = buildPickupDog();
+    dog.position.set(0.42, y, inMid - 0.1);
+    dog.rotation.y = -0.25;
+    dog.scale.setScalar(1.15);
     body.add(dog);
   } else if (r < 0.85) {
-    // melkbussen / tonnen
+    // melkbussen
     const can = makeToonMat(0xc9ced4);
-    [[-0.5, -0.4], [0, -0.4], [0.5, -0.4], [-0.25, 0.3]].forEach(([x, dz]) => {
+    [[-0.5, -0.38], [0, -0.38], [0.5, -0.38], [-0.25, 0.28]].forEach(([x, dz]) => {
       const c = createOutlinedMesh(new THREE.CylinderGeometry(0.2, 0.2, 0.55, 10), can, 0.015, false);
-      c.position.set(x, y + 0.28, bedMid + dz);
+      c.position.set(x, y + 0.28, inMid + dz);
       body.add(c);
     });
   }
@@ -1561,6 +1635,8 @@ export function buildSportsCarMesh(paintHex = 0xd62839, label = 'Pine Racer GT',
   const cabinProfile = [[0.85, 0.9], [0.05, 1.4], [-0.85, 1.44], [-1.45, 1.22], [-1.75, 0.96]];
   const cabin = createOutlinedMesh(extrudeProfile(cabinProfile, 1.62, 0.1), glassMat, 0.045);
   body.add(cabin);
+  // wissers onderaan de schuine voorruit (die ligt ~58 graden achterover)
+  pwWipers(body, 0.95, 0.8, -1.0, 0.4, 0.56);
   const roofProfile = [[0.0, 1.44], [-0.85, 1.48], [-1.35, 1.32], [-1.3, 1.26], [-0.85, 1.42], [0.02, 1.38]];
   const roof = new THREE.Mesh(extrudeProfile(roofProfile, 1.5, 0.04), paint);
   body.add(roof);
@@ -1703,6 +1779,7 @@ export function buildTractorMesh() {
   const glass = new THREE.Mesh(new THREE.BoxGeometry(1.52, 1.1, 1.3), pwGlassMat);
   glass.position.set(0, 2.4, -0.85);
   body.add(glass);
+  pwWipers(body, 1.9, -0.18, 0, 0.42, 0.6); // rechtop tegen de voorruit van de cabine
   // werklampen op het dak, gereedschapskist en een opstapje
   [-0.6, 0.6].forEach((x) => pwBox(body, headLightGlow, 0.18, 0.12, 0.08, x, 3.2, -0.02));
   pwBox(body, makeToonMat(0xc8262f), 0.3, 0.3, 0.55, -0.72, 1.3, 0.2, 0.015);
@@ -1882,18 +1959,6 @@ if (dinerLot) {
     parkedCars.push(tractor);
   }
 }
-
-const townParkedCop = buildPoliceCruiserMesh();
-townParkedCop.root.position.set(23.5, TOWN_ELEV + 0.10, 82.8);
-townParkedCop.root.rotation.y = -Math.PI / 2;
-scene.add(townParkedCop.root);
-parkedCars.push(townParkedCop);
-
-const townParkedIceCream = buildIceCreamTruckMesh();
-townParkedIceCream.root.position.set(-18.5, TOWN_ELEV + 0.10, 82.8);
-townParkedIceCream.root.rotation.y = Math.PI / 2;
-scene.add(townParkedIceCream.root);
-parkedCars.push(townParkedIceCream);
 
 export const policePool = [];
 for (let i = 0; i < 4; i++) {

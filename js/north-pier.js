@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat } from './scene-setup.js';
+import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, bakeOutlineScale } from './scene-setup.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders, registerDestructible, destructibles, syncInstancedDestructible } from './demolition.js';
 import { PARK_BAY_W, PARK_BAY_D, markBay } from './town.js';
@@ -185,6 +185,7 @@ function buildFishStall() {
     for (let k = 0; k < 10; k++) {
       const fish = createOutlinedMesh(new THREE.SphereGeometry(0.15, 7, 5), fishMats[k % 3], 0.01, false);
       fish.scale.set(2.0, 0.55, 0.8);
+      bakeOutlineScale(fish); // lijn rondom even dik
       fish.position.set(-1.6 + k * 0.36, 1.3, 1.18 + (k % 2) * 0.14);
       shack.add(fish);
     }
@@ -287,7 +288,7 @@ function buildFishStall() {
     const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 6), whiteMat);
     stick.position.y = 1.15;
     o.add(stick);
-    const shade = createOutlinedMesh(new THREE.ConeGeometry(1.3, 0.45, 8), blueMat, 0.015, false);
+    const shade = createOutlinedMesh(new THREE.ConeGeometry(1.3, 0.45, 8), blueMat, 0.025, false);
     shade.position.y = 2.25;
     o.add(shade);
     loose(o, 8.2, 2.4, 0.15, 1.0, 'Picnic table');
@@ -302,6 +303,7 @@ function buildFishStall() {
     const bodyMat = makeToonMat(0x2f6fa8);
     const fbody = createOutlinedMesh(new THREE.SphereGeometry(0.5, 10, 7), bodyMat, 0.02, false);
     fbody.scale.set(1.7, 0.75, 0.16);
+    bakeOutlineScale(fbody); // lijn rondom even dik
     fishSign.add(fbody);
     const tail = createOutlinedMesh(new THREE.ConeGeometry(0.4, 0.55, 3), bodyMat, 0.02, false);
     tail.rotation.z = Math.PI / 2;
