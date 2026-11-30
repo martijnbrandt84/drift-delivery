@@ -9,7 +9,7 @@ import { WORLD_LIMIT, TOWN_ELEV, WATER_LEVEL, findNearestRoadAnywhere } from './
 import { getTerrainHeight, waterMesh, updateWaterWaves } from './terrain.js';
 import { getDriveHeightAndWaterState } from './drive-surface.js';
 import { ruralLots, driveways } from './water-lots.js';
-import { hardColliders, destructibles, syncInstancedDestructible } from './demolition.js';
+import { hardColliders, destructibles, syncInstancedDestructible, blockByColliders } from './demolition.js';
 import { dropTireMark, spawnParticle, particlePool, PARTICLE_POOL_SIZE, updateFireflies, updateFallingLeaves } from './effects.js';
 import {
   buildWoodyWagonMesh, buildYellowTaxiMesh, buildPickupTruckMesh, buildPoliceCruiserMesh, buildRandomFamilyCar,
@@ -44,7 +44,8 @@ import './school.js';
 import './garden-center.js';
 import './north-pier.js'; // viskraampje met oprit en twee parkeervakken aan de kustweg
 import './touch-controls.js';
-import { flight, planeIsNear, canExitPlane, enterPlane, exitPlane, setFlightKey, updateFlight, setAirfieldNight } from './flight.js';
+import { updateLogPiles } from './log-piles.js';
+import { flight, planeIsNear, canExitPlane, enterPlane, exitPlane, setFlightKey, updateFlight, setAirfieldNight, planeObject, PLANE_BODY_R, planeOnGroundLevel, crashPlane, stopPlaneAgainst } from './flight.js';
 
 // =========================================================
 // OPRUIMING VAN WILDE BOSBOMEN, STRUIKEN & ROTSEN OP BEBOUWDE ZONES
@@ -290,6 +291,8 @@ function collectVehicleRoots() {
     if (Math.hypot(p.root.position.x - p.home.x, p.root.position.z - p.home.z) > 0.8) vehicleRoots.push({ root: p.root, r: p.radius });
   });
   vehicleRoots.push({ root: playerVeh.root, r: playerVeh.radius });
+  // het vliegtuig op de grond (geparkeerd of taxiënd): verkeer en politie stoppen ervoor
+  if (planeOnGroundLevel()) vehicleRoots.push({ root: planeObject, r: PLANE_BODY_R });
 }
 function vehicleAhead(selfRoot, x, z, fx, fz, range, halfW) {
   let hit = null;
@@ -350,6 +353,59 @@ function handleAnimalImpacts(x, z, r, velX, velZ, vehicleKg, isPlane = false, br
     carState.vz *= brake;
   }
   return { pushX: a.pushX + c.pushX, pushZ: a.pushZ + c.pushZ };
+}
+
+// Vliegtuig en voertuigen rijden niet door elkaar heen.
+//  - de auto van de speler (als je niet vliegt) botst tegen het vliegtuig op of vlak boven de grond
+//  - vliegt of taxiet de speler: tegen verkeer, politie of geparkeerde auto's is snel een crash en langzaam een
+//    duw (het vliegtuig staat dan stil); de auto krijgt een klap
+function handlePlaneVehicleContacts() {
+  if (!planeOnGroundLevel()) return;
+  if (!flight.active) {
+    const p = playerVeh.root.position;
+    const dx = p.x - flight.x;
+    const dz = p.z - flight.z;
+    const minD = playerVeh.radius + PLANE_BODY_R;
+    const d = Math.hypot(dx, dz);
+    if (d < minD && d > 0.001) {
+      p.x += (dx / d) * (minD - d);
+      p.z += (dz / d) * (minD - d);
+      const into = carState.vx * (dx / d) + carState.vz * (dz / d);
+      if (into < 0) {
+        if (-into > 6) sound.playImpact('small');
+        carState.vx -= into * (dx / d) * 1.3;
+        carState.vz -= into * (dz / d) * 1.3;
+      }
+    }
+    return;
+  }
+  if (flight.crashTimer > 0) return;
+  const others = [];
+  trafficVehicles.forEach((tv) => others.push({ veh: tv.veh, tv }));
+  policePool.forEach((u) => { if (u.veh.root.visible) others.push({ veh: u.veh }); });
+  parkedCars.forEach((pv) => others.push({ veh: pv, parked: true }));
+  for (const o of others) {
+    const q = o.veh.root.position;
+    const dx = flight.x - q.x;
+    const dz = flight.z - q.z;
+    const minD = PLANE_BODY_R + o.veh.radius;
+    const d = Math.hypot(dx, dz);
+    if (d >= minD || d < 0.001) continue;
+    if (Math.abs(q.y - (flight.y - 1.13)) > 2.5) continue; // eronder of erboven (brug)
+    const tr = bumpVehicle(o.veh, -dx, -dz, Math.max(4, flight.speed), 1600);
+    if (o.parked) o.veh.parked = true;
+    if (o.tv) o.tv.crashStop = 1.4 + Math.min(2.5, tr * 0.2);
+    if (flight.speed > 9) {
+      crashSmoke((flight.x + q.x) / 2, q.y, (flight.z + q.z) / 2, Math.max(8, tr));
+      crashPlane(flight.airborne ? 'Crash! You flew into a car' : 'Crash! You taxied into a car');
+      addCrimeHeat(40, 'Plane hit a car');
+      return;
+    }
+    // alleen stoppen als het vliegtuig naar de auto toe rijdt (wegdraaien en wegrijden blijft mogelijk)
+    const towards = -(Math.sin(flight.heading) * dx + Math.cos(flight.heading) * dz) / d;
+    if (towards > 0.2 && flight.speed > 0.3) sound.playImpact('small');
+    stopPlaneAgainst((dx / d) * (minD - d), (dz / d) * (minD - d), towards > 0.2);
+  }
 }
 
 function nearPlayer(x, z, r) {
@@ -840,6 +896,23 @@ function animate() {
   let nextZ = THREE.MathUtils.clamp(playerVeh.root.position.z + carState.vz * dt, -WORLD_LIMIT, WORLD_LIMIT);
 
   handleDestructibleImpacts(nextX, nextZ, playerVeh.radius, carState.vx, carState.vz, vStats.mass, true);
+  // stapels boomstammen: met vaart overhoop, langzaam massief, losse stammen wegduwen
+  {
+    const lp = updateLogPiles(dt, { x: nextX, z: nextZ, y: playerVeh.root.position.y, r: playerVeh.radius, vx: carState.vx, vz: carState.vz, kg: 1300 * vStats.mass });
+    if (lp.hit) {
+      sound.playImpact('tree');
+      for (let k = 0; k < 5; k++) spawnParticle(new THREE.Vector3(nextX + carState.vx * 0.1, playerVeh.root.position.y + 1, nextZ + carState.vz * 0.1), 'chip', 1.1);
+      addCrimeHeat(15, 'Log pile knocked over');
+    }
+    if (lp.brake < 1) { carState.vx *= lp.brake; carState.vz *= lp.brake; }
+    if (lp.pushX || lp.pushZ) {
+      nextX += lp.pushX;
+      nextZ += lp.pushZ;
+      const len = Math.hypot(lp.pushX, lp.pushZ);
+      const into = (carState.vx * lp.pushX + carState.vz * lp.pushZ) / len;
+      if (into < 0) { carState.vx -= (into * lp.pushX) / len; carState.vz -= (into * lp.pushZ) / len; }
+    }
+  }
   {
     const push = handleAnimalImpacts(nextX, nextZ, playerVeh.radius, carState.vx, carState.vz, 1300 * vStats.mass);
     if (push.pushX || push.pushZ) {
@@ -885,8 +958,15 @@ function animate() {
       const push = minDist - dist;
       nextX += (dx / dist) * push * 0.5;
       nextZ += (dz / dist) * push * 0.5;
+      const px0 = pCar.root.position.x;
+      const pz0 = pCar.root.position.z;
       pCar.root.position.x -= (dx / dist) * push * 0.5;
       pCar.root.position.z -= (dz / dist) * push * 0.5;
+      // staat de geduwde auto tegen een muur, dan schuift hij niet verder en houdt hij de speler tegen
+      if (blockByColliders(pCar.root.position, px0, pz0, pCar.radius * 0.8, pCar.root.position.y + 0.5)) {
+        nextX += (dx / dist) * push * 0.5;
+        nextZ += (dz / dist) * push * 0.5;
+      }
       pCar.root.position.y = getDriveHeightAndWaterState(pCar.root.position.x, pCar.root.position.z, pCar.root.position.y).height;
       if (totalSpeed > 2.5) {
         // geparkeerd: er zit niemand in, dus geen toeter; de auto glijdt weg en kantelt naar de klap
@@ -976,6 +1056,7 @@ function animate() {
   }
 
   updateFlight(dt, elapsed);
+  handlePlaneVehicleContacts();
   // Het vliegtuig taxiënd of laag vliegend: boomtoppen, struiken, losse objecten en dieren reageren erop
   if (flight.active && flight.crashTimer <= 0 && flight.speed > 1.5) {
     const alt = flight.y - 1.13 - Math.max(getTerrainHeight(flight.x, flight.z), WATER_LEVEL);

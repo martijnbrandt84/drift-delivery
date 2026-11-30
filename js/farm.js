@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, createMergedToonProp, outlineMat
-} from './scene-setup.js';
+  scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, createMergedToonProp, outlineMat, addOutline } from './scene-setup.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders, registerDestructible } from './demolition.js';
 import { getTerrainHeight } from './terrain.js';
@@ -141,7 +140,7 @@ function createGrandBarn__build(pal = PAL_CLASSIC) {
       g.add(brace);
     });
 
-    const frameTop = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.18, 0.18), pal.trim);
+    const frameTop = addOutline(new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.18, 0.18), pal.trim), 0.021);
     frameTop.position.set(dx, 4.02, d * 0.5 + 0.12);
     g.add(frameTop);
   });
@@ -284,7 +283,7 @@ function createWindmill__build() {
 
   for (let i = 0; i < 10; i++) {
     const ang = (i / 10) * Math.PI * 2;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.65, 0.05), siloBodyMat);
+    const blade = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.65, 0.05), siloBodyMat), 0.017);
     blade.position.set(Math.cos(ang) * 0.95, h + 0.3 + Math.sin(ang) * 0.95, 0.62);
     blade.rotation.z = ang + Math.PI * 0.5;
     blade.rotation.y = 0.32;
@@ -1006,7 +1005,7 @@ function buildFarm(farmLot) {
         wheel.position.set(ox, 0.42, oz);
         wagon.add(wheel);
       });
-      const pole = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.6), woodDark);
+      const pole = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.6), woodDark), 0.016);
       pole.position.set(0, 0.7, 2.2);
       pole.rotation.x = 0.25;
       wagon.add(pole);

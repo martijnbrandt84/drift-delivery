@@ -117,6 +117,12 @@ export function createOutlinedMesh(geometry, material, thickness = 0.05, castSha
 // 0,006 m voor de kleinste details en hooguit ~0,055 m voor gebouwen. Bij dieren schaalt outlineK dit mee.
 // Let op: wordt een omlijnde vorm daarna ongelijk uitgerekt (mesh.scale), dan rekt de lijn mee en wordt hij aan
 // de ene kant dik en aan de andere dun. Geef de vorm dan eerst zijn maat (geo.scale) of roep bakeOutlineScale aan.
+// Hangt een lijn aan een bestaande mesh (als kind, zodat positie, draaiing, schaal en zichtbaarheid meegaan).
+// Voor losse onderdelen die met new THREE.Mesh gemaakt zijn; de mesh zelf blijft hetzelfde object.
+export function addOutline(mesh, thickness) {
+  if (thickness > 0 && mesh.geometry) mesh.add(new THREE.Mesh(buildInflatedOutlineGeo(mesh.geometry, thickness), outlineMat));
+  return mesh;
+}
 export function outlineFor(size) {
   return THREE.MathUtils.clamp(0.03 * Math.pow(Math.max(size, 0.001), 0.45), 0.006, 0.055);
 }

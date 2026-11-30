@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WATER_LEVEL } from './roads.js';
 import { getTerrainHeight } from './terrain.js';
+import { blockByColliders } from './demolition.js';
 
 // =========================================================
 // AANRIJDEN VAN DIEREN (wilde dieren en koeien), met gewicht net als bij losse objecten.
@@ -84,9 +85,20 @@ export function updateKnock(a, obj, dt) {
   if (k.phase === 'air') {
     // de kalkoen zweeft door het klapwieken langzamer naar beneden
     k.vy -= (k.style === 'flutter' && k.vy < 0 ? 9 : 22) * dt;
+    const ax0 = p.x;
+    const az0 = p.z;
     p.x += k.vx * dt;
     p.y += k.vy * dt;
     p.z += k.vz * dt;
+    // tegen een muur: het dier stuitert terug in plaats van door het gebouw te vliegen
+    const wall = blockByColliders(p, ax0, az0, 0.4, p.y + 0.3);
+    if (wall) {
+      const into = k.vx * wall.x + k.vz * wall.z;
+      if (into < 0) {
+        k.vx -= 1.4 * into * wall.x;
+        k.vz -= 1.4 * into * wall.z;
+      }
+    }
     if (k.spin) obj.rotation.x += k.spin * dt;
     else obj.rotation.z = THREE.MathUtils.lerp(obj.rotation.z, k.lie, Math.min(1, 7 * dt));
     if (k.style === 'stagger') obj.rotation.x = Math.sin(k.age * 14) * 0.12; // wankelen
@@ -106,8 +118,14 @@ export function updateKnock(a, obj, dt) {
     const fr = Math.exp(-6 * dt);
     k.vx *= fr;
     k.vz *= fr;
+    const bx0 = p.x;
+    const bz0 = p.z;
     p.x += k.vx * dt;
     p.z += k.vz * dt;
+    if (blockByColliders(p, bx0, bz0, 0.4, p.y + 0.3)) {
+      k.vx *= 0.3;
+      k.vz *= 0.3;
+    }
     p.y = ground();
     if (k.style === 'stagger') obj.rotation.x = Math.sin(k.age * 14) * 0.12;
     else obj.rotation.z = THREE.MathUtils.lerp(obj.rotation.z, k.lie, Math.min(1, 7 * dt));

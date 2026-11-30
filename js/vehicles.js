@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat, pineSnowCapObjects, deciduousFoliageObjects } from './scene-setup.js';
+import { blockByColliders } from './demolition.js';
+import { scene, createOutlinedMesh, makeToonMat, pineSnowCapObjects, deciduousFoliageObjects, addOutline } from './scene-setup.js';
 import {
   TOWN_ELEV, lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, valleyCurve, getValleyBaseElev, getValleyBridgeAtU,
   ringCurve, getRingBaseElev, getRingBridgeAtU, timberTrail, connectorRoads, branchRoads
@@ -316,12 +317,12 @@ export function buildWoodyWagonMesh() {
     panel.position.set(x, 0.86, -0.62);
     body.add(panel);
     [1.08, 0.64].forEach((y) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 2.56), cream);
+      const rail = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 2.56), cream), 0.015);
       rail.position.set(x, y, -0.62);
       body.add(rail);
     });
     [-1.86, -1.0, -0.15, 0.62].forEach((z) => {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.07), cream);
+      const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.46, 0.07), cream), 0.012);
       post.position.set(x, 0.86, z);
       body.add(post);
     });
@@ -366,7 +367,7 @@ export function buildWoodyWagonMesh() {
 
   // Houten imperiaal op het dak (latten op twee dwarsbalken)
   [-1.2, 0.0].forEach((z) => {
-    const cross = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.08), dark);
+    const cross = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.08), dark), 0.014);
     cross.position.set(0, 2.02, z);
     body.add(cross);
   });
@@ -690,7 +691,7 @@ export function buildPoliceCruiserMesh() {
   });
   // duwstang: een open frame van buizen (grille en koplampen blijven zichtbaar) met rood-blauwe lampjes
   const tube = (len, x, y, z, rotZ) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, len, 8), darkPushbarMat);
+    const m = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, len, 8), darkPushbarMat), 0.013);
     m.position.set(x, y, z);
     m.rotation.z = rotZ;
     body.add(m);
@@ -698,7 +699,7 @@ export function buildPoliceCruiserMesh() {
   const barZ = frontSurfaceZ(body, 0, 0.6, 2.1) + 0.2;
   [-0.42, 0.42].forEach((x) => {
     tube(0.62, x, 0.6, barZ, 0);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), darkPushbarMat);
+    const arm = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), darkPushbarMat), 0.01);
     arm.position.set(x, 0.48, barZ - 0.12);
     body.add(arm);
   });
@@ -911,7 +912,7 @@ export function buildPickupTruckMesh(paintHex = 0x3f78a8, label = 'V8 Pickup') {
   pwMirrors(body, W / 2 + 0.1, 1.2, 0.85);
   pwBumpers(body, W + 0.04, 0.46, 2.27, -2.24);
   pwGrille(body, 1.1, 0.3, 0.74, 2.2, [-0.4, -0.2, 0, 0.2, 0.4]);
-  const hitch = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), pwChrome);
+  const hitch = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), pwChrome), 0.013);
   hitch.position.set(0, 0.42, -2.42);
   body.add(hitch);
   pwWipers(body, 1.14, 0.98, -0.3, 0.45, 0.66);
@@ -1086,8 +1087,15 @@ export function updateVehicleBump(veh, dt, heightAt = null) {
     const fr = Math.exp(-3.2 * dt);
     b.slideV *= fr;
     b.spin *= fr;
+    const sx0 = veh.root.position.x;
+    const sz0 = veh.root.position.z;
     veh.root.position.x += b.x * b.slideV * dt;
     veh.root.position.z += b.z * b.slideV * dt;
+    // niet in of door een gebouw: tegen de muur stopt het glijden
+    if (blockByColliders(veh.root.position, sx0, sz0, (veh.radius || 1.5) * 0.8, veh.root.position.y + 0.5)) {
+      b.slideV *= 0.3;
+      b.spin *= 0.5;
+    }
     veh.root.rotation.y += b.spin * dt;
     const ground = heightAt ? heightAt(veh.root.position.x, veh.root.position.z) : b.baseY;
     veh.root.rotation.order = 'YXZ';
@@ -1105,8 +1113,11 @@ export function updateVehicleBump(veh, dt, heightAt = null) {
     // rijdend: het hele voertuig (met wielen) schiet opzij uit de baan, helt over en stuurt dan terug.
     // De route zet het voertuig elk beeld opnieuw neer; de klap komt daar bovenop.
     const out = Math.min(1, b.t / 0.18) * b.shove * decay;
+    const rx0 = veh.root.position.x;
+    const rz0 = veh.root.position.z;
     veh.root.position.x += b.x * out;
     veh.root.position.z += b.z * out;
+    blockByColliders(veh.root.position, rx0, rz0, (veh.radius || 1.5) * 0.8, veh.root.position.y + 0.5); // niet in een gebouw
     veh.root.position.y += Math.abs(Math.sin(roll * 0.7)) * (veh.trackHalfW || 1);
     bumpEuler.set(pitch * 0.7, Math.sign(b.spin) * Math.min(0.5, Math.abs(b.spin)) * decay, roll * 0.7, 'YXZ');
     veh.root.quaternion.multiply(bumpQuat.setFromEuler(bumpEuler));
@@ -1469,7 +1480,7 @@ export function buildIceCreamTruckMesh() {
   });
   // achterkant: naam en een knipoog
   pwDecal(body, pwTextTexture("PINEY'S", { w: 512, h: 128, fg: '#f07197', font: 96 }), 1.3, 0.32, 0, 2.3, -2.19, Math.PI);
-  // verkoopluik rechts met toonbankje, gestreepte luifel, menubord en lampjes
+  // verkoopluik rechts met toonbankje, gestreepte luifel en lampjes
   const hatch = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.72), warmWindowMat);
   hatch.rotation.y = Math.PI / 2;
   hatch.position.set(1.162, 1.88, -0.6);
@@ -1487,29 +1498,6 @@ export function buildIceCreamTruckMesh() {
     b.position.set(1.92, 2.08, -1.5 + k * 0.36);
     body.add(b);
   }
-  const menu = new THREE.Group();
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#2b3a30';
-  ctx.fillRect(0, 0, 256, 256);
-  // drie getekende ijsjes (geen kleine tekst)
-  [[64, 0xf07197], [128, 0xfff3de], [192, 0x8a5a32]].forEach(([x, scoop]) => {
-    ctx.fillStyle = '#d99b52';
-    ctx.beginPath();
-    ctx.moveTo(x - 26, 120);
-    ctx.lineTo(x + 26, 120);
-    ctx.lineTo(x, 210);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#' + scoop.toString(16).padStart(6, '0');
-    ctx.beginPath();
-    ctx.arc(x, 110, 30, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  const menuTex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
-  pwDecal(body, menuTex, 0.6, 0.6, 1.165, 1.85, 0.65, Math.PI / 2, false);
   // groot ijsje op het dak
   const iceCone = createOutlinedMesh(new THREE.ConeGeometry(0.24, 0.52, 8), coneTan, 0.025, false);
   iceCone.rotation.x = Math.PI;
@@ -1638,7 +1626,7 @@ export function buildSportsCarMesh(paintHex = 0xd62839, label = 'Pine Racer GT',
   // wissers onderaan de schuine voorruit (die ligt ~58 graden achterover)
   pwWipers(body, 0.95, 0.8, -1.0, 0.4, 0.56);
   const roofProfile = [[0.0, 1.44], [-0.85, 1.48], [-1.35, 1.32], [-1.3, 1.26], [-0.85, 1.42], [0.02, 1.38]];
-  const roof = new THREE.Mesh(extrudeProfile(roofProfile, 1.5, 0.04), paint);
+  const roof = addOutline(new THREE.Mesh(extrudeProfile(roofProfile, 1.5, 0.04), paint), 0.028);
   body.add(roof);
 
   // Twee witte racestrepen over motorkap, dak en achterdek (lichtjes boven de lak)

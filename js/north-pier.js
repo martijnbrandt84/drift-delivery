@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, bakeOutlineScale } from './scene-setup.js';
+import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, bakeOutlineScale, addOutline } from './scene-setup.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders, registerDestructible, destructibles, syncInstancedDestructible } from './demolition.js';
 import { PARK_BAY_W, PARK_BAY_D, markBay } from './town.js';
@@ -229,7 +229,7 @@ function buildFishStall() {
     const flagCols = [redMat, whiteMat, blueMat, makeToonMat(0xf2c230)];
     for (let k = 0; k < 8; k++) {
       const t = (k + 0.5) / 8;
-      const flag = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 3), flagCols[k % 4]);
+      const flag = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 3), flagCols[k % 4]), 0.016);
       flag.rotation.x = Math.PI;
       flag.position.set(-3.0 + t * 3.0, 3.05 - Math.sin(t * Math.PI) * 0.35 + t * 0.1, 2.2 - t * 2.8);
       shack.add(flag);
@@ -281,11 +281,11 @@ function buildFishStall() {
       o.add(bench);
     });
     [-0.75, 0.75].forEach((x) => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.76, 1.6), woodDark);
+      const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.76, 1.6), woodDark), 0.021);
       leg.position.set(x, 0.38, 0);
       o.add(leg);
     });
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 6), whiteMat);
+    const stick = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 6), whiteMat), 0.014);
     stick.position.y = 1.15;
     o.add(stick);
     const shade = createOutlinedMesh(new THREE.ConeGeometry(1.3, 0.45, 8), blueMat, 0.025, false);
@@ -339,7 +339,7 @@ function buildFishStall() {
       wheel.position.set(sx, 0.32, -0.3);
       trailer.add(wheel);
     });
-    const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.4), makeToonMat(0x3a3f45));
+    const tongue = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.4), makeToonMat(0x3a3f45)), 0.016);
     tongue.position.set(0, 0.42, 2.4);
     trailer.add(tongue);
     trailer.position.set(BXr, 0.02, BZr);
@@ -361,18 +361,18 @@ function buildFishStall() {
     inside.position.y = 0.66;
     boat.add(inside);
     [-0.4, 0.7].forEach((oz) => {
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.3), woodMat);
+      const seat = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 0.3), woodMat), 0.018);
       seat.position.set(0, 0.72, oz);
       boat.add(seat);
     });
     [-1, 1].forEach((sd) => {
-      const oar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 2.6), woodDark);
+      const oar = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 2.6), woodDark), 0.015);
       oar.position.set(sd * 0.45, 0.8, 0.2);
       oar.rotation.y = sd * 0.15;
       boat.add(oar);
     });
     // opgerold touw in de boot
-    const coil = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 5, 12), ropeMat);
+    const coil = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 5, 12), ropeMat), 0.018);
     coil.rotation.x = Math.PI / 2;
     coil.position.set(0.2, 0.75, 1.3);
     boat.add(coil);
@@ -386,7 +386,7 @@ function buildFishStall() {
     const cage = createOutlinedMesh(new THREE.BoxGeometry(0.9, 0.5, 0.6), makeToonMat(0x6f8f6a), 0.012, false);
     cage.position.y = 0.25;
     o.add(cage);
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.06, 0.64), woodMat);
+    const rim = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.06, 0.64), woodMat), 0.018);
     rim.position.y = 0.5;
     o.add(rim);
     const buoy = createOutlinedMesh(new THREE.SphereGeometry(0.14, 6, 5), redMat, 0.01, false);
@@ -402,7 +402,7 @@ function buildFishStall() {
     b.position.y = 0.45;
     o.add(b);
     [0.2, 0.7].forEach((y) => {
-      const hoop = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.05, 10), makeToonMat(0x3a3f45));
+      const hoop = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.05, 10), makeToonMat(0x3a3f45)), 0.017);
       hoop.position.y = y;
       o.add(hoop);
     });

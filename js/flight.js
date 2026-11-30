@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, makeToonMat, registerSeasonalMat, createOutlinedMesh } from './scene-setup.js';
+import { scene, makeToonMat, registerSeasonalMat, createOutlinedMesh, addOutline } from './scene-setup.js';
 import { WATER_LEVEL } from './roads.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders } from './demolition.js';
@@ -165,7 +165,7 @@ function buildAirfield() {
   const tRoof = createOutlinedMesh(new THREE.BoxGeometry(4.4, 0.3, 4.4), darkMat, 0.03, false);
   tRoof.position.y = 6.95;
   tower.add(tRoof);
-  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 4), darkMat);
+  const antenna = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 4), darkMat), 0.016);
   antenna.position.y = 8.2;
   tower.add(antenna);
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff3a2a }));
@@ -181,7 +181,7 @@ function buildAirfield() {
   g.add(pole);
   windsock = new THREE.Group();
   for (let k = 0; k < 4; k++) {
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.45 - k * 0.08, 0.37 - k * 0.08, 0.7, 10, 1, true), k % 2 ? whiteMat : orangeMat);
+    const seg = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.45 - k * 0.08, 0.37 - k * 0.08, 0.7, 10, 1, true), k % 2 ? whiteMat : orangeMat), 0.027);
     seg.material.side = THREE.DoubleSide;
     seg.rotation.z = Math.PI / 2;
     seg.position.x = 0.4 + k * 0.7;
@@ -275,7 +275,7 @@ function createPlane() {
   g.add(createOutlinedMesh(planeProfile([[1.0, 1.18], [-0.8, 1.2], [-0.82, 1.3], [0.95, 1.28]], W - 0.02, 0.05), bodyMat, 0.03));
   [[1.25, -0.6], [0.15, 0], [-0.95, 0.5]].forEach(([z, tilt]) => {
     [-1, 1].forEach((sd) => {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.52, 0.14), bodyMat);
+      const p = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.52, 0.14), bodyMat), 0.014);
       p.position.set(sd * (W / 2 - 0.02), 0.96, z);
       p.rotation.x = tilt;
       g.add(p);
@@ -311,7 +311,7 @@ function createPlane() {
   wing.position.set(0, 1.28, 0.25);
   g.add(wing);
   [-1, 1].forEach((sd) => {
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.13, 1.4), redMat);
+    const tip = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.13, 1.4), redMat), 0.022);
     tip.position.set(sd * 4.36, 1.32, 0.67);
     g.add(tip);
     // navigatielichten: links (voor de piloot, +x) rood, rechts groen
@@ -320,7 +320,7 @@ function createPlane() {
     g.add(nav);
     // vleugelstijl van de romp naar de vleugel
     // van de onderkant van de romp (x 0,58, y 0) schuin omhoog naar de vleugel (x 2,4, y 1,28)
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.23, 5), darkMat);
+    const strut = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.23, 5), darkMat), 0.016);
     strut.position.set(sd * 1.49, 0.64, 0.55);
     strut.rotation.z = -sd * 0.958;
     g.add(strut);
@@ -344,7 +344,7 @@ function createPlane() {
   const stab = createOutlinedMesh(planeProfile([[-3.65, 0.5], [-3.8, 0.56], [-4.4, 0.56], [-4.55, 0.5]], 3.1, 0.03), bodyMat, 0.03);
   g.add(stab);
   [-1, 1].forEach((sd) => {
-    const stabTip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.08, 0.85), redMat);
+    const stabTip = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.08, 0.85), redMat), 0.017);
     stabTip.position.set(sd * 1.38, 0.53, -4.1);
     g.add(stabTip);
   });
@@ -354,11 +354,11 @@ function createPlane() {
   [0, Math.PI].forEach((rot) => {
     const arm = new THREE.Group();
     arm.rotation.z = rot;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.95, 0.05), darkMat);
+    const blade = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.95, 0.05), darkMat), 0.014);
     blade.position.y = 0.5;
     blade.rotation.y = 0.25;
     arm.add(blade);
-    const bladeTip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.06), yellow);
+    const bladeTip = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.06), yellow), 0.011);
     bladeTip.position.y = 0.92;
     bladeTip.rotation.y = 0.25;
     arm.add(bladeTip);
@@ -377,7 +377,7 @@ function createPlane() {
   g.userData.prop = prop;
   g.userData.propDisc = disc;
   [-0.35, 0.35].forEach((x) => {
-    const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.25, 6), chrome);
+    const ex = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.25, 6), chrome), 0.012);
     ex.rotation.x = Math.PI / 2;
     ex.position.set(x, -0.36, 2.55);
     g.add(ex);
@@ -388,7 +388,7 @@ function createPlane() {
   g.add(landingLight);
   // landingsgestel: hoofdwielen met wielkappen, neuswiel op een poot
   [[-0.9, 0.6], [0.9, 0.6], [0, 2.1]].forEach(([wx, wz], i) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.1), darkMat);
+    const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.1), darkMat), 0.014);
     leg.position.set(wx, -0.55, wz);
     if (i < 2) leg.rotation.z = Math.sign(wx) * -0.35;
     g.add(leg);
@@ -409,6 +409,13 @@ function createPlane() {
 
 const GEAR_H = 1.13; // hoogte van het midden boven de grond als hij op zijn wielen staat
 const plane = createPlane();
+export const planeObject = plane;
+// Het vliegtuig als obstakel voor voertuigen: alleen als het op of vlak boven de grond is
+export const PLANE_BODY_R = 3.0;
+export function planeOnGroundLevel() {
+  if (!lot || flight.crashTimer > 0) return false;
+  return flight.y - GEAR_H - Math.max(getTerrainHeight(flight.x, flight.z), WATER_LEVEL) < 2.2;
+}
 scene.add(plane);
 
 export const flight = {
@@ -455,7 +462,7 @@ export function canExitPlane() {
 export function enterPlane() {
   flight.active = true;
   Object.keys(input).forEach((k) => { input[k] = false; });
-  showToast('Plane: W/S throttle · A/D steer · ↑ climb · ↓ dive · F get out');
+  showToast('Plane: W/S throttle · A/D steer · ↑ climb · ↓ dive · F get out · To land: S to slow down and glide in, Space to brake');
 }
 
 // Geeft een plek naast het vliegtuig terug om de auto neer te zetten
@@ -479,6 +486,19 @@ export function setFlightKey(code, down) {
 }
 
 const tmpPos = new THREE.Vector3();
+export function crashPlane(reason) {
+  crash(reason);
+}
+// tegen een voertuig aan taxiën: het vliegtuig wordt eruit geduwd en staat stil
+export function stopPlaneAgainst(px, pz, stop = true) {
+  flight.x += px;
+  flight.z += pz;
+  if (stop) {
+    flight.speed = 0;
+    flight.throttle = Math.min(flight.throttle, 0.1);
+  }
+  applyPlaneTransform();
+}
 function crash(reason) {
   flight.crashTimer = 2.2;
   flight.speed = 0;
@@ -521,7 +541,8 @@ export function updateFlight(dt, elapsed) {
 
   if (!flight.airborne) {
     // Taxiën en opstijgen
-    flight.heading += steer * Math.min(1, flight.speed / 6) * 0.9 * dt;
+    // ook stilstaand een beetje draaien (remmen per wiel), zodat je los kunt komen van iets waar je tegenaan staat
+    flight.heading += steer * Math.max(0.35, Math.min(1, flight.speed / 6)) * 0.9 * dt;
     flight.roll *= Math.max(0, 1 - 6 * dt);
     const wantsUp = input.climb && flight.speed > 16.5;
     flight.pitch = THREE.MathUtils.lerp(flight.pitch, wantsUp ? 0.25 : 0, 4 * dt);
@@ -542,7 +563,19 @@ export function updateFlight(dt, elapsed) {
     // Overtrekken bij te lage snelheid: neus zakt
     if (flight.speed < 16) flight.pitch = Math.max(-0.6, flight.pitch - (16 - flight.speed) * 0.05 * dt);
     const lift = flight.speed < 16 ? -6.0 * (1 - flight.speed / 16) : 0;
-    flight.vy = THREE.MathUtils.lerp(flight.vy, Math.sin(flight.pitch) * flight.speed * 0.55 + lift, 3 * dt);
+    // langzamer vliegen = minder draagkracht: met minder gas glijdt het vliegtuig rustig omlaag
+    const sink = flight.speed < 34 ? -(34 - Math.max(16, flight.speed)) * 0.17 : 0;
+    flight.vy = THREE.MathUtils.lerp(flight.vy, Math.sin(flight.pitch) * flight.speed * 0.55 + lift + sink, 3 * dt);
+    // Landingshulp vlak boven de grond (niet boven water): vleugels recht, neus niet te ver omlaag en de
+    // daalsnelheid afremmen (uitronden), zodat een rustige nadering ook echt een landing wordt
+    const altNow = flight.y - GEAR_H - ground;
+    // (alleen bij naderingssnelheid: wie met vol gas naar beneden duikt, crasht nog steeds)
+    if (altNow < 9 && flight.vy < 0 && flight.speed < 40 && getTerrainHeight(flight.x, flight.z) >= WATER_LEVEL - 0.1) {
+      const k = 1 - Math.max(0, altNow) / 9;
+      flight.roll = THREE.MathUtils.lerp(flight.roll, 0, Math.min(1, 4 * k * dt));
+      flight.pitch = Math.max(flight.pitch, -0.12 - 0.12 * (1 - k));
+      flight.vy = Math.max(flight.vy, -6.5 + 4.5 * k);
+    }
     flight.y += flight.vy * dt;
     if (flight.y > ground + 120) { flight.y = ground + 120; flight.vy = Math.min(0, flight.vy); }
 

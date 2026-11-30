@@ -6,6 +6,36 @@ import * as THREE from 'three';
 export const hardColliders = [];
 export const destructibles = [];
 
+// Hoe diep zit iets met straal r in een gebouw, muur of paal (hardColliders)? y (optioneel) is de hoogte, zodat
+// bijv. een brugleuning alleen op zijn eigen hoogte telt. Geeft { depth, x, z } (richting naar buiten).
+function penetration(px, pz, r, y) {
+  let best = { depth: 0, x: 0, z: 0 };
+  for (let i = 0; i < hardColliders.length; i++) {
+    const c = hardColliders[i];
+    if (y !== null && ((c.yMin !== undefined && y < c.yMin - 0.5) || (c.yMax !== undefined && y > c.yMax))) continue;
+    const dx = px - c.x;
+    const dz = pz - c.z;
+    const rr = c.r + r;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= rr * rr) continue;
+    const d = Math.sqrt(d2) || 0.001;
+    if (rr - d > best.depth) best = { depth: rr - d, x: dx / d, z: dz / d };
+  }
+  return best;
+}
+// Iets dat wordt weggeduwd of wegglijdt (van prevX/prevZ naar pos) mag niet een gebouw in: gaat de beweging dieper
+// een gebouw in, dan wordt hij teruggedraaid. Iets dat al tegen een gebouw stond springt dus nooit weg.
+// Geeft de richting van de muur naar buiten terug ({x, z}) als de beweging is tegengehouden, anders null.
+export function blockByColliders(pos, prevX, prevZ, r, y = null) {
+  const now = penetration(pos.x, pos.z, r, y);
+  if (now.depth <= 0) return null;
+  const before = penetration(prevX, prevZ, r, y);
+  if (now.depth <= before.depth + 1e-4) return null;
+  pos.x = prevX;
+  pos.z = prevZ;
+  return { x: now.x, z: now.z };
+}
+
 // Gewicht (kg) van losse objecten die je kunt omrijden: lichte dingen vliegen weg, zware schuiven en kantelen.
 // Onbekende objecten krijgen een gewicht dat bij hun grootte past.
 export const OBJECT_MASS = {

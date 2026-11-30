@@ -36,7 +36,8 @@ function computeExactDriveSurface(x, z, currentY = null) {
     // (op het ijs of in het water telt de vrije ruimte vanaf het water, niet vanaf de bodem)
     const under = Math.max(terrH, WATER_LEVEL - 0.12);
     if (onAnyBridge && currentY !== null && currentY < effectiveRoadY - 1.2 && effectiveRoadY - under > 1.35) {
-      return { height: Math.max(terrH, WATER_LEVEL - 0.12), onAsphalt: false };
+      // de echte bodem: in het water gelden dezelfde regels als naast de brug (diep water), in de winter het ijs
+      return { height: terrH, onAsphalt: false };
     }
     return { height: effectiveRoadY + 0.10, onAsphalt: true };
   }

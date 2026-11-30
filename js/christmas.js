@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeToonMat, createOutlinedMesh, christmasGroup } from './scene-setup.js';
+import { makeToonMat, createOutlinedMesh, christmasGroup, addOutline } from './scene-setup.js';
 import { WATER_LEVEL } from './roads.js';
 import { ruralLots } from './water-lots.js';
 import { ISLAND_CENTER, getIslandPolar, getCoastRadius } from './landscape.js';
@@ -100,7 +100,7 @@ function createSnowman(scarfMat) {
     eye.position.set(ex, 2.45, 0.36);
     g.add(eye);
   });
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.38, 6), carrotMat);
+  const nose = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.38, 6), carrotMat), 0.013);
   nose.rotation.x = Math.PI * 0.5;
   nose.position.set(0, 2.35, 0.5);
   g.add(nose);
@@ -120,7 +120,7 @@ function createSnowman(scarfMat) {
   crown.position.y = 2.95;
   g.add(crown);
   [-1, 1].forEach((side) => {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.9, 4), makeToonMat(0x5a3520));
+    const arm = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.9, 4), makeToonMat(0x5a3520)), 0.013);
     arm.position.set(side * 0.75, 1.75, 0);
     arm.rotation.z = side * -1.0;
     g.add(arm);

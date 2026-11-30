@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat } from './scene-setup.js';
+import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline } from './scene-setup.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders, registerDestructible } from './demolition.js';
 import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, markBay } from './town.js';
@@ -260,7 +260,7 @@ function buildSchool() {
     const square = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.02), rimMat);
     square.position.set(0, 3.3, 0.29);
     hoop.add(square);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.025, 6, 16), rimMat);
+    const rim = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.025, 6, 16), rimMat), 0.015);
     rim.rotation.x = Math.PI / 2;
     rim.position.set(0, 3.05, 0.55);
     hoop.add(rim);
@@ -290,7 +290,7 @@ function buildSchool() {
     seat.position.y = 0.45;
     bench.add(seat);
     [-0.9, 0.9].forEach((oz) => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 0.08), makeToonMat(0x3a3f45));
+      const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 0.08), makeToonMat(0x3a3f45)), 0.016);
       leg.position.set(0, 0.22, oz);
       bench.add(leg);
     });

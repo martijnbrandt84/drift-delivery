@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import {
-  scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, christmasGroup, pineSnowCapObjects
-} from './scene-setup.js';
+  scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, christmasGroup, pineSnowCapObjects, addOutline } from './scene-setup.js';
 import { TOWN_ELEV, getClosestNetworkRoad } from './roads.js';
 import { ruralLots } from './water-lots.js';
 import { getDriveHeightAndWaterState } from './drive-surface.js';
@@ -303,7 +302,7 @@ export function createSmashableStreetLampAt(x, y, z) {
 
   const wreath = new THREE.Group();
   wreath.add(createOutlinedMesh(new THREE.TorusGeometry(0.32, 0.1, 6, 10), wreathGreenMat, 0.02, false, false));
-  const bow = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.14), bowRedMat);
+  const bow = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.14), bowRedMat), 0.014);
   bow.position.set(0, -0.3, 0.08);
   wreath.add(bow);
   wreath.position.set(0, 2.75, 0);
@@ -353,7 +352,7 @@ export function createBenchAt(x, y, z, rotY = 0) {
   back.position.set(0, 0.74, -0.21);
   g.add(back);
   [-0.7, 0.7].forEach((lx) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.46), streetPostMat);
+    const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.46), streetPostMat), 0.016);
     leg.position.set(lx, 0.23, 0);
     g.add(leg);
   });
@@ -969,7 +968,7 @@ function createNamedShop__build(type, width, height, depth) {
     const cup = new THREE.Group();
     const body = createOutlinedMesh(new THREE.CylinderGeometry(0.22, 0.17, 0.35, 10), makeToonMat(0xffffff), 0.015, false);
     cup.add(body);
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 4, 8), makeToonMat(0xffffff));
+    const handle = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 4, 8), makeToonMat(0xffffff)), 0.013);
     handle.position.x = 0.24;
     cup.add(handle);
     addHangingSign(g, sideX, 3.4, front, cup);
@@ -979,7 +978,7 @@ function createNamedShop__build(type, width, height, depth) {
       box.position.set(bx, 0.6, front + 0.25);
       g.add(box);
       for (let k = 0; k < 4; k++) {
-        const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), makeToonMat(type === 'grocery' ? [0xd94e3a, 0xf4b41a, 0x6cc04a, 0xe0762f][k] : [0xe07ab8, 0xffd23f, 0xd94e3a, 0xffffff][k]));
+        const bloom = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 5), makeToonMat(type === 'grocery' ? [0xd94e3a, 0xf4b41a, 0x6cc04a, 0xe0762f][k] : [0xe07ab8, 0xffd23f, 0xd94e3a, 0xffffff][k])), 0.016);
         bloom.position.set(bx - 0.42 + k * 0.28, 0.85, front + 0.25);
         g.add(bloom);
       }
@@ -1129,7 +1128,7 @@ function createApartmentBuilding__build(width, floors, depth, wallHex, trimHex, 
     // Houten watertoren op het dak — typisch voor oude Amerikaanse appartementen
     const tower = new THREE.Group();
     [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]].forEach(([lx, lz]) => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 0.12), streetPostMat);
+      const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 0.12), streetPostMat), 0.016);
       leg.position.set(lx, 0.8, lz);
       tower.add(leg);
     });
@@ -1380,7 +1379,7 @@ function createProduceStand() {
     crate.rotation.x = -0.25;
     g.add(crate);
     for (let k = 0; k < 6; k++) {
-      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), makeToonMat(c));
+      const fruit = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), makeToonMat(c)), 0.015);
       fruit.position.set(x - 0.22 + (k % 3) * 0.22, 1.12, -0.15 + Math.floor(k / 3) * 0.3);
       g.add(fruit);
     }
@@ -1390,7 +1389,7 @@ function createProduceStand() {
   awn.rotation.x = 0.2;
   g.add(awn);
   [-1.2, 1.2].forEach((px) => {
-    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.4, 0.07), streetPostMat);
+    const pole = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.4, 0.07), streetPostMat), 0.014);
     pole.position.set(px, 1.4, 0.55);
     g.add(pole);
   });
@@ -1417,7 +1416,7 @@ function createSupermarketWing__build() {
   signBoard.position.set(0, h + 0.75, d * 0.5 - 0.05);
   g.add(signBoard);
   [-2.6, 2.6].forEach((sx) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.14), trimWhiteMat);
+    const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.14), trimWhiteMat), 0.015);
     leg.position.set(sx, h + 0.2, d * 0.5 - 0.15);
     g.add(leg);
   });
@@ -1696,7 +1695,7 @@ function buildGeneralStore() {
   corralRoof.position.set(-15.3, 2.0, -1.15);
   complexGroup.add(corralRoof);
   [-1.5, 1.5].forEach((px) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.08), streetPostMat);
+    const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.08), streetPostMat), 0.015);
     post.position.set(-15.3 + px, 1.1, -1.15);
     complexGroup.add(post);
   });
@@ -2066,7 +2065,7 @@ function buildRoadsideDiner() {
       const top = createOutlinedMesh(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 12), makeToonMat(0xf6f2ea), 0.015, false);
       top.position.y = 0.78;
       t.add(top);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), streetPostMat);
+      const leg = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), streetPostMat), 0.017);
       leg.position.y = 1.2;
       t.add(leg);
       const umb = createOutlinedMesh(new THREE.ConeGeometry(1.4, 0.55, 8), makeToonMat(hex), 0.025, false);
@@ -2395,7 +2394,7 @@ function buildCoffeeStop() {
     const top = createOutlinedMesh(new THREE.CylinderGeometry(0.6, 0.6, 0.08, 12), makeToonMat(0xf6f2ea), 0.015, false);
     top.position.y = 0.78;
     t.add(top);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), streetPostMat);
+    const leg = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), streetPostMat), 0.017);
     leg.position.y = 1.2;
     t.add(leg);
     const umb = createOutlinedMesh(new THREE.ConeGeometry(1.4, 0.55, 8), makeToonMat(hex), 0.025, false);
@@ -3291,7 +3290,7 @@ function buildVilla(lot) {
   });
   {
     const par = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), trimWhiteMat);
+    const pole = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), trimWhiteMat), 0.017);
     pole.position.y = 1.2;
     par.add(pole);
     const umb = createOutlinedMesh(new THREE.ConeGeometry(1.5, 0.5, 8), makeToonMat(0xf4f1ea), 0.025, false);

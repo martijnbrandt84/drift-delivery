@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { scene, makeToonMat, registerSeasonalMat, createOutlinedMesh } from './scene-setup.js';
+import { scene, makeToonMat, registerSeasonalMat, createOutlinedMesh, addOutline } from './scene-setup.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders, registerDestructible, markLastPlanted, destructibles, syncInstancedDestructible } from './demolition.js';
 import { LOOKOUT_HILL } from './landscape.js';
@@ -13,6 +13,7 @@ import { buildPickupTruckMesh, parkedCars } from './vehicles.js';
 import { createPineFast, createDeciduousTreeFast, createShrubFast, plantNaturalGrove } from './props.js';
 import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from './island-scenery.js';
 import { tagMap } from './map-tags.js';
+import { createLogPile } from './log-piles.js';
 
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
@@ -269,7 +270,7 @@ function buildMotel(lot) {
       if (!alongX) num.rotation.y = Math.PI / 2;
       building.add(num);
       // Posten van de galerij
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, h - 0.1, 0.14), trimMat);
+      const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.14, h - 0.1, 0.14), trimMat), 0.02);
       post.position.set(alongX ? x0 + (k + 1) * (len / rooms) - 0.1 : x0 + 2.1, h / 2 + 0.1, alongX ? z0 + 2.1 : z0 + (k + 1) * (len / rooms) - 0.1);
       building.add(post);
     }
@@ -349,7 +350,7 @@ function buildMotel(lot) {
     g.add(water);
     const fenceMat = makeToonMat(0xf6f2ea);
     [[10.0, 2.25, 8.5, 0.08], [10.0, 8.75, 8.5, 0.08], [5.75, 5.5, 0.08, 6.5], [14.25, 5.5, 0.08, 6.5]].forEach(([fx, fz, fw, fd]) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.08, fd), fenceMat);
+      const rail = addOutline(new THREE.Mesh(new THREE.BoxGeometry(fw, 0.08, fd), fenceMat), 0.019);
       rail.position.set(fx, 1.1, fz);
       g.add(rail);
     });
@@ -357,7 +358,7 @@ function buildMotel(lot) {
       const t = a / 14;
       const per = [[5.75 + t * 8.5, 2.25], [5.75 + t * 8.5, 8.75], [5.75, 2.25 + t * 6.5], [14.25, 2.25 + t * 6.5]];
       per.forEach(([px, pz]) => {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.08), fenceMat);
+        const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.08), fenceMat), 0.014);
         post.position.set(px, 0.6, pz);
         g.add(post);
       });
@@ -445,7 +446,7 @@ function logStack(rows, length, radius, mat) {
 }
 
 function buildSawmill(lot) {
-  const { g, collide } = lotFrame(lot);
+  const { g, collide, toWorld } = lotFrame(lot);
 
   const yard = tagMap(createOutlinedMesh(new THREE.BoxGeometry(32, 0.3, 30), gravelMat, 0.03, false, true), 'yard');
   yard.position.set(0, 0.05, 2);
@@ -484,17 +485,12 @@ function buildSawmill(lot) {
   g.add(shed);
   [-10, -3, 4].forEach((lx) => collide(lx, -10.5, 2.8));
 
-  // Boomstammenstapels en plankenstapels
-  const logs1 = logStack(4, 8, 0.45, logWallMat);
-  logs1.position.set(11, 0.15, -6);
-  logs1.rotation.y = Math.PI * 0.5;
-  g.add(logs1);
-  collide(11, -6, 3.8);
-  const logs2 = logStack(3, 7, 0.4, logWallMat);
-  logs2.position.set(12.5, 0.15, 5);
-  logs2.rotation.y = Math.PI * 0.5;
-  g.add(logs2);
-  collide(12.5, 5, 3.0);
+  // Boomstammenstapels (overhoop te rijden, zie log-piles.js) en plankenstapels
+  const yardY = lot.roadY - 0.16 + 0.15;
+  [[11, -6, 4, 8, 0.45], [12.5, 5, 3, 7, 0.4]].forEach(([lx, lz, n, len, rad]) => {
+    const w = toWorld(lx, lz);
+    createLogPile({ x: w.x, y: yardY, z: w.z, yaw: lot.yaw + Math.PI * 0.5, length: len, radius: rad, bottom: n, rows: n, mat: logWallMat, outline: 0.035, kg: 400 });
+  });
 
   [[-12, 8], [-6.5, 10]].forEach(([lx, lz]) => {
     const stack = new THREE.Group();
@@ -602,11 +598,11 @@ function createBigTop__build() {
   const R = 5.6;
   const wallH = 3.0;
   for (let k = 0; k < 16; k++) {
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(R, R, wallH, 16, 1, true, (k / 16) * Math.PI * 2, (Math.PI * 2) / 16), k % 2 ? whiteMat : redCanvasMat);
+    const seg = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(R, R, wallH, 16, 1, true, (k / 16) * Math.PI * 2, (Math.PI * 2) / 16), k % 2 ? whiteMat : redCanvasMat), 0.035);
     seg.material.side = THREE.DoubleSide;
     seg.position.y = wallH * 0.5;
     g.add(seg);
-    const roofSeg = new THREE.Mesh(new THREE.ConeGeometry(R + 0.6, 4.2, 16, 1, false, (k / 16) * Math.PI * 2, (Math.PI * 2) / 16), k % 2 ? redCanvasMat : whiteMat);
+    const roofSeg = addOutline(new THREE.Mesh(new THREE.ConeGeometry(R + 0.6, 4.2, 16, 1, false, (k / 16) * Math.PI * 2, (Math.PI * 2) / 16), k % 2 ? redCanvasMat : whiteMat), 0.055);
     roofSeg.position.y = wallH + 2.1;
     g.add(roofSeg);
   }
@@ -656,7 +652,7 @@ function createBumperCars__build() {
     bumper.scale.set(0.85, 1.1, 1);
     bumper.position.y = 0.4;
     car.add(bumper);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.0, 4), steelMat);
+    const pole = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.0, 4), steelMat), 0.015);
     pole.position.set(0, 2.3, -0.6);
     car.add(pole);
     car.position.set(cx, 0.15, cz);
@@ -687,7 +683,7 @@ function createFoodStand__build(kind, colorOverride = null) {
       prop.add(kernel);
     }
   } else if (kind === 'candy') {
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 5), whiteMat);
+    const stick = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 5), whiteMat), 0.015);
     prop.add(stick);
     const fluff = createOutlinedMesh(new THREE.SphereGeometry(0.75, 10, 8), makeToonMat(0xf7a6d8), 0.03);
     fluff.position.y = 0.9;
@@ -774,7 +770,7 @@ function createCarousel__build() {
   g.add(pole);
   // Gestreept dak: afwisselend rode en witte segmenten
   for (let k = 0; k < 12; k++) {
-    const seg = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.0, 12, 1, false, (k / 12) * Math.PI * 2, (Math.PI * 2) / 12), k % 2 ? whiteMat : makeToonMat(0xd94e3a));
+    const seg = addOutline(new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.0, 12, 1, false, (k / 12) * Math.PI * 2, (Math.PI * 2) / 12), k % 2 ? whiteMat : makeToonMat(0xd94e3a)), 0.051);
     seg.position.y = 6.0;
     g.add(seg);
   }
@@ -796,7 +792,7 @@ function createCarousel__build() {
     head.position.set(0, 0.5, 0.75);
     head.rotation.x = -0.35;
     horse.add(head);
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.0, 6), makeToonMat(0xffd23f));
+    const rod = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.0, 6), makeToonMat(0xffd23f)), 0.018);
     rod.position.y = 0.8;
     horse.add(rod);
     horse.position.set(Math.cos(a) * 3.8, 1.8, Math.sin(a) * 3.8);
@@ -962,7 +958,7 @@ function buildFair(lot) {
       const post = createOutlinedMesh(postGeo, whiteMat, 0.015, false);
       post.position.set(-segLen * 0.5, 0.55, 0);
       section.add(post);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 4), darkWoodMat);
+      const pole = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 4), darkWoodMat), 0.014);
       pole.position.set(-segLen * 0.5, 1.4, 0);
       section.add(pole);
       const flag = new THREE.Mesh(flagGeo, bunting[flagIdx++ % bunting.length]);

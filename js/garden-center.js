@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import {
-  scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, christmasGroup, deciduousFoliageObjects, pineSnowCapObjects
-} from './scene-setup.js';
+  scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, christmasGroup, deciduousFoliageObjects, pineSnowCapObjects, addOutline } from './scene-setup.js';
 import { ruralLots } from './water-lots.js';
 import { hardColliders, registerDestructible, destructibles } from './demolition.js';
 import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, markBay, createParkTree, createSmashableStreetLampAt, createBenchAt } from './town.js';
 import { tagMap } from './map-tags.js';
+import { createLogPile } from './log-piles.js';
 import { createPineFast, createDeciduousTreeFast } from './props.js';
 import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from './island-scenery.js';
 import { getTerrainHeight } from './terrain.js';
@@ -192,10 +192,10 @@ function buildGardenCenter() {
   // witte spanten (wanden + dak) en nok
   for (let x = -GW / 2; x <= GW / 2 + 0.01; x += 2.4) {
     [-1, 1].forEach((side) => {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, GH, 0.12), frameMat);
+      const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.12, GH, 0.12), frameMat), 0.019);
       post.position.set(x, GH / 2, side * half);
       gh.add(post);
-      const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, slope), frameMat);
+      const rafter = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, slope), frameMat), 0.021);
       rafter.position.set(x, GH + rise / 2, side * half / 2);
       rafter.rotation.x = side * ang;
       gh.add(rafter);
@@ -203,7 +203,7 @@ function buildGardenCenter() {
   }
   [-1, 1].forEach((side) => {
     for (let z = -half; z <= half + 0.01; z += 2.2) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, GH, 0.12), frameMat);
+      const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.12, GH, 0.12), frameMat), 0.019);
       post.position.set(side * GW / 2, GH / 2, z);
       gh.add(post);
     }
@@ -215,16 +215,16 @@ function buildGardenCenter() {
     gable.position.x = side * GW / 2;
     gh.add(gable);
   });
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(GW + 0.2, 0.16, 0.16), frameMat);
+  const ridge = addOutline(new THREE.Mesh(new THREE.BoxGeometry(GW + 0.2, 0.16, 0.16), frameMat), 0.028);
   ridge.position.y = GH + rise;
   gh.add(ridge);
   // binnen: lange plantentafels vol groen (door het glas zichtbaar)
   for (let z = -half + 1.6; z < half - 1.0; z += 2.6) {
-    const t = new THREE.Mesh(new THREE.BoxGeometry(14, 0.8, 1.2), tableMat);
+    const t = addOutline(new THREE.Mesh(new THREE.BoxGeometry(14, 0.8, 1.2), tableMat), 0.044);
     t.position.set(-4.5, 0.4, z);
     gh.add(t);
     for (let x = -11; x <= 2; x += 1.0) {
-      const pl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), plantMats[Math.floor(Math.random() * 3)]);
+      const pl = addOutline(new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), plantMats[Math.floor(Math.random() * 3)]), 0.026);
       pl.position.set(x + (Math.random() - 0.5) * 0.2, 1.15, z + (Math.random() - 0.5) * 0.3);
       gh.add(pl);
     }
@@ -234,10 +234,10 @@ function buildGardenCenter() {
   counter.position.set(GW / 2 - 4.2, 0.55, -1.2);
   gh.add(counter);
   [[GW / 2 - 6.5, 2.2], [GW / 2 - 3.5, 2.2], [GW / 2 - 2.0, 4.6]].forEach(([tx, tz]) => {
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 10), trimMat);
+    const top = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 10), trimMat), 0.02);
     top.position.set(tx, 0.82, tz);
     gh.add(top);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), tableMat);
+    const leg = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), tableMat), 0.014);
     leg.position.set(tx, 0.4, tz);
     gh.add(leg);
   });
@@ -259,7 +259,7 @@ function buildGardenCenter() {
     const top = createOutlinedMesh(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 10), makeToonMat(0xf6f2ea), 0.012, false);
     top.position.y = 0.78;
     t.add(top);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 6), tableMat);
+    const leg = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 6), tableMat), 0.016);
     leg.position.y = 1.15;
     t.add(leg);
     const umb = createOutlinedMesh(new THREE.ConeGeometry(1.3, 0.45, 8), makeToonMat(hex), 0.02, false);
@@ -288,11 +288,11 @@ function buildGardenCenter() {
       const t = (k + 0.5) / n;
       const seg = new THREE.Group();
       [0.5, 0.95].forEach((ry) => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.1, 0.08), fenceMat);
+        const rail = addOutline(new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.1, 0.08), fenceMat), 0.017);
         rail.position.y = ry;
         seg.add(rail);
       });
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.15, 0.12), fenceMat);
+      const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.15, 0.12), fenceMat), 0.016);
       post.position.set(-segLen / 2, 0.58, 0);
       seg.add(post);
       const p = toWorld(x1 + (x2 - x1) * t, z1 + (z2 - z1) * t);
@@ -319,7 +319,7 @@ function buildGardenCenter() {
       for (let i = 0; i < 3; i++) {
         for (const oz of [-0.3, 0.3]) {
           const ox = -0.65 + i * 0.65;
-          const pot = new THREE.Mesh(potGeo, potMat);
+          const pot = addOutline(new THREE.Mesh(potGeo, potMat), 0.019);
           pot.position.set(ox, 0.9, oz);
           table.add(pot);
           const isFlower = Math.random() < 0.55;
@@ -362,7 +362,7 @@ function buildGardenCenter() {
     pallet.position.y = 0.09;
     stack.add(pallet);
     for (let k = 0; k < 6; k++) {
-      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 0.5), bagMat);
+      const bag = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 0.5), bagMat), 0.021);
       bag.position.set(-0.45 + (k % 2) * 0.9, 0.29 + Math.floor(k / 2) * 0.22, 0);
       stack.add(bag);
     }
@@ -373,16 +373,10 @@ function buildGardenCenter() {
     registerDestructible(stack, p.x, surfaceY + 0.16, p.z, 0.9, 'small', 6, 'Potting soil');
   });
   {
+    // stapel brandhout die je overhoop kunt rijden (log-piles.js)
     const logMat = makeToonMat(0x8a5a36);
-    for (let r = 0; r < 4; r++) {
-      for (let k = 0; k < 6 - r; k++) {
-        const log = createOutlinedMesh(new THREE.CylinderGeometry(0.17, 0.17, 1.2, 7), logMat, 0.012, false);
-        log.position.set(-17.2, 0.33 + r * 0.31, -16.5 + k * 0.36 + r * 0.18);
-        log.rotation.set(0, 0, Math.PI / 2);
-        g.add(log);
-      }
-    }
-    collide(-17.2, -15.6, 1.3);
+    const fw = toWorld(-17.2, -15.6);
+    createLogPile({ x: fw.x, y: surfaceY + 0.16, z: fw.z, yaw: lot.yaw, length: 1.2, radius: 0.17, bottom: 6, rows: 4, mat: logMat, outline: 0.012, kg: 12 });
   }
 
   // ---- Twee rijen parkeervakken (standaardmaat): rij A met de neus naar de winkel, rij B naar de weg ----
@@ -413,7 +407,7 @@ function buildGardenCenter() {
     bed.position.y = 0.55;
     cart.add(bed);
     for (let k = 0; k < 4; k++) {
-      const pl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.25, 0), flowerMats[k % 4]);
+      const pl = addOutline(new THREE.Mesh(new THREE.IcosahedronGeometry(0.25, 0), flowerMats[k % 4]), 0.021);
       pl.position.set(k % 2 ? 0.25 : -0.25, 0.8, -0.5 + Math.floor(k / 2) * 0.9);
       cart.add(pl);
     }
@@ -447,7 +441,7 @@ function buildGardenCenter() {
       for (let x = -1.05; x <= 1.06; x += 1.05) {
         // dezelfde dennetjes als in de kwekerij (met sneeuw in de winter), in een zwart kweekpotje
         const tr = new THREE.Group();
-        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.26, 8), miniPotMat);
+        const pot = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.26, 8), miniPotMat), 0.019);
         pot.position.y = 0.13;
         tr.add(pot);
         const pine = createPineFast(0.2 + Math.random() * 0.06);
@@ -504,7 +498,7 @@ function buildGardenCenter() {
     counter.position.set(0, 0.48, 0.5);
     kraam.add(counter);
     [[-1.6, -0.4], [1.6, -0.4], [-1.6, 1.0], [1.6, 1.0]].forEach(([px, pz]) => {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), woodDarkMat);
+      const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), woodDarkMat), 0.018);
       post.position.set(px, 1.3, pz);
       kraam.add(post);
     });
@@ -520,7 +514,7 @@ function buildGardenCenter() {
   // hoge palen rond het plein (voor de lichtjes in de winter)
   const LIGHT_RING = [[14.6, -0.4], [24.0, -0.4], [33.4, -0.4], [33.4, 5.5], [33.4, 9.6], [24.0, 12.6], [14.6, 12.6], [14.6, 6.0], [14.6, -0.4]];
   LIGHT_RING.slice(0, -1).forEach(([px, pz]) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.2, 0.14), woodDarkMat);
+    const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.2, 0.14), woodDarkMat), 0.02);
     post.position.set(px, 1.6, pz);
     g.add(post);
   });
@@ -616,7 +610,7 @@ function buildGardenCenter() {
     const pine = createPineFast(0.32 + (h - 1.7) * 0.12);
     pine.position.y = 0.2;
     tree.add(pine);
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.22, 8), standMat);
+    const stand = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.22, 8), standMat), 0.021);
     stand.position.y = 0.11;
     tree.add(stand);
     const p = toW(lx, lz);
@@ -702,7 +696,7 @@ function buildGardenCenter() {
     const wreathMat = makeToonMat(0x2f5e3a);
     const bowMat = new THREE.MeshBasicMaterial({ color: 0xd62839 });
     [-1.0, 1.0].forEach((ox) => {
-      const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.09, 6, 14), wreathMat);
+      const wreath = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.09, 6, 14), wreathMat), 0.021);
       wreath.position.set(KRAAM.x + ox, 1.55, KRAAM.z - 1.25);
       winterDecor.add(wreath);
       const bow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), bowMat);
@@ -777,7 +771,7 @@ function buildGardenCenter() {
     box.position.set(0, 0.25, 0);
     sign.add(box);
     for (let k = 0; k < 9; k++) {
-      const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), flowerMats[k % 4]);
+      const fl = addOutline(new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), flowerMats[k % 4]), 0.022);
       fl.position.set(-2.4 + k * 0.6, 0.62, (k % 2 ? 0.2 : -0.2));
       sign.add(fl);
     }
@@ -797,7 +791,7 @@ function buildGardenCenter() {
     box.position.y = 0.23;
     grp.add(box);
     for (let x = -len / 2 + 0.35; x <= len / 2 - 0.3; x += 0.5) {
-      const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), Math.random() < 0.35 ? plantMats[Math.floor(Math.random() * 3)] : flowerMats[Math.floor(Math.random() * 4)]);
+      const fl = addOutline(new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), Math.random() < 0.35 ? plantMats[Math.floor(Math.random() * 3)] : flowerMats[Math.floor(Math.random() * 4)]), 0.02);
       fl.position.set(x, 0.58, (Math.random() - 0.5) * 0.35);
       grp.add(fl);
     }
@@ -864,7 +858,7 @@ function buildGardenCenter() {
   {
     const board = new THREE.Group();
     [-0.9, 0.9].forEach((px) => {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.1), woodDarkMat);
+      const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.1), woodDarkMat), 0.016);
       post.position.set(px, 0.85, 0);
       board.add(post);
     });
