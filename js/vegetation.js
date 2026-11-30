@@ -211,7 +211,8 @@ for (let k = 0; k < 7; k++) {
     matrix: M4().makeRotationY(a).multiply(M4().makeTranslation(0, 0.38, 0.45)).multiply(M4().makeRotationX(1.05)).multiply(M4().makeScale(1, 1, 0.25))
   });
 }
-const bakedFern = createMergedToonProp(fernParts, fernMat, 0, false);
+// met omlijning (vlakke bladeren, lijn langs gemiddelde normalen zodat hij dicht blijft)
+const bakedFern = createMergedToonProp(fernParts, fernMat, 0.018, false, 'outline');
 
 const logBarkMat = makeToonMat(0x6b4a32);
 const logEndMat = makeToonMat(0xd8b07a);
@@ -491,7 +492,7 @@ for (let a = 0; a < 6000 && moosePines.length < 85; a++) {
   });
 }
 {
-  const f = buildSet(bakedFern, ferns, { material: fernMat, colors: FERN_COLORS, outline: false });
+  const f = buildSet(bakedFern, ferns, { material: fernMat, colors: FERN_COLORS });
   clearable.push({ items: ferns, sets: [f] });
   if (f) deciduousFoliageObjects.push(f.main);
 }

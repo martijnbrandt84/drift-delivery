@@ -184,9 +184,11 @@ export function updateOrcas(elapsed, dt, px, pz) {
     if (o.breachT < 0 && swim > 0.92 && o.lastSwim <= 0.92 && Math.hypot(px - p.x, pz - p.z) < 170) {
       const bx = p.x + Math.sin(yaw) * 1.6 * o.scale;
       const bz = p.z + Math.cos(yaw) * 1.6 * o.scale;
-      for (let k = 0; k < 14; k++) {
-        tmpPos.set(bx + (Math.random() - 0.5) * 0.4, WATER_LEVEL + 0.4 + k * 0.18, bz + (Math.random() - 0.5) * 0.4);
-        spawnParticle(tmpPos, k < 8 ? 'smoke' : 'splash', 1.1 + Math.random() * 0.6);
+      // een smalle, rechte zuil van nevel die bovenin uitwaaiert (geen spetters alle kanten op)
+      for (let k = 0; k < 9; k++) {
+        const top = k / 8;
+        tmpPos.set(bx + (Math.random() - 0.5) * 0.25 * (0.4 + top), WATER_LEVEL + 0.5 + k * 0.32 * o.scale, bz + (Math.random() - 0.5) * 0.25 * (0.4 + top));
+        spawnParticle(tmpPos, 'smoke', (0.45 + top * 0.9) * o.scale);
       }
     }
     o.lastSwim = swim;

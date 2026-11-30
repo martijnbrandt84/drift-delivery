@@ -720,7 +720,8 @@ function createDuck(female = false) {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
-  const body = createOutlinedMesh(female ? duckFemaleBodyGeo : duckBodyGeo, kitVertexMat, 0.02, true, false);
+  // geen slagschaduw: half in het water geeft die een vreemde vlek op de bodem
+  const body = createOutlinedMesh(female ? duckFemaleBodyGeo : duckBodyGeo, kitVertexMat, 0.02, false, false);
   body.position.y = 0.17;
   bodyGroup.add(body);
   const neck = createOutlinedMesh(new THREE.CylinderGeometry(0.065, 0.09, 0.16, 12), female ? duckFemaleWingMat : duckHeadMat, 0.014, false, false);
@@ -774,7 +775,7 @@ function createSwan() {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
-  const body = createOutlinedMesh(swanBodyGeo, kitVertexMat, 0.022, true, false);
+  const body = createOutlinedMesh(swanBodyGeo, kitVertexMat, 0.022, false, false);
   body.position.y = 0.22;
   bodyGroup.add(body);
   const white = new THREE.Color(0xfaf8f2);

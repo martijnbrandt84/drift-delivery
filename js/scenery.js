@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat } from './scene-setup.js';
+import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, createMergedToonProp, outlineMat } from './scene-setup.js';
 import {
   WATER_LEVEL, getClosestNetworkRoad, lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, valleyCurve, getValleyBaseElev, getValleyBridgeAtU
 } from './roads.js';
@@ -197,7 +197,7 @@ buildLakePier();
 // RIET LANGS WATERKANT & STEIGER
 // =========================================================
 const reedBladeMat = registerSeasonalMat(0x5d8a3c, 0xc8d4c2);
-const reedSeedMat = makeToonMat(0x8c6239);
+const reedSeedMat = makeToonMat(0x5a3a22); // zelfde kolfjes als de lisdodden in vegetation.js
 const reedDummy = new THREE.Object3D();
 
 function isNearTownArea(x, z, pad = 4) {
@@ -273,11 +273,15 @@ function buildWaterReeds() {
   const stalkGeo = new THREE.ConeGeometry(0.045, 1.35, 4);
   stalkGeo.translate(0, 0.675, 0);
 
-  const seedGeo = new THREE.CylinderGeometry(0.055, 0.045, 0.28, 5);
-  seedGeo.translate(0, 1.25, 0);
+  // lisdodde-kolfje: zelfde maat, kleur en omlijning als in de rietpollen (vegetation.js)
+  const seedGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.36, 6);
+  seedGeo.translate(0, 1.3, 0);
+  const bakedSeed = createMergedToonProp([{ geo: seedGeo, matrix: new THREE.Matrix4() }], reedSeedMat, 0.015, false);
 
   const stalkInst = new THREE.InstancedMesh(stalkGeo, reedBladeMat, totalStalks);
-  const seedInst = new THREE.InstancedMesh(seedGeo, reedSeedMat, totalStalks);
+  const seedInst = new THREE.InstancedMesh(bakedSeed.mergedMain, reedSeedMat, totalStalks);
+  const seedOut = new THREE.InstancedMesh(bakedSeed.mergedOut, outlineMat, totalStalks);
+  const noSeed = new THREE.Matrix4().makeScale(0, 0, 0);
   stalkInst.receiveShadow = true;
 
   let idx = 0;
@@ -295,15 +299,20 @@ function buildWaterReeds() {
       reedDummy.updateMatrix();
 
       stalkInst.setMatrixAt(idx, reedDummy.matrix);
-      seedInst.setMatrixAt(idx, reedDummy.matrix);
+      // alleen een deel van de stengels draagt een kolfje (zoals in de natuur)
+      const seedM = Math.random() < 0.35 ? reedDummy.matrix : noSeed;
+      seedInst.setMatrixAt(idx, seedM);
+      seedOut.setMatrixAt(idx, seedM);
       idx++;
     }
   }
 
   stalkInst.instanceMatrix.needsUpdate = true;
   seedInst.instanceMatrix.needsUpdate = true;
+  seedOut.instanceMatrix.needsUpdate = true;
   scene.add(stalkInst);
   scene.add(seedInst);
+  scene.add(seedOut);
 }
 buildWaterReeds();
 

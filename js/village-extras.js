@@ -15,33 +15,67 @@ import { tagMap } from './map-tags.js';
 // =========================================================
 
 // ---------- Brievenbussen bij vrijstaande huizen (omver te rijden) ----------
-const mailRedMat = makeToonMat(0xc4202f);
+// Zoals de Amerikaanse brievenbus aan de weg: een metalen bus uit een stuk met een platte bodem en een ronde
+// boog erop, een deurtje voorop met een lipje, een rode vlag op een scharnier aan de zijkant, op een houten
+// paal met een plankje. Meestal zwart of zilvergrijs, soms rood of groen geschilderd.
+const mailBodyMats = [makeToonMat(0x2b2d31), makeToonMat(0xa9b0b6), makeToonMat(0x2b2d31), makeToonMat(0xc4202f), makeToonMat(0x2f5e41), makeToonMat(0xa9b0b6)];
 const mailPostMat = registerSeasonalMat(0x6b4a2b, 0x8a7a6a);
-const mailFlagMat = makeToonMat(0xffd23f);
-const mailDarkMat = makeToonMat(0x2b2b2b);
-
+const mailFlagMat = makeToonMat(0xd8262b);
+const mailTabMat = makeToonMat(0xd8dde2);
+const mailDarkMat = makeToonMat(0x2b2b2b); // ook gebruikt door de muziekkapel
+// profiel van de bus (breedte x, hoogte y): rechte zijkanten en een halve cirkel als dak
+const mailProfile = (() => {
+  const w = 0.17, h = 0.14;
+  const s = new THREE.Shape();
+  s.moveTo(-w, 0);
+  s.lineTo(w, 0);
+  s.lineTo(w, h);
+  s.absarc(0, h, w, 0, Math.PI, false);
+  s.lineTo(-w, 0);
+  return s;
+})();
+const mailBodyGeo = (() => {
+  const g = new THREE.ExtrudeGeometry(mailProfile, { depth: 0.56, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, curveSegments: 12 });
+  g.translate(0, 0, -0.28);
+  return g;
+})();
+const mailDoorGeo = (() => {
+  const g = new THREE.ExtrudeGeometry(mailProfile, { depth: 0.025, bevelEnabled: false, curveSegments: 12 });
+  g.scale(0.92, 0.92, 1);
+  return g;
+})();
+let mailboxCount = 0;
 function createMailbox() {
   const g = new THREE.Group();
-  const post = createOutlinedMesh(new THREE.BoxGeometry(0.14, 1.1, 0.14), mailPostMat, 0.02, false);
-  post.position.y = 0.55;
+  const bodyMat = mailBodyMats[mailboxCount++ % mailBodyMats.length];
+  const post = createOutlinedMesh(new THREE.BoxGeometry(0.11, 1.08, 0.11), mailPostMat, 0.02, false);
+  post.position.y = 0.54;
   g.add(post);
-  const arm = createOutlinedMesh(new THREE.BoxGeometry(0.2, 0.08, 0.5), mailPostMat, 0.015, false);
-  arm.position.set(0, 1.12, 0.05);
-  g.add(arm);
-  const box = createOutlinedMesh(new THREE.BoxGeometry(0.32, 0.26, 0.58), mailRedMat, 0.025);
-  box.position.set(0, 1.28, 0.08);
+  // plankje waar de bus op rust
+  const shelf = createOutlinedMesh(new THREE.BoxGeometry(0.3, 0.04, 0.6), mailPostMat, 0.015, false);
+  shelf.position.set(0, 1.1, 0.06);
+  g.add(shelf);
+  const box = createOutlinedMesh(mailBodyGeo, bodyMat, 0.022);
+  box.position.set(0, 1.13, 0.06);
   g.add(box);
-  const top = createOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.58, 10, 1, false, 0, Math.PI), mailRedMat, 0.025, false);
-  top.rotation.x = Math.PI * 0.5;
-  top.rotation.z = Math.PI * 0.5;
-  top.position.set(0, 1.41, 0.08);
-  g.add(top);
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.3), mailDarkMat);
-  door.position.set(0, 1.32, 0.375);
+  // deurtje voorop met een lipje bovenaan
+  const door = createOutlinedMesh(mailDoorGeo, bodyMat, 0.01, false);
+  door.position.set(0, 1.135, 0.06 + 0.28 + 0.012);
   g.add(door);
-  const flag = createOutlinedMesh(new THREE.BoxGeometry(0.04, 0.32, 0.1), mailFlagMat, 0.012, false);
-  flag.position.set(0.18, 1.52, -0.05);
+  const tab = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.03), mailTabMat);
+  tab.position.set(0, 1.13 + 0.29, 0.06 + 0.32);
+  g.add(tab);
+  // rode vlag op een scharnier aan de zijkant (staat omhoog: er is post)
+  const flag = new THREE.Group();
+  flag.position.set(0.185, 1.25, -0.12);
   g.add(flag);
+  const arm = createOutlinedMesh(new THREE.BoxGeometry(0.02, 0.3, 0.03), mailFlagMat, 0.008, false);
+  arm.position.y = 0.12;
+  flag.add(arm);
+  const plate = createOutlinedMesh(new THREE.BoxGeometry(0.015, 0.09, 0.12), mailFlagMat, 0.008, false);
+  plate.position.set(0, 0.24, -0.05);
+  flag.add(plate);
+  flag.rotation.x = Math.random() < 0.4 ? 0 : -1.45; // soms omhoog, meestal neer langs de bus
   return g;
 }
 

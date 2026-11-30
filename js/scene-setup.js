@@ -58,6 +58,28 @@ export const outlineMat = new THREE.MeshBasicMaterial({
   side: THREE.BackSide
 });
 
+// Kopie met per positie gemiddelde normalen (voor een dichte omlijning rond hoekige vormen)
+function withSmoothNormals(geo) {
+  const pos = geo.attributes.position;
+  const sum = new Map();
+  const key = (i) => `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+  const nrm = geo.attributes.normal;
+  for (let i = 0; i < pos.count; i++) {
+    const k = key(i);
+    const s = sum.get(k) || [0, 0, 0];
+    s[0] += nrm.getX(i); s[1] += nrm.getY(i); s[2] += nrm.getZ(i);
+    sum.set(k, s);
+  }
+  const out = geo.clone();
+  const on = out.attributes.normal;
+  for (let i = 0; i < pos.count; i++) {
+    const s = sum.get(key(i));
+    const l = Math.hypot(s[0], s[1], s[2]) || 1;
+    on.setXYZ(i, s[0] / l, s[1] / l, s[2] / l);
+  }
+  return out;
+}
+
 function buildInflatedOutlineGeo(geometry, thickness) {
   const outGeo = geometry.clone();
   const pos = outGeo.attributes.position;
@@ -93,7 +115,9 @@ export function createOutlinedMesh(geometry, material, thickness = 0.05, castSha
  * PERFORMANCE BOOST: Voegt een array van sub-geometrieën samen tot 1 enkel BufferGeometry
  * én bakt alle outlines samen tot 1 enkele outline-mesh!
  */
-export function createMergedToonProp(parts, material, outlineThickness = 0.048, castShadow = true) {
+// outlineMode 'outline': de vlakken blijven hoekig, maar de lijn schuift langs gemiddelde normalen naar buiten,
+// zodat hij rond dunne of hoekige vormen dicht blijft (bijv. varens)
+export function createMergedToonProp(parts, material, outlineThickness = 0.048, castShadow = true, outlineMode = null) {
   const mainGeos = [];
   const outGeos = [];
 
@@ -104,7 +128,7 @@ export function createMergedToonProp(parts, material, outlineThickness = 0.048, 
     mainGeos.push(g);
 
     if (outlineThickness > 0) {
-      outGeos.push(buildInflatedOutlineGeo(g, outlineThickness));
+      outGeos.push(buildInflatedOutlineGeo(outlineMode === 'outline' ? withSmoothNormals(g) : g, outlineThickness));
     }
   });
 

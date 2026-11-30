@@ -18,9 +18,10 @@ const blueFlashMat = new THREE.MeshBasicMaterial({ color: 0x2288ff });
 const amberFlashMat = new THREE.MeshBasicMaterial({ color: 0xffb703 });
 const darkPushbarMat = makeToonMat(0x222024);
 
+// lichtbundel: de punt van de kegel ligt precies in de koplamp (oorsprong), de bundel waaiert naar voren uit
 export const beamConeGeo = new THREE.ConeGeometry(1.85, 8.5, 12, 1, true);
 beamConeGeo.rotateX(-Math.PI / 2);
-beamConeGeo.translate(0, -0.25, 4.6);
+beamConeGeo.translate(0, 0, 4.25);
 const beamConeMat = new THREE.MeshBasicMaterial({
   color: 0xfff2ba,
   transparent: true,
@@ -32,9 +33,13 @@ export const allVehicleNightBeams = [];
 export const vehicleLightState = { night: false };
 
 function attachHeadlightBeams(bodyGroup, frontZ, lateralOffset = 0.68) {
-  [-lateralOffset, lateralOffset].forEach((lx) => {
+  // elke bundel begint in zijn eigen koplamp (plek die attachHeadlightBulbs heeft vastgelegd) en schijnt
+  // licht omlaag naar de weg
+  const lamps = bodyGroup.userData.headlightPos || [-lateralOffset, lateralOffset].map((lx) => ({ x: lx, y: 0.78, z: frontZ }));
+  lamps.forEach((lamp) => {
     const beam = new THREE.Mesh(beamConeGeo, beamConeMat);
-    beam.position.set(lx, 0.78, frontZ);
+    beam.position.set(lamp.x, lamp.y, lamp.z + 0.04);
+    beam.rotation.x = 0.07;
     beam.scale.x = 0.55;
     beam.visible = false;
     bodyGroup.add(beam);
@@ -79,6 +84,7 @@ function attachHeadlightBulbs(bodyGroup, y, z, lateralOffset = 0.68) {
     rim.quaternion.copy(hl.quaternion);
     rim.position.set(lx, y, hit.z).addScaledVector(n, 0.045);
     bodyGroup.add(rim);
+    (bodyGroup.userData.headlightPos = bodyGroup.userData.headlightPos || []).push({ x: hl.position.x, y: hl.position.y, z: hl.position.z });
   });
 }
 

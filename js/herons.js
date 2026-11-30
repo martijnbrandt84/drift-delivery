@@ -137,8 +137,9 @@ export function updateHerons(dt, elapsed, px, pz, playerSpeed) {
       h.root.rotation.y = Math.atan2(f.to.x - f.from.x, f.to.z - f.from.z);
       const flap = Math.sin(elapsed * 5.5 + h.phase) * (t < 0.2 || t > 0.85 ? 0.75 : 0.45);
       h.wings.forEach((w) => { w.pivot.rotation.z = w.sd * flap; });
-      h.legs.forEach((l) => { l.rotation.x = THREE.MathUtils.lerp(l.rotation.x, t > 0.85 ? 0 : -1.35, 6 * dt); });
-      h.neckPivot.rotation.x = THREE.MathUtils.lerp(h.neckPivot.rotation.x, t > 0.85 ? 0 : 0.95, 6 * dt);
+      // poten gestrekt naar achteren, hals ingetrokken in een S naar achteren (zoals een vliegende reiger)
+      h.legs.forEach((l) => { l.rotation.x = THREE.MathUtils.lerp(l.rotation.x, t > 0.85 ? 0 : 1.35, 6 * dt); });
+      h.neckPivot.rotation.x = THREE.MathUtils.lerp(h.neckPivot.rotation.x, t > 0.85 ? 0 : -0.55, 6 * dt);
       h.bodyGroup.rotation.x = THREE.MathUtils.lerp(h.bodyGroup.rotation.x, t > 0.85 ? 0 : 0.35, 6 * dt);
       if (t >= 1) {
         h.state = 'stand';
