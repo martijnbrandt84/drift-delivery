@@ -1,0 +1,147 @@
+# Pinewood Island — architectuur
+
+Een Three.js-spel zonder build-stap: `index.html` laadt `js/main.js` als ES-module, `three` komt via de importmap
+(three@0.160.0 van unpkg). Alle code en commentaar zijn in het Nederlands; teksten in het spel zelf zijn Engels.
+
+## Mappen
+
+```
+index.html, styles.css     pagina, HUD, menu en laadscherm
+js/
+  main.js                  opstart + gameloop (dun: roept de onderdelen hieronder aan)
+  core/                    basis: scène en materialen, lijnen, vastzetten, geluid, effecten, UI, HUD, minimap
+  world/                   terrein, landschap, wegen, rijoppervlak, water en percelen, vegetatie, props, sfeer
+  places/                  plekken: dorp (town-*.js), mall, diner, cinema, villa, kavels, boerderij, tuincentrum,
+                           school, pier, kermis/zagerij/uitkijktoren (attractions.js), dorpsdetails
+  seasons/                 herfst (pompoenen, bladhopen) en winter (sneeuw, ijs, kerst)
+  vehicles/                voertuigen (vehicle-kit, cars, trucks), verkeer, parkeren, politie, achtervolging,
+                           race, oogst, vliegtuig
+  wildlife/                gedeelde sets (animal-kit, bird-kit), dieren, vogels, orka's, aanrijden van dieren
+  physics/                 botsranden en sloop (demolition), aanrijden (impacts), stammenstapels
+  player/                  spelstatus (state), rijden, vliegen, besturing, camera, gezocht-niveau, terugzetten
+tools/                     headless tests en audits (Node), zie onderaan
+```
+
+Grote bestanden zijn verzamelmodules die hun delen doorgeven: `places/town.js` (town-kit, town-center, mall,
+diner, cinema, villa, rural-homes) en `vehicles/vehicles.js` (vehicle-kit, cars, trucks). Andere modules
+importeren gewoon uit `town.js` of `vehicles.js`.
+
+## Opstart
+
+1. **Wereld opbouwen bij import.** `main.js` importeert de modules in een vaste volgorde; veel modules bouwen hun
+   deel van de wereld op zodra ze geladen worden. **De volgorde telt**: latere onderdelen maken ruimte vrij in
+   eerder geplaatste begroeiing, en het dorp, de mall en de kavels worden in die volgorde neergezet. Nieuwe
+   modules met opbouw voeg je toe op de plek waar ze logisch horen, niet zomaar bovenaan.
+2. **Speler en spel neerzetten** (`main.js`, na de imports): bebouwde zones vrijmaken, de Woody neerzetten,
+   politie, kampvuur, parkeervakken vullen, verkeersroutes, lichten, knoppen en toetsen, camera.
+3. **Samenvoegen en vastzetten**: vaste carrosseriedelen per voertuig samenvoegen (`mergeVehicleBody`), alles wat
+   stilstaat vastzetten (`core/static.js`), de kaart bakken en daarna de stilstaande onderdelen per vak
+   samenvoegen (`core/merge-static.js`). Zie Prestaties.
+4. **Gameloop** (`animate` in `main.js`), per beeld in deze volgorde: rijden of vliegen → hint onderin → dieren →
+   verkeer → sfeer bij voertuigen → politiepatrouille → achtervolging → dashboard en geluid → botsreacties →
+   omgereden objecten → sfeer (weer, deeltjes, water) → toeterringen → camera → kaart → tekenen.
+
+## Gedeelde status
+
+`player/state.js` heeft `game` (het voertuig van de speler, score, gezocht-niveau, politie aan/uit),
+`carState` (snelheid, richting, gas) en `keys` (ingedrukte toetsen). Andere modules lezen en schrijven via deze
+objecten, nooit via losse globale variabelen. Het voertuig van de speler is altijd `game.playerVeh` (het wisselt
+bij overstappen).
+
+## Afspraken voor code
+
+- **Geen importkringen.** Een module die iets opbouwt mag niet afhangen van een module die later wordt geladen.
+  Gedeelde bouwstenen staan in een `*-kit.js` (town-kit, vehicle-kit, animal-kit, bird-kit).
+- **Opbouw vs. bijwerken.** Opbouw gebeurt bij import of in een `init…()`-functie; per beeld bijwerken in een
+  `update…(dt, …)`-functie die `main.js` aanroept.
+- **Botsen.** Vaste dingen (gebouwen, muren, palen) als cirkel in `hardColliders` (`physics/demolition.js`).
+  Omver te rijden dingen via `registerDestructible` (gewicht in `OBJECT_MASS`). Aanrijden voor iedereen (speler,
+  verkeer, politie, vliegtuig) loopt via `physics/impacts.js`. Iets dat wegglijdt of wegvliegt mag niet door een
+  gebouw: `blockByColliders`.
+- **Omlijning (lijndikte).** Huisregel: dikte ≈ 0,03 × maat^0,45 m (`outlineFor(maat)` in `core/scene-setup.js`),
+  minimaal 0,006, hooguit ~0,055; dieren schalen mee via `outlineK`, ogen hebben bewust een dunne lijn.
+  Een vorm eerst op maat maken (`geo.scale(...)`) en dán omlijnen (`createOutlinedMesh`), anders rekt de lijn
+  mee; na een ongelijke `mesh.scale.set` gebruik je `bakeOutlineScale`. Losse onderdelen die met
+  `new THREE.Mesh` gemaakt zijn krijgen een lijn met `addOutline(mesh, dikte)`. Ook lampjes en lichtgevende
+  delen krijgen een lijn. Platte vlakken kunnen geen gewone lijn krijgen: glas en ramen krijgen een donkere rand
+  met `addFrameOutline(mesh)`, vlaggen krijgen een kleine dikte (± 2-3 cm) en dan een lijn. Een bewuste uitzondering krijgt
+  een commentaar `// lijn-audit: <reden>` op de regel.
+- **Kaart.** Gebouwen krijgen hun soort voor de kaart mee met `tagMap(obj, 'home' | 'shop' | ...)`.
+- **Seizoenen.** Herfst-only dingen in `deciduousFoliageObjects`, winter-only in `pineSnowCapObjects`/
+  `christmasGroup`, kleurwissels via `registerSeasonalMat`.
+
+## Prestaties
+
+- **Vastzetten (`core/static.js`).** three.js rekent elk beeld de positie van alle objecten uit. Na de opstart zet
+  `freezeStatic` alles vast wat niet beweegt; three.js slaat dat daarna over (ruim 60% minder rekenwerk).
+  - **Alles wat beweegt of draait markeer je bij het maken met `markDynamic(obj)`**: dieren, deeltjes, lichten
+    die de speler volgen, draaiende onderdelen (reuzenrad, zaagblad, klokwijzers, windzak, vuurtorenstraal).
+    Voertuigen komen uit hun lijsten (verkeer, politie, speler, vliegtuig).
+  - Wat stilstaat tot er iets gebeurt (bomen, struiken, losse objecten, geparkeerde auto's) blijft vastgezet en
+    wordt losgemaakt met `thaw(obj)` op het moment dat het geraakt, weggeduwd of bestuurd wordt; `refreeze` zet
+    het weer vast.
+  - Dieren ver weg (buiten het bereik van hun eigen lus) slapen: hun lus zet `root.matrixWorldAutoUpdate` uit.
+  - `tools/tests/static.test.mjs` faalt als iets beweegt terwijl het vaststaat.
+- **Samenvoegen (`core/merge-static.js`).** Elk zichtbaar mesh is een tekenopdracht. Na het vastzetten worden
+  alle vaste meshes per vak van 48 m samengevoegd tot één mesh per materiaal (lijnen delen één materiaal en
+  worden zo per vak één object); van ~10.000 naar ~3.000 tekenopdrachten per beeld.
+  - Niet samengevoegd: wat beweegt of verandert (`markDynamic`, ook als alleen de zichtbaarheid verandert), de
+    seizoens- en nachtlijsten (ramen, lampen, sneeuw, kerst), doorzichtige materialen en hele grote vlakken.
+  - Omver te rijden objecten en geparkeerde auto's worden wél samengevoegd: `thaw` haalt ze er weer uit (eigen
+    meshes terug, hun stuk in het samengevoegde mesh wordt ingeklapt) en `refreeze` voegt ze weer samen.
+  - **Afspraak**: een object dat de code later nog aanpast (zichtbaarheid, materiaal, plek) moet `markDynamic`
+    krijgen of in een uitsluitlijst staan; anders gaat de aanpassing stil verloren.
+    `tools/tests/merge.test.mjs` controleert dit.
+  - Per voertuig: vaste carrosseriedelen per materiaal samengevoegd (`mergeVehicleBody` in `vehicle-kit.js`);
+    wissers, lampen, zwaailichten, stopbord en seizoensdelen blijven los.
+- **Gedeelde materialen.** `makeToonMat` geeft bij dezelfde kleur en instellingen hetzelfde materiaal terug.
+  **Afspraak**: een gedeeld materiaal nooit achteraf aanpassen. Moet het tijdens het spel veranderen (seizoen,
+  nacht), vraag dan `{ unique: true }`; dubbelzijdig meteen met `{ side: THREE.DoubleSide }`. Seizoensmaterialen
+  (`registerSeasonalMat`) zijn altijd eigen exemplaren. De merge-test controleert dat geen gedeeld materiaal
+  verandert.
+- **Dieren ver weg** worden niet getekend (vanaf 220 m, meeuwen 240 m) en slapen buiten het bereik van hun lus.
+- **Niet elk beeld alles doorlopen.** Zoek in de buurt met een raster (`destructiblesNear` in
+  `physics/demolition.js`) in plaats van elk beeld alle duizenden objecten te bekijken.
+- **Instanced meshes** voor grote aantallen gelijke dingen (bomen, struiken, gras, pompoenen):
+  `createMergedToonProp` + `InstancedMesh`.
+- Meten: `node tools/audits/frame-time.mjs` (rekentijd per beeld), `node tools/audits/draw-calls.mjs`
+  (tekenopdrachten per beeld) en `node tools/audits/cost.mjs` (objecten, lijnen, driehoeken per bestand).
+  In de browser: `renderer.info.render.calls` (import `js/core/scene-setup.js` in de console).
+
+## Iets nieuws toevoegen
+
+**Een plek** (`places/`): bouw in de lokale coördinaten van het perceel (`lotFrame`/`toWorld`), botsranden in
+`hardColliders`, losse spullen omver te rijden met `registerDestructible`, de inrit volgens de inritafspraken
+(CLAUDE.md), `tagMap` voor de kaart, draaiende onderdelen `markDynamic`. Importeer de module in `main.js` op de
+plek in de opbouwvolgorde waar hij hoort.
+
+**Een voertuig** (`vehicles/cars.js` of `trucks.js`): bouw met de bouwstenen uit `vehicle-kit.js`
+(`buildSteerableWheels`, `attachHeadlightBulbs` + `attachHeadlightBeams`, `attachTailLights`, `pwWipers`, ...),
+geef `stats` (snelheid, gewicht) en `radius` mee, twee ruitenwissers (test controleert dat).
+
+**Een dier** (`wildlife/`): met `animal-kit.js` of `bird-kit.js`, ogen met `addEyes` (`name` en `headW`/`onto`),
+`markDynamic(root)` bij `scene.add`, gewicht in `ANIMAL_MASS`, een eigen reactie in `KNOCK_STYLE`, en de
+dierenafspraken in CLAUDE.md.
+
+## Tests en audits (`tools/`)
+
+Eenmalig `npm install` in `tools/` (three 0.160.0). Daarna in `tools/`:
+
+| Commando | Wat |
+|---|---|
+| `npm test` | alle tests (elk in een verse wereld) |
+| `node run-all.mjs <deel van de naam>` | één of enkele tests |
+| `npm run audit` | kosten per bestand, lijndikte, ontbrekende lijnen |
+| `node audits/frame-time.mjs` | rekentijd per beeld |
+| `node audits/draw-calls.mjs` | tekenopdrachten per beeld vanaf een paar plekken |
+| `node audits/movers.mjs` | welke objecten bewegen (bij het zoeken naar `markDynamic`-plekken) |
+
+Tests: `game-loop` (wereld, gameloop, seizoenen), `world` (wegen, kruispunten, percelen, bruggen, parkeren),
+`collisions` (dieren, gebouwen, stammenstapels), `vehicles` (wissers, landen, vliegtuig en auto's), `gameplay`
+(toetsenbord: rijden, toeteren, overstappen, politie, vliegtuig, sfeer), `static` (vastgezette objecten),
+`merge` (samengevoegde onderdelen, losmaken en herstellen, gedeelde materialen).
+
+De lijn-audits zetten het samenvoegen uit (`__PINEWOOD_NO_MERGE__`), omdat ze de losse onderdelen moeten zien.
+
+`tools/headless.mjs` laadt het echte spel zonder browser (nep-DOM, nep-renderer via
+`globalThis.__PINEWOOD_HEADLESS__`) en geeft `loadGame`, `step(n)`, `key(code)`, `mod('naam')` en `check`.

@@ -1,0 +1,14 @@
+{
+  "name": "pinewood-tools",
+  "private": true,
+  "type": "module",
+  "description": "Headless tests en audits voor Pinewood Island (het spel zelf heeft geen build nodig)",
+  "scripts": {
+    "test": "node run-all.mjs",
+    "audit": "node audits/cost.mjs && node audits/outlines.mjs && node audits/missing-outlines.mjs",
+    "frame-time": "node audits/frame-time.mjs"
+  },
+  "devDependencies": {
+    "three": "0.160.0"
+  }
+}
