@@ -20,7 +20,8 @@ const lot = W.ruralLots.find((l) => l.tag === 'moose_lodge');
 const c = Math.cos(lot.yaw);
 const s = Math.sin(lot.yaw);
 const at = (lx, lz) => ({ x: lot.x + lx * c + lz * s, z: lot.z - lx * s + lz * c });
-const cars = V.parkedCars.filter((p) => !p.body.userData.schoolBus && p.radius < 1.7).slice(0, 4);
+// vier personenauto's van gelijk gewicht (dan hangt de test niet af van welke auto's toevallig vooraan in de lijst staan)
+const cars = V.parkedCars.filter((p) => !p.body.userData.schoolBus && p.radius < 1.7 && (p.mass ?? 1) <= 1.0).slice(0, 4);
 const place = (car, lx, lz, yaw) => {
   const p = at(lx, lz);
   car.root.position.set(p.x, DS.getDriveHeightAndWaterState(p.x, p.z).height, p.z);
@@ -77,8 +78,8 @@ check(sideMoved < 0.01, `auto's in de vakken ernaast blijven staan (${sideMoved.
 // 3. een wegvliegend object raakt een ander: zoek twee losse objecten die dicht bij elkaar staan
 let pair = null;
 for (const a of D.destructibles) {
-  if (a.kind !== 'small' || !a.intact || a.instRefs) continue;
-  const near = D.destructiblesNear(a.x, a.z, 3).filter((b) => b !== a && b.kind === 'small' && b.intact && !b.instRefs && (b.mass ?? 40) < 80);
+  if (a.kind !== 'small' || !a.intact || a.instRefs || a.season) continue;
+  const near = D.destructiblesNear(a.x, a.z, 3).filter((b) => b !== a && b.kind === 'small' && b.intact && !b.instRefs && !b.season && (b.mass ?? 40) < 80);
   const b = near.find((n) => { const d = Math.hypot(n.x - a.x, n.z - a.z); return d > 1.0 && d < 2.4; });
   if (b) { pair = [a, b]; break; }
 }

@@ -21,7 +21,7 @@ export const nightLampHalos = [];
 // Wijzers van de klok op het gemeentehuis (volgen de speltijd)
 export const townClockHands = [];
 // Plek van de grote dorpsspar: op het groen tussen het stadje en het meer
-export const XMAS_TREE_POS = { x: 0, z: 67 };
+export const XMAS_TREE_POS = { x: 9, z: 66 }; // rond pleintje in Lake Park, naast de as van het plein
 export const garlandMat = new THREE.MeshBasicMaterial({ color: 0xffd86b });
 export const ribbonMat = makeToonMat(0xffd23f);
 export const caneWhiteMat = makeToonMat(0xfaf6f0);

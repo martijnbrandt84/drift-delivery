@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TOWN_ELEV, WATER_LEVEL, MAX_WADING_TERRAIN_Y, getClosestNetworkRoad, allRoadNetworks } from './roads.js';
 import { driveways } from './water-lots.js';
+import { PAVE_Y, townBlockAt } from './town-plan.js';
 import { getTerrainHeight } from './terrain.js';
 
 // =========================================================
@@ -28,6 +29,8 @@ function computeExactDriveSurface(x, z, currentY = null) {
   const { sample: rs, marginDist } = getClosestNetworkRoad(x, z);
   const terrH = getTerrainHeight(x, z);
 
+  // Downtown: stoepen, pleinen en kavels liggen op PAVE_Y (town-plan.js); een blok ligt nooit op het asfalt
+  if (townBlockAt(x, z)) return { height: PAVE_Y, onAsphalt: true };
   const effectiveRoadY = rs ? roadHeightAt(rs, x, z) : 0;
   const onAnyBridge = Boolean(rs && rs.onBridge);
 
@@ -42,11 +45,6 @@ function computeExactDriveSurface(x, z, currentY = null) {
     return { height: effectiveRoadY + 0.10, onAsphalt: true };
   }
 
-  const inWestBlock = x > -23.7 && x < -4.3 && z > 84.9 && z < 107.7;
-  const inEastBlock = x > 4.3 && x < 23.7 && z > 84.9 && z < 107.7;
-  if (inWestBlock || inEastBlock) {
-    return { height: TOWN_ELEV + 0.16, onAsphalt: true };
-  }
 
   // Opritten liggen op het terrein (dat langs de oprit glad is gemaakt): je rijdt dus gewoon over het terrein
   let onDrvAsphalt = false;

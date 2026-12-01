@@ -1,0 +1,146 @@
+// =========================================================
+// DOWNTOWN PINEWOOD (Lakeside Square): het stratenplan met vaste maten.
+// Eén bron voor wegen (roads.js), terrein (terrain.js), rijhoogte (drive-surface.js) en de gebouwen
+// (places/downtown*.js). Geen imports: roads.js leest dit bestand.
+//
+// Afspraken (zie ook ARCHITECTURE.md):
+// - Straten zijn recht en lopen langs x of z, en even breed als de wegen op de rest van het eiland (9,6 m);
+//   de stoep is overal even breed (WALK).
+// - Elk blok loopt van stoeprand tot stoeprand (de rand van het asfalt); de stoep (WALK) ligt binnen het blok,
+//   langs alle zijden. Zo lopen de stoepen rond elk blok door en sluiten ze bij elk kruispunt op elkaar aan.
+// - Kavels voor gebouwen beginnen aan de binnenrand van de stoep (lotRect).
+// =========================================================
+
+export const TOWN_ELEV = 1.50;          // hoogte van de weg in het dorp
+export const PAVE_Y = TOWN_ELEV + 0.16; // bovenkant van stoep, plein en kavels (stoeprand ~8 cm boven het asfalt)
+export const WALK = 3.0;                // breedte van de stoep (overal gelijk)
+
+// Straten: hartlijn, halve rijbaanbreedte, begin en eind (de uiteinden aan de meerweg en valleiweg worden in
+// roads.js op de echte weg gelegd). Namen zijn Amerikaans.
+// Alle straten even breed als de wegen op de rest van het eiland (2 x 4,8 m, MAIN_HALF_WIDTH in roads.js)
+export const STREET_HW = 4.8;
+export const STREET_X = { oak: -29, lake: 0, maple: 29, cedar: 56 };
+export const STREET_Z = { main: 110, elm: 142 };
+export const TOWN_STREETS = [
+  { id: 'oak_st', name: 'Oak Street', axis: 'z', x: STREET_X.oak, hw: STREET_HW, from: 'lake', to: STREET_Z.elm },
+  { id: 'maple_st', name: 'Maple Street', axis: 'z', x: STREET_X.maple, hw: STREET_HW, from: 'lake', to: STREET_Z.elm },
+  { id: 'lake_ave', name: 'Lake Avenue', axis: 'z', x: STREET_X.lake, hw: STREET_HW, from: STREET_Z.elm, to: 'valley' },
+  { id: 'cedar_st', name: 'Cedar Street', axis: 'z', x: STREET_X.cedar, hw: STREET_HW, from: STREET_Z.main, to: 'valley' },
+  { id: 'main_st', name: 'Main Street', axis: 'x', z: STREET_Z.main, hw: STREET_HW, from: STREET_X.oak, to: STREET_X.cedar },
+  { id: 'elm_st', name: 'Elm Street', axis: 'x', z: STREET_Z.elm, hw: STREET_HW, from: STREET_X.oak, to: STREET_X.cedar }
+];
+const hwOf = (id) => TOWN_STREETS.find((s) => s.id === id).hw;
+
+// stoepranden (rand van het asfalt)
+const W_OAK = STREET_X.oak - hwOf('oak_st');
+const E_OAK = STREET_X.oak + hwOf('oak_st');
+const W_MAPLE = STREET_X.maple - hwOf('maple_st');
+const E_MAPLE = STREET_X.maple + hwOf('maple_st');
+const W_CEDAR = STREET_X.cedar - hwOf('cedar_st');
+const E_CEDAR = STREET_X.cedar + hwOf('cedar_st');
+const N_MAIN = STREET_Z.main - hwOf('main_st');
+const S_MAIN = STREET_Z.main + hwOf('main_st');
+const N_ELM = STREET_Z.elm - hwOf('elm_st');
+const S_ELM = STREET_Z.elm + hwOf('elm_st');
+export const N_EDGE = 85.25;                          // noordrand van de blokken (stoep tegen de meerweg)
+// Westrand van de stad: daarachter de groene oever langs de rivier (geen straat langs het water)
+export const WEST_EDGE = -58;
+const E_LAKE = STREET_X.lake + hwOf('lake_ave');
+
+// Schuine rand van het bioscoopperceel (Business volgt die met 4 m vrij, met een voetpad)
+const CIN = { x: 81.7, z: 93.4, yaw: -2.433 };
+const cinW = (lx, lz) => {
+  const c = Math.cos(CIN.yaw);
+  const s = Math.sin(CIN.yaw);
+  return [CIN.x + lx * c + lz * s, CIN.z - lx * s + lz * c];
+};
+const [cA, cB] = [cinW(15, 20), cinW(15, -14)];
+// x van de schuine rand bij z (4 m naast het perceel)
+export function cinemaEdgeX(z) {
+  const t = (z - cA[1]) / (cB[1] - cA[1]);
+  const dx = cB[0] - cA[0];
+  const dz = cB[1] - cA[1];
+  const off = 4 / (dz / Math.hypot(dx, dz)); // horizontale verschuiving voor 4 m loodrecht
+  return cA[0] + t * dx - off;
+}
+
+// Blokken (stoeprand tot stoeprand). poly: hoekpunten in volgorde (x, z); kind bepaalt de invulling.
+// lot: kavel als die afwijkt van 'blok min de stoep' (alleen de huizen aan de zuidkant van Elm Street: aan de
+// achterkant 1 m bestrating in plaats van een stoep, want daar ligt de valleiweg).
+// kind 'plaza': helemaal bestraat plein; kind 'walk': alleen een stoep (langs het park).
+const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+const PLAZA_S = S_MAIN; // Mill Plaza is zo breed als Main Street: het raster loopt door
+export const MILL_PLAZA = rect(WEST_EDGE, N_MAIN, W_OAK, PLAZA_S);
+export const TOWN_BLOCKS = [
+  { id: 'loft', kind: 'mixed', poly: rect(WEST_EDGE, N_EDGE, W_OAK, N_MAIN) },
+  // het plein is één geheel (geen stoep eromheen): de bestrating loopt tot 0,6 m van de rand
+  { id: 'mill_plaza', kind: 'plaza', poly: MILL_PLAZA, lot: rect(WEST_EDGE + 0.6, N_MAIN + 0.6, W_OAK - 0.6, PLAZA_S - 0.6) },
+  { id: 'brewery', kind: 'mixed', poly: rect(WEST_EDGE, PLAZA_S, W_OAK, 138) },
+  { id: 'square', kind: 'square', poly: rect(E_OAK, N_EDGE, W_MAPLE, N_MAIN) },
+  { id: 'business_ne', kind: 'business', poly: [[E_MAPLE, N_EDGE], [cinemaEdgeX(N_EDGE), N_EDGE], [cinemaEdgeX(N_MAIN), N_MAIN], [E_MAPLE, N_MAIN]] },
+  { id: 'main_mid', kind: 'shops', poly: rect(E_OAK, S_MAIN, W_MAPLE, N_ELM) },
+  { id: 'business_mid', kind: 'business', poly: rect(E_MAPLE, S_MAIN, W_CEDAR, N_ELM) },
+  { id: 'business_se', kind: 'business', poly: [[E_CEDAR, N_MAIN], [cinemaEdgeX(N_MAIN), N_MAIN], [80, cinemaEdgeX(N_MAIN) < 80 ? zAtCinemaX(80) : N_MAIN], [80, 146.4], [72, 151], [64, 154.4], [E_CEDAR, 155.7]] },
+  { id: 'elm_south', kind: 'homes', poly: rect(E_LAKE, S_ELM, W_CEDAR, 158.3), lot: rect(E_LAKE + WALK, S_ELM + WALK, W_CEDAR - WALK, 157.3) },
+  // stoep langs het park: west van Oak Street (tot het blok van de brouwerij) en de zuidkant van Elm Street
+  { id: 'park_walk_oak', kind: 'walk', poly: rect(W_OAK - WALK, 138, W_OAK, S_ELM) },
+  { id: 'park_walk_elm', kind: 'walk', poly: rect(W_OAK - WALK, S_ELM, STREET_X.lake - hwOf('lake_ave'), S_ELM + WALK) }
+];
+function zAtCinemaX(x) {
+  // omgekeerde van cinemaEdgeX (lineair)
+  const z0 = 100;
+  const z1 = 120;
+  const x0 = cinemaEdgeX(z0);
+  const x1 = cinemaEdgeX(z1);
+  return z0 + ((x - x0) / (x1 - x0)) * (z1 - z0);
+}
+
+// Elm park: van het blok van de brouwerij tot de valleiweg, tussen de rivier en Lake Avenue (downtown-parks.js)
+export const ELM_PARK = { x0: WEST_EDGE, x1: STREET_X.lake - hwOf('lake_ave'), zN: 138 };
+
+// Plateau (vlak terrein op dorpshoogte): rechthoek met per kant een eigen overgang naar het landschap.
+// West: de groene oever loopt geleidelijk af naar de rivier. Zuid: tot achter de huizen van Elm Street.
+export const TOWN_PLATEAU = { minX: WEST_EDGE - 2, maxX: 82, minZ: 83.5, maxZ: 158.5, blend: { w: 12, e: 20, n: 10, s: 8 } };
+// Ruime omtrek voor de kaart en voor begroeiing en dieren (geen wild bos in het dorp)
+export const TOWN_BOUNDS = { minX: WEST_EDGE - 1, maxX: 82, minZ: 82, maxZ: 159 };
+// Ingerichte parken (Lake Park aan het meer, Elm Green langs de valleiweg): daar groeit geen wild bos, de bomen
+// staan er volgens het ontwerp (downtown-parks.js)
+export const TOWN_PARK_ZONES = [
+  { minX: -46, maxX: 46, minZ: 40, maxZ: 76 },
+  { minX: WEST_EDGE, maxX: 62, minZ: 84, maxZ: 170 } // Elm park en de huizen aan Elm Street (de oever ten westen ervan groeit natuurlijk)
+];
+
+// Kavel (bouwgrond) binnen een rechthoekig blok: blok min de stoep
+export function lotRect(block) {
+  const xs = block.poly.map((p) => p[0]);
+  const zs = block.poly.map((p) => p[1]);
+  return { x0: Math.min(...xs) + WALK, x1: Math.max(...xs) - WALK, z0: Math.min(...zs) + WALK, z1: Math.max(...zs) - WALK };
+}
+
+export function pointInPoly(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// Ligt (x, z) op een verhoogd blok (stoep, plein of kavel)? Dan rijd je op PAVE_Y.
+export function townBlockAt(x, z) {
+  if (x < TOWN_BOUNDS.minX || x > TOWN_BOUNDS.maxX || z < TOWN_BOUNDS.minZ || z > TOWN_BOUNDS.maxZ) return null;
+  for (const b of TOWN_BLOCKS) if (pointInPoly(x, z, b.poly)) return b;
+  return null;
+}
+
+// Kruispunten in het dorp (voor wegen, markering en verkeer)
+export const TOWN_JUNCTIONS = [
+  { x: STREET_X.oak, z: STREET_Z.main, kind: 't' },
+  { x: STREET_X.maple, z: STREET_Z.main, kind: 'x' },
+  { x: STREET_X.cedar, z: STREET_Z.main, kind: 'l' },
+  { x: STREET_X.oak, z: STREET_Z.elm, kind: 'l' },
+  { x: STREET_X.lake, z: STREET_Z.elm, kind: 't' },
+  { x: STREET_X.maple, z: STREET_Z.elm, kind: 't' },
+  { x: STREET_X.cedar, z: STREET_Z.elm, kind: 't' }
+];

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { scene, toonGradient } from '../core/scene-setup.js';
-import { TOWN_ELEV, WATER_LEVEL, getClosestNetworkRoad } from './roads.js';
+import { TOWN_ELEV, WATER_LEVEL, getClosestNetworkRoad, getRiverEdge } from './roads.js';
+import { TOWN_PLATEAU } from './town-plan.js';
 import { getLakeShoreRadius, SANDBAR_ISLAND, getDistToRivers, ruralLots, driveways } from './water-lots.js';
 import { getNaturalGroundBase, OCEAN_FLOOR, ISLAND_CENTER, getIslandPolar, getCoastRadius, MOOSE_LAKE, FOX_LAKE } from './landscape.js';
 import { markDynamic } from '../core/static.js';
@@ -30,16 +31,44 @@ driveways.forEach((d) => {
   d.bbox = { minX: Math.min(d.x1, d.x2) - m, maxX: Math.max(d.x1, d.x2) + m, minZ: Math.min(d.z1, d.z2) - m, maxZ: Math.max(d.z1, d.z2) + m };
 });
 
+// Waar de zee echt begint, per richting vanuit het eilandcentrum: de plek waar het natuurlijke land onder het
+// waterpeil zakt (t.o.v. de kustlijn; in een baai ligt die binnen de kustlijn). Gebruikt voor ronde rivier-mondingen.
+const SHORE_BINS = 1440;
+let shoreTable = null;
+export function getShoreOffset(theta) {
+  if (!shoreTable) {
+    shoreTable = new Float32Array(SHORE_BINS);
+    for (let i = 0; i < SHORE_BINS; i++) {
+      const th = -Math.PI + ((i + 0.5) / SHORE_BINS) * Math.PI * 2;
+      const cR = getCoastRadius(th);
+      let off = -4.5;
+      // van ver landinwaarts naar buiten: de eerste plek waar het land onder water zakt
+      for (let c = 60; c >= -30; c -= 0.5) {
+        const r = cR - c;
+        if (getNaturalGroundBase(ISLAND_CENTER.x + Math.cos(th) * r, ISLAND_CENTER.z + Math.sin(th) * r) < WATER_LEVEL) { off = c; break; }
+      }
+      shoreTable[i] = off;
+    }
+  }
+  const f = ((theta + Math.PI) / (Math.PI * 2)) * SHORE_BINS - 0.5;
+  const i0 = ((Math.floor(f) % SHORE_BINS) + SHORE_BINS) % SHORE_BINS;
+  const i1 = (i0 + 1) % SHORE_BINS;
+  const k = f - Math.floor(f);
+  return shoreTable[i0] * (1 - k) + shoreTable[i1] * k;
+}
+
 function getRawTerrainHeight(x, z) {
   let h = getNaturalGroundBase(x, z);
   // Open zee ver buiten de kust: niets anders te doen (rivieren eindigen ~30m buiten de kustlijn)
   if (h <= OCEAN_FLOOR && Math.hypot(x - ISLAND_CENTER.x, z - ISLAND_CENTER.z) > 300) return h;
 
-  const dxTown = Math.max(0, Math.abs(x) - 45.5);
-  const dzTown = z < 73 ? 73 - z : z > 138 ? z - 138 : 0;
-  const distTownBox = Math.hypot(dxTown, dzTown);
-  if (distTownBox < 24.0) {
-    h = THREE.MathUtils.lerp(TOWN_ELEV - 0.20, h, THREE.MathUtils.smoothstep(distTownBox, 0.0, 24.0));
+  // Downtown: vlak plateau op dorpshoogte (town-plan.js), per kant een eigen overgang naar het landschap
+  {
+    const P = TOWN_PLATEAU;
+    const nx = x < P.minX ? (P.minX - x) / P.blend.w : x > P.maxX ? (x - P.maxX) / P.blend.e : 0;
+    const nz = z < P.minZ ? (P.minZ - z) / P.blend.n : z > P.maxZ ? (z - P.maxZ) / P.blend.s : 0;
+    const dn = Math.hypot(nx, nz);
+    if (dn < 1) h = THREE.MathUtils.lerp(TOWN_ELEV - 0.20, h, THREE.MathUtils.smoothstep(dn, 0.0, 1.0));
   }
 
   let specialFlatBlend = 1.0;
@@ -214,7 +243,56 @@ function getRawTerrainHeight(x, z) {
     if (dSpit < 10) h = Math.min(h, THREE.MathUtils.lerp(0.15, h, THREE.MathUtils.smoothstep(dSpit, 3.5, 10)));
   }
 
-  if (riverSignedDist < 8.5) {
+  // Meadow Brook en Pond Creek (van de zee tot de Bear River): één vast dwarsprofiel, zodat de rivier overal even
+  // breed is en de oever glad loopt, wat het land er ook omheen doet. De waterlijn ligt precies op de rand (d = 0):
+  // daar een duidelijke helling (geen vlakke rand die op het terreinraster rafelt), een bodem van vaste diepte en
+  // een oever die vloeiend overgaat in het land (in hoog land steiler, zonder trede verderop).
+  const edge = getRiverEdge(x, z);
+  let riverWetDist = riverSignedDist; // afstand tot rivierwater (met de ronde mondingen), ook voor de plassen-regel
+  const profiled = edge.d < 30 && edge.d <= riverSignedDist + 0.01;
+  if (profiled) {
+    const W = WATER_LEVEL;
+    const BED = -1.25;
+    const BANK_W = 7;
+    // waar ander water begint (de zee bij de monding, de Bear River bij de samenvloeiing) loopt het profiel uit
+    const pol = getIslandPolar(x, z);
+    const seaDist = getCoastRadius(pol.theta) - pol.r;
+    // bij de monding gaan de rivieroever en de echte waterlijn van de zee (getShoreOffset) in een ronde boog in
+    // elkaar over (zachte minimum van beide afstanden, straal MOUTH_R, groter bij een bredere rivier) in plaats van
+    // een scherpe hoek
+    const MOUTH_R = Math.min(40, 6 + edge.hw * 1.3);
+    const cs = seaDist - getShoreOffset(pol.theta);
+    const mk = THREE.MathUtils.clamp(0.5 + (0.5 * (cs - edge.d)) / MOUTH_R, 0, 1);
+    const d = THREE.MathUtils.lerp(cs, edge.d, mk) - MOUTH_R * mk * (1 - mk);
+    riverWetDist = Math.min(riverWetDist, d);
+    // (de zee en het meer met een ruime overgang, de Bear River pas vlak bij zijn eigen oever: anders loopt het
+    // lage land bij de samenvloeiing onder en wordt de oever daar een brede zandvlakte)
+    const keepDry = Math.min(
+      THREE.MathUtils.smoothstep(Math.min(seaDist - 6, rLake - shoreR), 2, 12),
+      THREE.MathUtils.smoothstep(edge.other, 0.5, 3.5)
+    );
+    if (d < 0) {
+      // vlak bij de rand precies het profiel (ook waar het dal dieper ligt), verder naar het midden mag het dieper
+      const prof = Math.max(BED, W - 0.06 + d * 0.32);
+      h = THREE.MathUtils.lerp(prof, Math.min(h, prof), Math.max(1 - keepDry, THREE.MathUtils.smoothstep(-d, 1.5, 4.0)));
+    } else {
+      // een smalle, flauwe strook langs het water (1,5 m) houdt de waterlijn op het terreinraster op zijn plek;
+      // daarachter loopt de oever in BANK_W meter vloeiend op naar het land: in hoog land vanzelf steiler, in laag
+      // land flauw, en nooit een trede verder van het water
+      const base = W + 0.12 + Math.min(d, 1.5) * 0.3;
+      if (h > base) {
+        const k = THREE.MathUtils.clamp((d - 1.5) / BANK_W, 0, 1);
+        h = base + (h - base) * k * (2 - k);
+      }
+      // ondergrens: overal droog land naast de rivier (geen ondergelopen plekken die hem breder maken), behalve
+      // waar ander water begint (de zee bij de monding, de Bear River bij de samenvloeiing)
+      // in laag land een lage oeverwal tot ~1,2 m: dan is de zandstrook (alles onder ~0,85 m) overal even smal
+      const floor = Math.min(1.2, W + 0.06 + Math.min(d, 1.5) * 0.3 + Math.max(0, d - 1.5) * 0.25);
+      if (keepDry > 0) h = THREE.MathUtils.lerp(h, Math.max(h, floor), keepDry * (1 - THREE.MathUtils.smoothstep(d, 9, 16)));
+    }
+    // onder en naast een brug blijft het terrein onder het brugdek (de oeverwal mag er niet doorheen)
+    if (rs && rs.onBridge && marginDist < 12.0) h = Math.min(h, rs.y - 0.75 + Math.max(0, marginDist - 3.5) * 0.8);
+  } else if (riverSignedDist < 8.5) {
     const isSouthCreek = z > 115;
     const bedDepth = isSouthCreek ? -0.68 : -1.95;
     h = Math.min(h, THREE.MathUtils.lerp(bedDepth, h, THREE.MathUtils.smoothstep(riverSignedDist, -2.0, 8.5)));
@@ -230,7 +308,7 @@ function getRawTerrainHeight(x, z) {
     const awayFromSea = pol.r < getCoastRadius(pol.theta) - 10;
     if (awayFromSea) {
       const wetDist = Math.min(
-        riverSignedDist,
+        riverWetDist,
         rLake - shoreR,
         Math.hypot(x - MOOSE_LAKE.x, z - MOOSE_LAKE.z) - MOOSE_LAKE.r,
         Math.hypot(x - FOX_LAKE.x, z - FOX_LAKE.z) - FOX_LAKE.r

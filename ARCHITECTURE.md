@@ -62,6 +62,28 @@ bij overstappen).
   (auto's als capsule: geduwd of glijdend duwt de volgende mee en geeft vaart door, elk beeld na
   `updateVehicleBumps`) en `knockOnFromObject` (een wegvliegend object raakt andere objecten en geparkeerde
   auto's). Nieuwe soorten bewegende dingen sluiten daarop aan in plaats van een eigen botsing te schrijven.
+- **Downtown** (`world/town-plan.js`, `places/downtown*.js`). Eén bron voor het stratenplan: straten (hartlijn,
+  halve breedte), blokken (veelhoek van stoeprand tot stoeprand), plateau, parkzones. `roads.js` maakt er de
+  straten van, `terrain.js` het vlakke plateau, `drive-surface.js` de stoephoogte (`townBlockAt` → `PAVE_Y`, vóór de
+  weg), `props.js` houdt er wild bos uit (`TOWN_BOUNDS`, `TOWN_PARK_ZONES`). Gebouwen staan op de kavel
+  (`insetPoly(blok, WALK)`), voorgevel naar +z, oorsprong midden onder de voorgevel (`downtown-kit.js`); botsranden
+  via `rectColliders`. Straatmeubilair altijd via `placeStreetFurniture`. Dorpskruispunten staan in `INTERSECTIONS`
+  met `town: true` (geen ronde asfaltschijf). `tools/tests/downtown.test.mjs` bewaakt de regels.
+- **Rivieroevers** (`world/terrain.js`, `getRiverEdge` in `world/roads.js`): alle rivieren (`PROFILED_RIVERS`: de zuidelijke rivier, de Bear River, Meadow Brook en Pond Creek, elk met hun eigen breedte)
+  krijgen één vast dwarsprofiel op de exacte afstand tot de oever (lijnstukken, geen losse punten): de waterlijn ligt
+  precies op de rand, een vaste bodem, een smalle flauwe strook langs het water met daarachter een oever die in 7 m vloeiend overgaat in het land (in hoog land steiler, zonder trede), en droog land ernaast (in laag land een lage oeverwal tot 1,2 m, zodat de zandstrook overal even smal is) behalve waar ander
+  water begint (zee, meer); onder bruggen blijft het terrein onder het brugdek. Zo is de rivier zo breed als bedoeld, wat het land of het dorp er ook omheen doet. De bedoelde breedte en
+  ligging variëren rustig (`naturalizeRiver` in `roads.js`, vast patroon, niet bij de vaste bruggen en uiteinden).
+  Bruggen: water plus `BRIDGE_BANK` (2,5 m) per kant langs de weg, ook bij schuine kruisingen, voor
+  alle bruggen uit de plaatselijke rivierbreedte: de bruggen van de meerweg en de valleiweg via `fitBridgeToRiver`
+  (daarom worden de rivieren in `roads.js` vóór de weghoogtes gemaakt, vanaf het brugpunt op de weglijn), de andere
+  wegen in `buildRoadProfile`. Hangbruggen: `SUSPENSION_TOWER_BANK`, `SUSPENSION_SIDE` en `SUSPENSION_SAG`
+  (torenhoogte), torenplek `towerFrac` (`node audits/bridges.mjs --suspension`). Bogen zichtbaar: `node audits/bridges.mjs --arches` (zichtbaar deel per boog,
+  test ≥ 85%). Monding: `estuary` in `naturalizeRiver`; ronde hoeken in `terrain.js` met een zachte
+  minimum van de afstand tot de oever en tot de echte waterlijn van de zee (`getShoreOffset`), straal naar de
+  rivierbreedte. Meten: `node audits/bridges.mjs`.
+  Meten: `node audits/river.mjs`; bewaakt door `tools/tests/river.test.mjs` (breedte 92-112% van de bedoelde breedte, gelijk aan beide
+  kanten, bruggen met 1,5-5 m per kant, bogen zichtbaar).
 - **Verkeer** (`vehicles/traffic.js`): elke afslag en elke keerbeweging is een bocht (`startTurnPath`, een
   Bézier-kromme met snelheid naar de scherpste plek, `MAX_YAW_RATE`); het verkeer kijkt vooruit (`tv.plan`) en
   remt af voor kruispunten, het eind van de weg en scherpe stukken. Nooit `dir` of de rijbaan in één beeld
@@ -167,7 +189,7 @@ Eenmalig `npm install` in `tools/` (three 0.160.0). Daarna in `tools/`:
 Tests: `game-loop` (wereld, gameloop, seizoenen), `world` (wegen, kruispunten, percelen, bruggen, parkeren),
 `collisions` (dieren, gebouwen, stammenstapels), `vehicles` (wissers, landen, vliegtuig en auto's), `gameplay`
 (toetsenbord: rijden, toeteren, overstappen, politie, vliegtuig, sfeer), `static` (vastgezette objecten),
-`merge` (samengevoegde onderdelen, losmaken en herstellen, gedeelde materialen), `signs` (tekst op borden).
+`merge` (samengevoegde onderdelen, losmaken en herstellen, gedeelde materialen), `signs` (tekst op borden), `downtown` (stratenplan: blokken op de stoeprand, stoephoogte, gebouwen op hun kavel, lantaarns).
 
 De lijn-audits zetten het samenvoegen uit (`__PINEWOOD_NO_MERGE__`), omdat ze de losse onderdelen moeten zien.
 

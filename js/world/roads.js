@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TOWN_ELEV, TOWN_BOUNDS, TOWN_STREETS, TOWN_JUNCTIONS, STREET_X, STREET_Z } from './town-plan.js';
 import {
   ISLAND_CENTER, getNaturalGroundBase, getIslandPolar, getCoastRadius
 } from './landscape.js';
@@ -9,10 +10,9 @@ import {
 export const WORLD_LIMIT = 420;
 export const MAIN_HALF_WIDTH = 4.8;
 export const STREET_HALF_WIDTH = 4.1;
-export const TOWN_ELEV = 1.50;
+export { TOWN_ELEV, TOWN_BOUNDS };
 export const WATER_LEVEL = -0.20;
 export const MAX_WADING_TERRAIN_Y = -0.88;
-export const TOWN_BOUNDS = { minX: -46, maxX: 46, minZ: 74, maxZ: 136 };
 
 const lakeLoopWaypoints = [
   new THREE.Vector3(0, 0, -88),
@@ -41,6 +41,17 @@ function cyclicDiff(u, target) {
   while (d < -0.5) d += 1.0;
   return d;
 }
+
+// Bruggen overspannen het water plus BRIDGE_BANK meter aan elke kant (gemeten langs de weg): de pijlers staan in het
+// water, de landhoofden op de oever. Bewaakt door tools/tests/river.test.mjs
+export const BRIDGE_BANK = 2.5;
+// Hangbruggen (de rode brug): torens op de oever, zijoverspanningen 0,3 x de hoofdoverspanning
+export const SUSPENSION_TOWER_BANK = 2.5;
+export const SUSPENSION_SIDE = 0.3;
+// torenhoogte boven het dek: kabel die in het midden 1/SUSPENSION_SAG van de hoofdoverspanning doorhangt, plus 1,35 m
+// waar de kabel in het midden het dek nadert. Bewust hoog (echt 1/8-1/11): de rode brug is een landmark. Gekozen na
+// vergelijking in het spel (10 / 13,5 / 15 / 17 / 20 m): 15 m boven het dek bij de huidige brug.
+export const SUSPENSION_SAG = 3.575;
 
 export const LAKE_BRIDGES = [
   { name: 'Pine Creek Bridge', uCenter: 0.0, uHalfSpan: 0.028, archHeight: 1.55 },
@@ -77,9 +88,11 @@ function getRawLakeLoopElev(u) {
 export const U_LAKE_NORTH_JUNCTION = 0.142;
 export const U_LAKE_EAST_JUNCTION = 0.232;
 export const U_LAKE_PINE_JUNCTION = 0.928;
-const lakeJunctionFlats = [U_LAKE_NORTH_JUNCTION, U_LAKE_EAST_JUNCTION, U_LAKE_PINE_JUNCTION].map((uj) => ({ uj, y: getRawLakeLoopElev(uj) }));
+// lui: pas uitrekenen als de bruglengtes bekend zijn (die volgen uit de rivieren, zie fitBridgeToRiver)
+let lakeJunctionFlats = null;
 
 export function getLakeLoopBaseElev(u) {
+  if (!lakeJunctionFlats) lakeJunctionFlats = [U_LAKE_NORTH_JUNCTION, U_LAKE_EAST_JUNCTION, U_LAKE_PINE_JUNCTION].map((uj) => ({ uj, y: getRawLakeLoopElev(uj) }));
   let h = getRawLakeLoopElev(u);
   for (const f of lakeJunctionFlats) {
     const d = Math.abs(cyclicDiff(u, f.uj));
@@ -111,8 +124,6 @@ const jWestTan = lakeCurve.getTangentAt(U_JUNCTION_WEST);
 const jWestOutNormal = new THREE.Vector3(jWestTan.z, 0, -jWestTan.x).normalize();
 if (jWestOutNormal.x * jWestPt.x + jWestOutNormal.z * jWestPt.z < 0) jWestOutNormal.negate();
 
-const jEastY = getLakeLoopBaseElev(U_JUNCTION_EAST);
-const jWestY = getLakeLoopBaseElev(U_JUNCTION_WEST);
 
 const valleyWaypoints = [
   new THREE.Vector3(jEastPt.x - jEastOutNormal.x * 1.2, 0, jEastPt.z - jEastOutNormal.z * 1.2),
@@ -130,223 +141,11 @@ const valleyWaypoints = [
 ];
 
 export const valleyCurve = new THREE.CatmullRomCurve3(valleyWaypoints, false, 'centripetal', 0.5);
-export const VALLEY_BRIDGE = { name: 'Meadow Brook Bridge', uCenter: 0.60, uHalfSpan: 0.042, archHeight: 1.40 };
+export const VALLEY_BRIDGE = { name: 'Meadow Brook Bridge', uCenter: 0.60, uHalfSpan: 0.030, archHeight: 1.40 };
 // Houten brug over Bear Creek (vervangt de oude rode hangbrug bij de boerderij)
 // (midden precies boven de rivier, die de weg bij u=0,868 kruist; overspant water plus de afgegraven oevers)
 export const VALLEY_CREEK_BRIDGE = { name: 'Bear Creek Bridge', uCenter: 0.868, uHalfSpan: 0.034, archHeight: 1.5, deckY: 2.4 };
 export const VALLEY_BRIDGES = [VALLEY_BRIDGE, VALLEY_CREEK_BRIDGE];
-
-// Westelijk deel van de valleiweg (voorbij het dorp, langs boerderij en rivier) volgt het natuurlijke land,
-// gladgestreken, in plaats van een vast golfprofiel: dan hoeft het land er niet omheen opgehoogd te worden.
-const VALLEY_NAT_N = 700;
-const valleyNatural = (() => {
-  const raw = new Float64Array(VALLEY_NAT_N + 1);
-  for (let i = 0; i <= VALLEY_NAT_N; i++) {
-    const p = valleyCurve.getPointAt(i / VALLEY_NAT_N);
-    raw[i] = getNaturalGroundBase(p.x, p.z);
-  }
-  const L = valleyCurve.getLength();
-  const radius = Math.max(1, Math.round(28 / (L / VALLEY_NAT_N)));
-  let cur = raw;
-  for (let pass = 0; pass < 3; pass++) {
-    const next = new Float64Array(VALLEY_NAT_N + 1);
-    for (let i = 0; i <= VALLEY_NAT_N; i++) {
-      let sum = 0;
-      let n = 0;
-      for (let k = -radius; k <= radius; k++) {
-        const j = i + k;
-        if (j < 0 || j > VALLEY_NAT_N) continue;
-        sum += cur[j];
-        n++;
-      }
-      next[i] = sum / n;
-    }
-    cur = next;
-  }
-  for (let i = 0; i <= VALLEY_NAT_N; i++) cur[i] = Math.max(cur[i] + 0.6, 1.8);
-  return cur;
-})();
-function valleyNaturalAt(u) {
-  const f = THREE.MathUtils.clamp(u, 0, 1) * VALLEY_NAT_N;
-  const i = Math.floor(f);
-  const t = f - i;
-  return valleyNatural[i] + (valleyNatural[Math.min(VALLEY_NAT_N, i + 1)] - valleyNatural[i]) * t;
-}
-
-function getRawValleyElev(u) {
-  const seMountainPass = Math.exp(-(((u - 0.19) / 0.105) ** 2)) * 7.8;
-  const swPineSummit = Math.exp(-(((u - 0.78) / 0.09) ** 2)) * 4.6;
-  const waves = Math.sin(u * Math.PI * 5) * 0.95;
-
-  let midWave = 2.2 + seMountainPass + swPineSummit + waves;
-  // Vanaf voorbij het dorp: het natuurlijke land volgen (geen kunstmatige golven en heuveltop meer)
-  midWave = THREE.MathUtils.lerp(midWave, valleyNaturalAt(u), THREE.MathUtils.smoothstep(u, 0.63, 0.71));
-
-  const dSouthLink = Math.abs(u - 0.445);
-  if (dSouthLink < 0.09) midWave = THREE.MathUtils.lerp(3.0, midWave, THREE.MathUtils.smoothstep(dSouthLink, 0.03, 0.09));
-
-  const dBridge = Math.abs(u - VALLEY_BRIDGE.uCenter);
-  if (dBridge < VALLEY_BRIDGE.uHalfSpan * 2.3) {
-    midWave = THREE.MathUtils.lerp(1.35, midWave, THREE.MathUtils.smoothstep(dBridge, VALLEY_BRIDGE.uHalfSpan, VALLEY_BRIDGE.uHalfSpan * 2.3));
-  }
-
-  const dCreek = Math.abs(u - VALLEY_CREEK_BRIDGE.uCenter);
-  const creekBlend = VALLEY_CREEK_BRIDGE.uHalfSpan * 4.2;
-  if (dCreek < creekBlend) {
-    midWave = THREE.MathUtils.lerp(VALLEY_CREEK_BRIDGE.deckY, midWave, THREE.MathUtils.smoothstep(dCreek, VALLEY_CREEK_BRIDGE.uHalfSpan, creekBlend));
-  }
-
-  const startBlend = THREE.MathUtils.smoothstep(u, 0.0, 0.09);
-  const endBlend = THREE.MathUtils.smoothstep(1.0 - u, 0.0, 0.09);
-  let h = THREE.MathUtils.lerp(jEastY, midWave, startBlend);
-  h = THREE.MathUtils.lerp(jWestY, h, endBlend);
-  return h;
-}
-
-// Twee extra T-splitsingen op de valleiweg: naar de zuidkust en naar de westkust
-export const U_VALLEY_SOUTH_JUNCTION = 0.31;
-export const U_VALLEY_WEST_JUNCTION = 0.795;
-
-// De twee buitenste dorpslanen (x = -28 en x = +28) lopen nu door tot op de valleiweg
-function valleyUAtX(targetX, u0, u1) {
-  let best = u0;
-  let bestD = Infinity;
-  for (let k = 0; k <= 400; k++) {
-    const u = u0 + ((u1 - u0) * k) / 400;
-    const d = Math.abs(valleyCurve.getPointAt(u).x - targetX);
-    if (d < bestD) { bestD = d; best = u; }
-  }
-  return best;
-}
-export const U_VALLEY_WEST_AVE = valleyUAtX(-28, 0.42, 0.6);
-export const U_VALLEY_EAST_AVE = valleyUAtX(28, 0.3, 0.45);
-const valleyJunctionFlats = [U_VALLEY_SOUTH_JUNCTION, U_VALLEY_WEST_JUNCTION, U_VALLEY_WEST_AVE, U_VALLEY_EAST_AVE].map((uj) => ({ uj, y: getRawValleyElev(uj) }));
-
-export function getValleyBaseElev(u) {
-  let h = getRawValleyElev(u);
-  for (const f of valleyJunctionFlats) {
-    const d = Math.abs(u - f.uj);
-    if (d < 0.05) h = THREE.MathUtils.lerp(f.y, h, THREE.MathUtils.smoothstep(d, 0.016, 0.05));
-  }
-  return h;
-}
-
-export function getValleyBridgeAtU(u) {
-  for (let i = 0; i < VALLEY_BRIDGES.length; i++) {
-    const b = VALLEY_BRIDGES[i];
-    const diff = u - b.uCenter;
-    if (Math.abs(diff) <= b.uHalfSpan) {
-      const norm = diff / b.uHalfSpan;
-      const archY = 0.5 * (1 + Math.cos(norm * Math.PI)) * b.archHeight;
-      return { onBridge: true, bridgeId: `valley_${i}`, norm, archY };
-    }
-  }
-  return { onBridge: false, bridgeId: null, norm: 0, archY: 0 };
-}
-
-export const OAK_ST_Z = 112;
-let uValleyCenterHit = 0.445;
-let bestAbsX = Infinity;
-for (let k = 0; k <= 400; k++) {
-  const uTest = 0.35 + (k / 400) * 0.2;
-  const pTest = valleyCurve.getPointAt(uTest);
-  if (Math.abs(pTest.x) < bestAbsX) {
-    bestAbsX = Math.abs(pTest.x);
-    uValleyCenterHit = uTest;
-  }
-}
-export const valleySouthHitPt = valleyCurve.getPointAt(uValleyCenterHit);
-export const valleySouthHitY = getValleyBaseElev(uValleyCenterHit);
-
-function makeStraightStreetCurve(x1, z1, x2, z2) {
-  return new THREE.LineCurve3(new THREE.Vector3(x1, 0, z1), new THREE.Vector3(x2, 0, z2));
-}
-
-// Laan van de meerweg (z = 80) recht door het dorp tot op de valleiweg
-function makeLongAvenue(id, x, uValley) {
-  const vp = valleyCurve.getPointAt(uValley);
-  const vy = getValleyBaseElev(uValley);
-  const pts = [
-    new THREE.Vector3(x, 0, 80),
-    new THREE.Vector3(x, 0, OAK_ST_Z),
-    new THREE.Vector3(x, 0, 137),
-    new THREE.Vector3(THREE.MathUtils.lerp(x, vp.x, 0.6), 0, (137 + vp.z) * 0.5 + 3),
-    new THREE.Vector3(vp.x, 0, vp.z + 1.2)
-  ];
-  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
-  const L = curve.getLength();
-  const uTownEnd = (137 - 80) / L;
-  return {
-    id,
-    curve,
-    halfWidth: STREET_HALF_WIDTH,
-    samplesCount: Math.round(L / 0.8),
-    elevFn: (u) => (u <= uTownEnd ? TOWN_ELEV : THREE.MathUtils.lerp(TOWN_ELEV, vy, THREE.MathUtils.smoothstep(u, uTownEnd, 0.97))),
-    dashedCenter: true,
-    valleyEnd: { x: vp.x, z: vp.z, y: vy }
-  };
-}
-
-export const townStreetDefs = [
-  { id: 'oak_st', curve: makeStraightStreetCurve(-28, OAK_ST_Z, 28, OAK_ST_Z), halfWidth: STREET_HALF_WIDTH, samplesCount: 70, elevFn: () => TOWN_ELEV, dashedCenter: true },
-  makeLongAvenue('west_ave', -28, U_VALLEY_WEST_AVE),
-  makeLongAvenue('east_ave', 28, U_VALLEY_EAST_AVE),
-  {
-    id: 'center_ave',
-    curve: new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 80),
-      new THREE.Vector3(0, 0, OAK_ST_Z),
-      new THREE.Vector3(valleySouthHitPt.x * 0.4, 0, 138),
-      new THREE.Vector3(valleySouthHitPt.x, 0, valleySouthHitPt.z + 0.8)
-    ], false, 'centripetal', 0.5),
-    halfWidth: STREET_HALF_WIDTH,
-    samplesCount: 110,
-    elevFn: (u) => (u <= 0.42 ? TOWN_ELEV : THREE.MathUtils.lerp(TOWN_ELEV, valleySouthHitY, THREE.MathUtils.smoothstep(u, 0.42, 0.96))),
-    dashedCenter: true
-  }
-];
-
-export function sampleRoadCurve(id, curve, count, isClosed, halfWidth, elevFn, bridgeFn) {
-  const arr = [];
-  const maxIdx = isClosed ? count : count - 1;
-  for (let i = 0; i < count; i++) {
-    const u = i / maxIdx;
-    const pt = curve.getPointAt(u);
-    const tan = curve.getTangentAt(u);
-    const len2D = Math.hypot(tan.x, tan.z) || 1;
-    const tx = tan.x / len2D;
-    const tz = tan.z / len2D;
-    const nx = -tz;
-    const nz = tx;
-    const bInfo = bridgeFn ? bridgeFn(u) : { onBridge: false, bridgeId: null, norm: 0, archY: 0 };
-    const baseElev = elevFn(u);
-
-    arr.push({
-      roadId: id,
-      u,
-      x: pt.x,
-      y: baseElev + bInfo.archY,
-      z: pt.z,
-      baseElev,
-      halfWidth,
-      tx,
-      tz,
-      nx,
-      nz,
-      onBridge: bInfo.onBridge,
-      bridgeId: bInfo.bridgeId,
-      bridgeNorm: bInfo.norm
-    });
-  }
-  return arr;
-}
-
-export const lakeSamples = sampleRoadCurve('lake_loop', lakeCurve, 760, true, MAIN_HALF_WIDTH, getLakeLoopBaseElev, getLakeBridgeAtU);
-export const valleySamples = sampleRoadCurve('valley_road', valleyCurve, 560, false, MAIN_HALF_WIDTH, getValleyBaseElev, getValleyBridgeAtU);
-export const streetSampleSets = townStreetDefs.map((def) => ({
-  def,
-  samples: sampleRoadCurve(def.id, def.curve, def.samplesCount, false, def.halfWidth, def.elevFn, null)
-}));
 
 // =========================================================
 // RIVIEREN (nu doorgetrokken tot aan de oceaan)
@@ -409,9 +208,21 @@ function createRiverFromBridgeSample(centerS, halfWidth, flowsIntoLake = true, b
   return { sampled, halfWidth, maxHalfWidth: widenTo ?? halfWidth, pondCenter: flowsIntoLake ? null : pts[0] };
 }
 
-const lakeBridge0Sample = lakeSamples[0];
-const lakeBridge1Sample = lakeSamples[Math.round(LAKE_BRIDGES[1].uCenter * lakeSamples.length)];
-const valleyBridgeSample = valleySamples[Math.round(VALLEY_BRIDGE.uCenter * (valleySamples.length - 1))];
+// Brugpunt op de weglijn (positie en richting; de rivieren worden vanaf hier getekend, vóór de bruglengte bekend is)
+function roadFrameAt(curve, u) {
+  const pt = curve.getPointAt(u);
+  const tan = curve.getTangentAt(u);
+  const l = Math.hypot(tan.x, tan.z) || 1;
+  const tx = tan.x / l;
+  const tz = tan.z / l;
+  return { x: pt.x, z: pt.z, tx, tz, nx: -tz, nz: tx };
+}
+// zelfde u als het weg-sample waar de rivier vroeger vanaf getekend werd (760 punten rond de meerweg, 560 langs de
+// valleiweg), zodat de rivieren precies blijven liggen
+const lakeBridge0Sample = roadFrameAt(lakeCurve, 0);
+const lakeBridge1Sample = roadFrameAt(lakeCurve, Math.round(LAKE_BRIDGES[1].uCenter * 760) / 760);
+const valleyBridgeSample = roadFrameAt(valleyCurve, Math.round(VALLEY_BRIDGE.uCenter * 559) / 559);
+const valleyCreekSample = roadFrameAt(valleyCurve, Math.round(VALLEY_CREEK_BRIDGE.uCenter * 559) / 559);
 
 export const riverCurves = [
   // Pine River: vanuit het meer naar de noordkust, steeds breder — hier ligt de grote rode brug
@@ -431,13 +242,321 @@ export const riverCurves = [
   for (let k = 0; k <= count; k++) {
     const p = curve.getPointAt(k / count);
     // Bredere monding waar de beek in de Bear River uitkomt
-    sampled.push({ x: p.x, z: p.z, hw: THREE.MathUtils.lerp(5.2, 7.4, THREE.MathUtils.smoothstep(k / count, 0.8, 1.0)) });
+    sampled.push({ x: p.x, z: p.z, hw: 6.2 }); // overal even breed, zo breed als de zuidelijke beek
   }
-  riverCurves.push({ sampled, halfWidth: 5.2, maxHalfWidth: 7.4, pondCenter: null, name: 'Pond Creek' });
+  riverCurves.push({ sampled, halfWidth: 6.2, maxHalfWidth: 6.2, pondCenter: null, name: 'Pond Creek' });
+}
+
+// Natuurlijke variatie: elke rivier wordt rustig iets breder en smaller (±15%, golven van 60-150 m) en ligt hier
+// en daar een paar meter anders (lange, flauwe bochten, geen slingers). Vast patroon per rivier (geen toeval), zodat
+// het spel en de tests elke keer dezelfde rivier zien. Bij de vaste bruggen, de uiteinden (meer, zee, samenvloeiing)
+// en langs het dorp verschuift de loop niet; de bruggen passen zich aan de breedte aan (zie bridgeHalfSpan).
+function naturalizeRiver(riv, seed, { shift = 2.5, keepNear = [], eastLimit = null, estuary = 0 } = {}) {
+  const pts = riv.sampled;
+  const n = pts.length;
+  const s = [0];
+  for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+  const total = s[n - 1];
+  const moved = pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 2)];
+    const b = pts[Math.min(n - 1, i + 2)];
+    const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const nx = -(b.z - a.z) / l;
+    const nz = (b.x - a.x) / l;
+    let taper = THREE.MathUtils.smoothstep(s[i], 0, 40) * THREE.MathUtils.smoothstep(total - s[i], 0, 40);
+    for (const k of keepNear) taper *= THREE.MathUtils.smoothstep(Math.hypot(p.x - k.x, p.z - k.z), 12, 40);
+    const off = shift * taper * (0.7 * Math.sin((2 * Math.PI * s[i]) / 170 + seed) + 0.3 * Math.sin((2 * Math.PI * s[i]) / 95 + seed * 2.3));
+    let x = p.x + nx * off;
+    const z = p.z + nz * off;
+    if (eastLimit) {
+      const lim = eastLimit(z);
+      if (lim !== null) x = Math.min(x, Math.max(p.x, lim));
+    }
+    const wv = 1 + 0.10 * Math.sin((2 * Math.PI * s[i]) / 150 + seed * 1.7) + 0.05 * Math.sin((2 * Math.PI * s[i]) / 61 + seed * 3.1);
+    // monding als een trompet: de laatste ~70 m voor de kust eerst geleidelijk, op het strand sterk uitwaaierend
+    const pol = getIslandPolar(p.x, p.z);
+    const mf = THREE.MathUtils.smoothstep(70 - (getCoastRadius(pol.theta) - pol.r), 0, 80);
+    const mouth = estuary * mf * mf;
+    return { x, z, hw: p.hw * wv * (1 + mouth) };
+  });
+  riv.sampled = moved;
+  riv.maxHalfWidth = Math.max(...moved.map((p) => p.hw));
+}
+{
+  const fixed = [lakeBridge0Sample, lakeBridge1Sample, valleyBridgeSample, valleyCreekSample];
+  const townEdge = (z) => (z > 76 && z < 152 ? -72 : null); // langs het dorp niet dichter bij de stad
+  // de zuidelijke rivier heeft al een brede monding (widenTo); de Bear River en Meadow Brook waaieren bij zee uit
+  const estuary = [0, 1.8, 1.4, 0];
+  riverCurves.forEach((riv, i) => naturalizeRiver(riv, 0.9 + i * 1.37, { keepNear: fixed, eastLimit: townEdge, estuary: estuary[i] }));
 }
 
 // Vroegere vijver aan het begin van de zuidelijke beek (alleen nog als referentiepunt)
 export const VALLEY_POND = { x: riverCurves[2].pondCenter.x, z: riverCurves[2].pondCenter.z, r: 0 };
+
+// De vaste bruggen (meerweg, valleiweg) krijgen hun lengte uit de rivier die ze overspannen: de plaatselijke breedte
+// van het water langs de weg (schuine kruising = langer) plus BRIDGE_BANK oever aan elke kant, gecentreerd op het
+// water. Zelfde regel als de bruggen van de andere wegen (buildRoadProfile).
+function fitBridgeToRiver(curve, closed, b) {
+  const L = curve.getLength();
+  const N = 1600;
+  let best = null;
+  for (let i = -160; i < 160; i++) {
+    const u0 = b.uCenter + i / N;
+    const u1 = u0 + 1 / N;
+    if (!closed && (u0 < 0 || u1 > 1)) continue;
+    const wrapU = (u) => ((u % 1) + 1) % 1;
+    const p0 = curve.getPointAt(closed ? wrapU(u0) : u0);
+    const p1 = curve.getPointAt(closed ? wrapU(u1) : u1);
+    for (const riv of riverCurves) {
+      for (let k = 0; k < riv.sampled.length - 1; k++) {
+        const r0 = riv.sampled[k];
+        const r1 = riv.sampled[k + 1];
+        const t = segIntersectT(p0.x, p0.z, p1.x, p1.z, r0.x, r0.z, r1.x, r1.z);
+        if (t < 0) continue;
+        const u = u0 + t / N;
+        if (best && Math.abs(u - b.uCenter) >= Math.abs(best.u - b.uCenter)) continue;
+        const ax = p1.x - p0.x, az = p1.z - p0.z, bx = r1.x - r0.x, bz = r1.z - r0.z;
+        const sinA = Math.max(0.45, Math.abs(ax * bz - az * bx) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1));
+        const hw = r0.hw + (r1.hw - r0.hw) * 0.5;
+        best = { u, halfM: hw / sinA + BRIDGE_BANK };
+      }
+    }
+  }
+  if (!best) return;
+  b.uCenter = closed ? ((best.u % 1) + 1) % 1 : best.u;
+  b.uHalfSpan = best.halfM / L;
+}
+LAKE_BRIDGES.forEach((b) => fitBridgeToRiver(lakeCurve, true, b));
+VALLEY_BRIDGES.forEach((b) => fitBridgeToRiver(valleyCurve, false, b));
+
+// Westelijk deel van de valleiweg (voorbij het dorp, langs boerderij en rivier) volgt het natuurlijke land,
+// gladgestreken, in plaats van een vast golfprofiel: dan hoeft het land er niet omheen opgehoogd te worden.
+const VALLEY_NAT_N = 700;
+const valleyNatural = (() => {
+  const raw = new Float64Array(VALLEY_NAT_N + 1);
+  for (let i = 0; i <= VALLEY_NAT_N; i++) {
+    const p = valleyCurve.getPointAt(i / VALLEY_NAT_N);
+    raw[i] = getNaturalGroundBase(p.x, p.z);
+  }
+  const L = valleyCurve.getLength();
+  const radius = Math.max(1, Math.round(28 / (L / VALLEY_NAT_N)));
+  let cur = raw;
+  for (let pass = 0; pass < 3; pass++) {
+    const next = new Float64Array(VALLEY_NAT_N + 1);
+    for (let i = 0; i <= VALLEY_NAT_N; i++) {
+      let sum = 0;
+      let n = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const j = i + k;
+        if (j < 0 || j > VALLEY_NAT_N) continue;
+        sum += cur[j];
+        n++;
+      }
+      next[i] = sum / n;
+    }
+    cur = next;
+  }
+  for (let i = 0; i <= VALLEY_NAT_N; i++) cur[i] = Math.max(cur[i] + 0.6, 1.8);
+  return cur;
+})();
+function valleyNaturalAt(u) {
+  const f = THREE.MathUtils.clamp(u, 0, 1) * VALLEY_NAT_N;
+  const i = Math.floor(f);
+  const t = f - i;
+  return valleyNatural[i] + (valleyNatural[Math.min(VALLEY_NAT_N, i + 1)] - valleyNatural[i]) * t;
+}
+
+let jEastYc = null;
+let jWestYc = null;
+const jEastYFn = () => (jEastYc ??= getLakeLoopBaseElev(U_JUNCTION_EAST));
+const jWestYFn = () => (jWestYc ??= getLakeLoopBaseElev(U_JUNCTION_WEST));
+
+function getRawValleyElev(u) {
+  const seMountainPass = Math.exp(-(((u - 0.19) / 0.105) ** 2)) * 7.8;
+  const swPineSummit = Math.exp(-(((u - 0.78) / 0.09) ** 2)) * 4.6;
+  const waves = Math.sin(u * Math.PI * 5) * 0.95;
+
+  let midWave = 2.2 + seMountainPass + swPineSummit + waves;
+  // Vanaf voorbij het dorp: het natuurlijke land volgen (geen kunstmatige golven en heuveltop meer)
+  midWave = THREE.MathUtils.lerp(midWave, valleyNaturalAt(u), THREE.MathUtils.smoothstep(u, 0.63, 0.71));
+
+  const dSouthLink = Math.abs(u - 0.445);
+  if (dSouthLink < 0.09) midWave = THREE.MathUtils.lerp(3.0, midWave, THREE.MathUtils.smoothstep(dSouthLink, 0.03, 0.09));
+
+  const dBridge = Math.abs(u - VALLEY_BRIDGE.uCenter);
+  if (dBridge < VALLEY_BRIDGE.uHalfSpan * 2.3) {
+    midWave = THREE.MathUtils.lerp(1.35, midWave, THREE.MathUtils.smoothstep(dBridge, VALLEY_BRIDGE.uHalfSpan, VALLEY_BRIDGE.uHalfSpan * 2.3));
+  }
+
+  const dCreek = Math.abs(u - VALLEY_CREEK_BRIDGE.uCenter);
+  const creekBlend = VALLEY_CREEK_BRIDGE.uHalfSpan * 4.2;
+  if (dCreek < creekBlend) {
+    midWave = THREE.MathUtils.lerp(VALLEY_CREEK_BRIDGE.deckY, midWave, THREE.MathUtils.smoothstep(dCreek, VALLEY_CREEK_BRIDGE.uHalfSpan, creekBlend));
+  }
+
+  const startBlend = THREE.MathUtils.smoothstep(u, 0.0, 0.09);
+  const endBlend = THREE.MathUtils.smoothstep(1.0 - u, 0.0, 0.09);
+  let h = THREE.MathUtils.lerp(jEastYFn(), midWave, startBlend);
+  h = THREE.MathUtils.lerp(jWestYFn(), h, endBlend);
+  return h;
+}
+
+// Twee extra T-splitsingen op de valleiweg: naar de zuidkust en naar de westkust
+export const U_VALLEY_SOUTH_JUNCTION = 0.31;
+export const U_VALLEY_WEST_JUNCTION = 0.795;
+
+// Waar de dorpsstraten (Lake Avenue en Cedar Street) op de valleiweg uitkomen: de u waar de weg die x kruist
+// (alleen het stuk ten zuiden van het dorp)
+function valleyUAtX(targetX, u0, u1) {
+  let best = u0;
+  let bestD = Infinity;
+  for (let k = 0; k <= 800; k++) {
+    const u = u0 + ((u1 - u0) * k) / 800;
+    const p = valleyCurve.getPointAt(u);
+    if (p.z < 130) continue;
+    const d = Math.abs(p.x - targetX);
+    if (d < bestD) { bestD = d; best = u; }
+  }
+  return best;
+}
+export const U_VALLEY_LAKE_AVE = valleyUAtX(STREET_X.lake, 0.2, 0.7);
+export const U_VALLEY_CEDAR = valleyUAtX(STREET_X.cedar, 0.2, 0.7);
+const valleyJunctionFlats = [U_VALLEY_SOUTH_JUNCTION, U_VALLEY_WEST_JUNCTION, U_VALLEY_LAKE_AVE, U_VALLEY_CEDAR].map((uj) => ({ uj, y: getRawValleyElev(uj) }));
+
+export function getValleyBaseElev(u) {
+  let h = getRawValleyElev(u);
+  for (const f of valleyJunctionFlats) {
+    const d = Math.abs(u - f.uj);
+    if (d < 0.05) h = THREE.MathUtils.lerp(f.y, h, THREE.MathUtils.smoothstep(d, 0.016, 0.05));
+  }
+  return h;
+}
+
+export function getValleyBridgeAtU(u) {
+  for (let i = 0; i < VALLEY_BRIDGES.length; i++) {
+    const b = VALLEY_BRIDGES[i];
+    const diff = u - b.uCenter;
+    if (Math.abs(diff) <= b.uHalfSpan) {
+      const norm = diff / b.uHalfSpan;
+      const archY = 0.5 * (1 + Math.cos(norm * Math.PI)) * b.archHeight;
+      return { onBridge: true, bridgeId: `valley_${i}`, norm, archY };
+    }
+  }
+  return { onBridge: false, bridgeId: null, norm: 0, archY: 0 };
+}
+
+// =========================================================
+// DORPSSTRATEN (Downtown Pinewood, zie town-plan.js): rechte straten op dorpshoogte. Straten die op de meerweg
+// of de valleiweg uitkomen beginnen of eindigen op die weg en lopen daar vloeiend naar de hoogte van die weg.
+// =========================================================
+function nearestOnCurve(curve, x, z, u0, u1, filter) {
+  let best = { u: u0, d: Infinity };
+  for (let k = 0; k <= 1200; k++) {
+    const u = u0 + ((u1 - u0) * k) / 1200;
+    const p = curve.getPointAt(u);
+    if (filter && !filter(p)) continue;
+    const d = Math.abs(p.x - x);
+    if (d < best.d) best = { u, d, p };
+  }
+  return best;
+}
+function makeTownStreet(st) {
+  const ext = (id) => TOWN_STREETS.find((s) => s.id === id).hw;
+  let a;
+  let b;
+  let endY = null;
+  let startY = null;
+  if (st.axis === 'z') {
+    if (st.from === 'lake') {
+      const hit = nearestOnCurve(lakeCurve, st.x, 0, 0.35, 0.65, (p) => p.z > 40);
+      a = new THREE.Vector3(st.x, 0, hit.p.z);
+      startY = getLakeLoopBaseElev(hit.u);
+    } else {
+      a = new THREE.Vector3(st.x, 0, st.from);
+    }
+    if (st.to === 'valley') {
+      const u = st.id === 'lake_ave' ? U_VALLEY_LAKE_AVE : U_VALLEY_CEDAR;
+      const vp = valleyCurve.getPointAt(u);
+      b = new THREE.Vector3(st.x, 0, vp.z);
+      endY = getValleyBaseElev(u);
+    } else {
+      b = new THREE.Vector3(st.x, 0, st.to);
+    }
+  } else {
+    a = new THREE.Vector3(st.from, 0, st.z);
+    b = new THREE.Vector3(st.to, 0, st.z);
+  }
+  // hoeken (L-kruispunten): de straat loopt door tot de buitenrand van de dwarsstraat, zodat de hoek dicht is
+  if (st.id === 'main_st') b.x += ext('cedar_st');
+  if (st.id === 'elm_st') a.x -= ext('oak_st');
+  if (st.id === 'oak_st') b.z += ext('elm_st');
+  if (st.id === 'cedar_st') a.z -= ext('main_st');
+  const L = a.distanceTo(b);
+  const along = (u) => u * L;
+  const elevFn = (u) => {
+    let h = TOWN_ELEV;
+    if (startY !== null) h = THREE.MathUtils.lerp(startY, h, THREE.MathUtils.smoothstep(along(u), 4, 16));
+    if (endY !== null) {
+      const zNow = a.z + (b.z - a.z) * u;
+      h = THREE.MathUtils.lerp(TOWN_ELEV, endY, THREE.MathUtils.smoothstep(zNow, STREET_Z.elm + 6, b.z - 2));
+    }
+    return h;
+  };
+  return {
+    id: st.id,
+    name: st.name,
+    town: true,
+    curve: new THREE.LineCurve3(a, b),
+    halfWidth: st.hw,
+    samplesCount: Math.max(12, Math.round(L / 0.8)),
+    elevFn,
+    dashedCenter: false
+  };
+}
+export const townStreetDefs = TOWN_STREETS.map(makeTownStreet);
+
+export function sampleRoadCurve(id, curve, count, isClosed, halfWidth, elevFn, bridgeFn) {
+  const arr = [];
+  const maxIdx = isClosed ? count : count - 1;
+  for (let i = 0; i < count; i++) {
+    const u = i / maxIdx;
+    const pt = curve.getPointAt(u);
+    const tan = curve.getTangentAt(u);
+    const len2D = Math.hypot(tan.x, tan.z) || 1;
+    const tx = tan.x / len2D;
+    const tz = tan.z / len2D;
+    const nx = -tz;
+    const nz = tx;
+    const bInfo = bridgeFn ? bridgeFn(u) : { onBridge: false, bridgeId: null, norm: 0, archY: 0 };
+    const baseElev = elevFn(u);
+
+    arr.push({
+      roadId: id,
+      u,
+      x: pt.x,
+      y: baseElev + bInfo.archY,
+      z: pt.z,
+      baseElev,
+      halfWidth,
+      tx,
+      tz,
+      nx,
+      nz,
+      onBridge: bInfo.onBridge,
+      bridgeId: bInfo.bridgeId,
+      bridgeNorm: bInfo.norm
+    });
+  }
+  return arr;
+}
+
+export const lakeSamples = sampleRoadCurve('lake_loop', lakeCurve, 760, true, MAIN_HALF_WIDTH, getLakeLoopBaseElev, getLakeBridgeAtU);
+export const valleySamples = sampleRoadCurve('valley_road', valleyCurve, 560, false, MAIN_HALF_WIDTH, getValleyBaseElev, getValleyBridgeAtU);
+export const streetSampleSets = townStreetDefs.map((def) => ({
+  def,
+  samples: sampleRoadCurve(def.id, def.curve, def.samplesCount, false, def.halfWidth, def.elevFn, null)
+}));
+
 
 riverCurves.forEach((riv) => {
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -448,17 +567,20 @@ riverCurves.forEach((riv) => {
   riv.bbox = { minX, maxX, minZ, maxZ };
 });
 
-// Ruimtelijk raster met rivierpunten: alleen punten tot ~18m buiten de oever worden opgezocht.
+// Ruimtelijk raster met rivierpunten: alleen punten tot ~30m buiten de oever worden opgezocht (ruim genoeg voor de
+// ronde mondingen in terrain.js).
 // Verder weg geeft getDistToRivers een grote waarde terug (alle gebruikers kijken alleen dichtbij).
 const RIVER_CELL = 16;
-const RIVER_REACH = 18;
+const RIVER_REACH = 30;
 const riverGrid = new Map();
 const riverKey = (cx, cz) => (cx + 2048) * 4096 + (cz + 2048);
 const riverPts = [];
-riverCurves.forEach((riv) => {
-  riv.sampled.forEach((p) => {
+const riverPtInfo = []; // per punt: welke rivier en het volgende punt (voor afstand tot het lijnstuk)
+riverCurves.forEach((riv, ri) => {
+  riv.sampled.forEach((p, k) => {
     const idx = riverPts.length;
     riverPts.push(p);
+    riverPtInfo.push({ ri, next: k < riv.sampled.length - 1 ? idx + 1 : -1 });
     const reach = p.hw + RIVER_REACH;
     const c0x = Math.floor((p.x - reach) / RIVER_CELL);
     const c1x = Math.floor((p.x + reach) / RIVER_CELL);
@@ -487,6 +609,41 @@ export function getDistToRivers(x, z) {
   }
   // Geen ronde vijverkom meer: de beek loopt nu door (Pond Creek sluit aan op de zuidelijke beek)
   return minEffective;
+}
+
+// Rivieren met een vast dwarsprofiel (zie terrain.js): alle rivieren (de zuidelijke rivier, de Bear River, Meadow Brook
+// en Pond Creek), elk met hun eigen breedte
+export const PROFILED_RIVERS = [0, 1, 2, 3];
+const RIVER_EDGE = { d: 999, ri: -1, other: 999, hw: 0 };
+// Exacte afstand tot de oever (lijnstukken tussen de punten, breedte geïnterpoleerd) zodat de oeverlijn glad loopt
+// in plaats van golfjes per meetpunt; d < 0 is water. `ri` = de dichtstbijzijnde rivier, `other` = afstand tot
+// de oever van een rivier zonder vast profiel (bijv. de Bear River bij de samenvloeiing).
+export function getRiverEdge(x, z) {
+  RIVER_EDGE.d = 999;
+  RIVER_EDGE.ri = -1;
+  RIVER_EDGE.other = 999;
+  const bucket = riverGrid.get(riverKey(Math.floor(x / RIVER_CELL), Math.floor(z / RIVER_CELL)));
+  if (!bucket) return RIVER_EDGE;
+  for (let i = 0; i < bucket.length; i++) {
+    const ia = bucket[i];
+    const a = riverPts[ia];
+    const info = riverPtInfo[ia];
+    let d = Math.hypot(x - a.x, z - a.z) - a.hw;
+    let hwHere = a.hw;
+    if (info.next >= 0) {
+      const b = riverPts[info.next];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2));
+      const ds = Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t)) - (a.hw + (b.hw - a.hw) * t);
+      if (ds < d) { d = ds; hwHere = a.hw + (b.hw - a.hw) * t; }
+    }
+    if (PROFILED_RIVERS.includes(info.ri)) {
+      if (d < RIVER_EDGE.d) { RIVER_EDGE.d = d; RIVER_EDGE.ri = info.ri; RIVER_EDGE.hw = hwHere; }
+    } else if (d < RIVER_EDGE.other) RIVER_EDGE.other = d;
+  }
+  return RIVER_EDGE;
 }
 
 // =========================================================
@@ -595,15 +752,23 @@ function buildRoadProfile(curve, closed, opts = {}) {
         if (t < 0) continue;
         const uCenter = ((i + t) / N) % 1;
         if (bridges.some((b) => uDist(uCenter, b.uCenter) * L < 30)) continue;
-        const hw = r0.hw + (r1.hw - r0.hw) * 0.5;
+        const hw = r0.hw + (r1.hw - r0.hw) * t;
+        // de brug overspant het water langs de weg (schuine kruising = langer) plus de oever aan elke kant
+        const ax = p1.x - p0.x, az = p1.z - p0.z, bx = r1.x - r0.x, bz = r1.z - r0.z;
+        const sinA = Math.max(0.45, Math.abs(ax * bz - az * bx) / ((Math.hypot(ax, az) * Math.hypot(bx, bz)) || 1));
+        const waterHalf = hw / sinA;
         if (hw > 16) {
           // Brede rivier: de iconische rode hangbrug, hoog boven het water
-          const halfM = hw + 12;
+          // hangbrug (landmark): de torens staan op de oever, SUSPENSION_TOWER_BANK voorbij de waterlijn, zodat al
+          // het water onder de hoofdoverspanning ligt; aan elke kant een zijoverspanning van SUSPENSION_SIDE x de
+          // hoofdoverspanning over het land naar het landhoofd (gangbare verhouding 0,25-0,5)
+          const mainHalf = waterHalf + SUSPENSION_TOWER_BANK;
+          const halfM = mainHalf * (1 + 2 * SUSPENSION_SIDE);
           const deckY = Math.max(5.2, cur[wrap(Math.round(uCenter * N))]);
           applyFlat(uCenter, deckY, halfM, halfM * 2.2);
-          bridges.push({ uCenter, uHalfSpan: halfM / L, archHeight: 2.6, type: 'suspension' });
+          bridges.push({ uCenter, uHalfSpan: halfM / L, archHeight: 2.6, type: 'suspension', towerFrac: (halfM - mainHalf) / (2 * halfM), towerHeight: 1.35 + (2 * mainHalf) / SUSPENSION_SAG });
         } else {
-          const halfM = hw + 10;
+          const halfM = waterHalf + BRIDGE_BANK;
           // Dek iets boven de oever houden (max 4.2m) met een lange, rustige aanloop i.p.v. een steile duik
           const deckY = THREE.MathUtils.clamp(cur[wrap(Math.round(uCenter * N))], 1.45, 4.2);
           applyFlat(uCenter, deckY, halfM, halfM + 48);
@@ -915,17 +1080,13 @@ export function findNearestRoadAnywhere(x, z) {
 }
 
 export const INTERSECTIONS = [
-  { x: jEastPt.x, z: jEastPt.z, y: jEastY, r: 7.8 },
-  { x: jWestPt.x, z: jWestPt.z, y: jWestY, r: 7.8 },
-  { x: -28, z: 80, y: TOWN_ELEV, r: 7.0 },
-  { x: 0, z: 80, y: TOWN_ELEV, r: 7.0 },
-  { x: 28, z: 80, y: TOWN_ELEV, r: 7.0 },
-  { x: -28, z: OAK_ST_Z, y: TOWN_ELEV, r: 6.6 },
-  { x: 0, z: OAK_ST_Z, y: TOWN_ELEV, r: 7.0 },
-  { x: 28, z: OAK_ST_Z, y: TOWN_ELEV, r: 6.6 },
-  { x: valleySouthHitPt.x, z: valleySouthHitPt.z, y: valleySouthHitY, r: 7.6 },
-  // De doorgetrokken dorpslanen sluiten aan op de valleiweg
-  ...townStreetDefs.filter((d) => d.valleyEnd).map((d) => ({ x: d.valleyEnd.x, z: d.valleyEnd.z, y: d.valleyEnd.y, r: 7.0 })),
+  { x: jEastPt.x, z: jEastPt.z, y: jEastYFn(), r: 7.8 },
+  { x: jWestPt.x, z: jWestPt.z, y: jWestYFn(), r: 7.8 },
+  // Dorpsstraten: aansluitingen op de meerweg en de valleiweg
+  ...townStreetDefs.filter((d) => d.elevFn(0) !== TOWN_ELEV || d.curve.v1.z < 90).map((d) => ({ x: d.curve.v1.x, z: d.curve.v1.z, y: d.elevFn(0), r: 7.0 })),
+  ...townStreetDefs.filter((d) => Math.abs(d.elevFn(1) - TOWN_ELEV) > 0.01).map((d) => ({ x: d.curve.v2.x, z: d.curve.v2.z, y: d.elevFn(1), r: 7.0 })),
+  // Kruispunten in het dorp zelf (eigen bestrating: geen asfaltschijf, zie road-meshes.js)
+  ...TOWN_JUNCTIONS.map((j) => ({ x: j.x, z: j.z, y: TOWN_ELEV, r: 5.2, town: true })),
   // Nieuwe T-splitsingen van de verbindingswegen en de spiraalweg
   ...connectorRoads.flatMap((c) => [
     { x: c.host.x, z: c.host.z, y: c.host.y, r: 7.8 },

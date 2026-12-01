@@ -297,12 +297,12 @@ export function createGemeentehuis__build() {
   return g;
 }
 
-export function buildChristmasTownCenterpiece() {
+export function buildChristmasTownCenterpiece(groundY = null) {
   // De grote dorpsspar staat op het groen tussen het stadje en het meer.
   // Het hele jaar een flinke spar; in de winter met ballen, slinger, ster en cadeaus.
   const treeX = XMAS_TREE_POS.x;
   const treeZ = XMAS_TREE_POS.z;
-  const baseY = getTerrainHeight(treeX, treeZ) - 0.05;
+  const baseY = groundY ?? getTerrainHeight(treeX, treeZ) - 0.05;
 
   const treeGroup = new THREE.Group();
   treeGroup.position.set(treeX, baseY, treeZ);
@@ -474,7 +474,7 @@ export function getShopSignTexture(cfg) {
   if (shopSignTexCache.has(key)) return shopSignTexCache.get(key);
   const canvas = document.createElement('canvas');
   const H = 96;
-  const W = Math.max(192, Math.min(1024, Math.round(H * aspect)));
+  const W = Math.max(192, Math.min(1536, Math.round(H * aspect)));
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -501,9 +501,14 @@ export function createNamedShop__build(type, width, height, depth) {
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.72, 0.5), new THREE.MeshBasicMaterial({ map: getShopSignTexture({ ...cfg, aspect: (width * 0.72) / 0.5 }), ...SIGN_MAT_OPTS }));
   sign.position.set(0, height - 0.55, depth * 0.5 + 0.23);
   g.add(sign);
-  const front = depth * 0.5;
-  const sideX = width * 0.5 - 0.25;
+  addShopDetail(g, type, width, height, depth * 0.5);
+  return g;
+}
 
+// Het typische detail van een winkel (uithangbord, kapperspaal, ijshoorntje op het dak, ...). front: z van de
+// voorgevel; height: bovenkant van de gevel.
+export function addShopDetail(g, type, width, height, front) {
+  const sideX = width * 0.5 - 0.25;
   if (type === 'bakery') {
     const pretzel = createOutlinedMesh(new THREE.TorusKnotGeometry(0.28, 0.08, 40, 6, 2, 3), makeToonMat(0xc98a3a), 0.02, false);
     addHangingSign(g, sideX, 3.4, front, pretzel);
@@ -758,172 +763,8 @@ export function placeApartment(x, z, rotY, width, floors, depth, wallHex, trimHe
   addRoofStringLights(apt, apt.userData.lightSpecs.width, apt.userData.lightSpecs.yPos, apt.userData.lightSpecs.zFront);
 }
 
-// =========================================================
-// OPBOUW CENTRUM VAN PINEWOOD
-// =========================================================
-export function buildPinewoodTown() {
-  const sidewalkTopY = TOWN_ELEV + 0.14;
-  const SW = 2.0;
+// Het centrum zelf wordt opgebouwd in places/downtown.js (stratenplan in world/town-plan.js).
 
-  createSeamlessBlockBase(-23.95, -4.05, 84.75, 107.95, SW, courtyardPaverMat);
-  placeCornerLamps(-23.95, -4.05, 84.75, 107.95, 1.0);
-
-  [
-    { x: -19.9625, h: 6.2, type: 'bakery' },
-    { x: -15.9875, h: 5.3, type: 'books' },
-    { x: -12.0125, h: 6.8, type: 'pharmacy' },
-    { x: -8.0375,  h: 5.7, type: 'hardware' }
-  ].forEach((s) => placeNamedShop(s.x, 89.85, Math.PI, s.type, 3.975, s.h, 6.2));
-
-  placeNamedShop(-8.75, 94.8, Math.PI / 2, 'cafe', 3.7, 5.4, 5.4);
-  placeShopHelper(-8.75, 98.5, Math.PI / 2, 3.7, 5.9, 5.4, 0xb85242, 0xfff3de, 0x6b281e);
-
-  placeNamedShop(-19.25, 94.8, -Math.PI / 2, 'florist', 3.7, 5.6, 5.4);
-  placeShopHelper(-19.25, 98.5, -Math.PI / 2, 3.7, 5.1, 5.4, 0xc98b63, 0x2d6e3e, 0x6e4429);
-
-  const swOakHouses = [
-    { x: -19.9625, c: 0x9ab06a, alt: false },
-    { x: -15.9875, c: 0xd8a948, alt: true },
-    { x: -12.0125, c: 0xb84a39, alt: false },
-    { x: -8.0375,  c: 0x6792ab, alt: true }
-  ];
-  swOakHouses.forEach((h) => placeRowHouseHelper(h.x, 102.725, 0, 3.975, 4.4, 4.75, h.c, h.alt));
-
-  createSeamlessBlockBase(4.05, 23.95, 84.75, 107.95, SW, plazaTileMat);
-  placeCornerLamps(4.05, 23.95, 84.75, 107.95, 1.0);
-
-  const fountain = createFountain();
-  fountain.position.set(14.0, sidewalkTopY, 92.6);
-  scene.add(fountain);
-  hardColliders.push({ x: 14.0, z: 92.6, r: 2.55 });
-
-  [
-    [14.0, 88.7, 0],
-    [14.0, 96.5, Math.PI],
-    [9.4,  91.2, Math.PI / 2],
-    [9.4,  94.0, Math.PI / 2],
-    [18.6, 91.2, -Math.PI / 2],
-    [18.6, 94.0, -Math.PI / 2]
-  ].forEach(([bx, bz, rot]) => createBench(bx, bz, rot));
-
-  [
-    [7.4,  88.4],
-    [20.6, 88.4],
-    [7.4,  93.2],
-    [20.6, 93.2]
-  ].forEach(([tx, tz]) => {
-    const pTree = createPlazaGrateTree();
-    pTree.position.set(tx, sidewalkTopY, tz);
-    scene.add(pTree);
-    hardColliders.push({ x: tx, z: tz, r: 0.65 });
-  });
-
-  const townHall = createGemeentehuis();
-  townHall.position.set(14.0, sidewalkTopY, 103.0);
-  townHall.rotation.y = Math.PI;
-  scene.add(townHall);
-  [7.6, 10.8, 14.0, 17.2, 20.4].forEach((hx) => hardColliders.push({ x: hx, z: 103.0, r: 2.9 }));
-  addRoofStringLights(townHall, townHall.userData.lightSpecs.width, townHall.userData.lightSpecs.yPos, townHall.userData.lightSpecs.zFront);
-
-  createSeamlessBlockBase(-23.95, -4.05, 116.05, 134.85, SW, courtyardPaverMat);
-  placeCornerLamps(-23.95, -4.05, 116.05, 134.85, 1.0);
-
-  [
-    { x: -19.9625, h: 5.5, type: 'barber' },
-    { x: -15.9875, h: 6.3, type: 'icecream' },
-    { x: -12.0125, h: 5.2, type: 'post' },
-    { x: -8.0375,  h: 6.0, type: 'bank' }
-  ].forEach((s) => placeNamedShop(s.x, 121.05, Math.PI, s.type, 3.975, s.h, 6.0));
-
-  placeRowHouseHelper(-18.6, 126.4, -Math.PI / 2, 4.3, 4.5, 5.0, 0xe6a147, false);
-  placeRowHouseHelper(-18.6, 130.7, -Math.PI / 2, 4.3, 4.2, 5.0, 0x84a876, true);
-
-  placeRowHouseHelper(-9.4, 126.4, Math.PI / 2, 4.3, 4.3, 5.0, 0x5b83a1, true);
-  placeRowHouseHelper(-9.4, 130.7, Math.PI / 2, 4.3, 4.6, 5.0, 0xd66853, false);
-
-  createSeamlessBlockBase(4.05, 23.95, 116.05, 134.85, SW, courtyardPaverMat);
-  placeCornerLamps(4.05, 23.95, 116.05, 134.85, 1.0);
-
-  placeNamedShop(8.0375,  121.05, Math.PI, 'toys', 3.975, 6.4, 6.0);
-  placeNamedShop(12.0125, 121.05, Math.PI, 'music', 3.975, 5.6, 6.0);
-  placeRowHouseHelper(15.9875, 121.4, Math.PI, 3.975, 4.7, 5.0, 0xe3b857, false);
-  placeRowHouseHelper(19.9625, 121.4, Math.PI, 3.975, 4.4, 5.0, 0x7a9e7e, true);
-
-  placeRowHouseHelper(9.4, 126.4, -Math.PI / 2, 4.3, 4.4, 5.0, 0xc9966b, false);
-  placeRowHouseHelper(9.4, 130.7, -Math.PI / 2, 4.3, 4.6, 5.0, 0x9ab06a, true);
-
-  placeRowHouseHelper(18.6, 126.4, Math.PI / 2, 4.3, 4.5, 5.0, 0xb84a39, true);
-  placeRowHouseHelper(18.6, 130.7, Math.PI / 2, 4.3, 4.2, 5.0, 0x5b83a1, false);
-
-  createSeamlessBlockBase(-42.6, -32.05, 84.75, 116.1, SW, courtyardPaverMat);
-  placeCornerLamps(-42.6, -32.05, 84.75, 116.1, 1.0);
-
-  placeNamedShop(-37.05, 89.05,  Math.PI / 2, 'grocery', 4.6, 5.8, 6.0);
-  placeNamedShop(-37.05, 93.65,  Math.PI / 2, 'laundry', 4.6, 5.2, 6.0);
-  placeRowHouseHelper(-37.4, 98.2,  Math.PI / 2, 4.5, 4.4, 5.0, 0xe3b857, false);
-  // Pleintje als adempauze in de rij
-  createPocketPark(-37.4, 102.7, Math.PI / 2);
-  placeApartment(-37.3, 108.4, Math.PI / 2, 6.8, 3, 7.2, 0xb5654a, 0xe8dcc8, true);
-  placeRowHouseHelper(-37.4, 113.9, Math.PI / 2, 3.6, 4.2, 5.0, 0x84a876, false);
-
-  createSeamlessBlockBase(32.05, 42.6, 84.75, 116.1, SW, courtyardPaverMat);
-  placeCornerLamps(32.05, 42.6, 84.75, 116.1, 1.0);
-
-  placeShopHelper(37.05, 89.05,  -Math.PI / 2, 4.6, 6.0, 6.0, 0x4d728f, 0xd95d30, 0x293f52);
-  placeShopHelper(37.05, 93.65,  -Math.PI / 2, 4.6, 5.3, 6.0, 0xd49a45, 0xfff3de, 0x73501c);
-  createPocketPark(37.4, 98.2, -Math.PI / 2);
-  placeRowHouseHelper(37.4, 102.7, -Math.PI / 2, 4.5, 4.3, 5.0, 0xc9966b, false);
-  placeApartment(37.3, 108.4, -Math.PI / 2, 6.8, 2, 7.2, 0x6b8aa6, 0xf2ece0, false, { roof: 'gable', roofHex: 0x3d4b5c });
-  placeRowHouseHelper(37.4, 113.9, -Math.PI / 2, 3.6, 4.4, 5.0, 0xe3b857, true);
-
-  // ---- Twee nieuwe blokken ten zuiden van Oak Street, langs de doorgetrokken lanen ----
-  createSeamlessBlockBase(-44.0, -32.05, 116.05, 134.85, SW, courtyardPaverMat);
-  placeCornerLamps(-44.0, -32.05, 116.05, 134.85, 1.0);
-  placeApartment(-37.8, 120.05, Math.PI / 2, 6.5, 2, 7.0, 0xe3cfa8, 0x7a5a3a, false, { roof: 'gable', roofHex: 0x8a3a2a, noBalconies: true });
-  placeRowHouseHelper(-37.4, 125.4, Math.PI / 2, 4.2, 4.5, 5.0, 0xd66853, false);
-  placeApartment(-37.8, 130.85, Math.PI / 2, 6.5, 3, 7.0, 0x9a5a44, 0xe8dcc8, true);
-
-  createSeamlessBlockBase(32.05, 44.0, 116.05, 134.85, SW, courtyardPaverMat);
-  placeCornerLamps(32.05, 44.0, 116.05, 134.85, 1.0);
-  placeApartment(37.8, 120.0, -Math.PI / 2, 6.6, 3, 7.0, 0x7a9e7e, 0xf2ece0, true, { bays: true, noBalconies: true });
-  placeNamedShop(37.6, 125.7, -Math.PI / 2, 'pizza', 4.4, 5.4, 6.0);
-  placeRowHouseHelper(37.8, 130.0, -Math.PI / 2, 3.8, 4.4, 5.0, 0x5b83a1, true);
-
-  [
-    [-14.0, 85.95],
-    [10.5,  85.95],
-    [-14.0, 107.0],
-    [19.5,  107.0],
-    [-14.0, 117.0],
-    [14.0,  117.0],
-    [-5.0,  96.5],
-    [5.0,   96.5],
-    [-33.0, 100.5],
-    [33.0,  100.5],
-    [-33.0, 126.0],
-    [33.0,  125.5]
-  ].forEach(([hx, hz]) => createSmashableHydrant(hx, hz));
-
-  [
-    [-18.0, 86.05],
-    [-10.0, 86.05],
-    [11.8,  86.05],
-    [16.2,  86.05],
-    [-23.0, 96.5],
-    [23.0,  96.5],
-    [-10.0, 107.0],
-    [-10.0, 117.0],
-    [10.0,  117.0],
-    [-5.0,  125.0],
-    [-33.0, 91.5],
-    [33.0,  109.5],
-    [-33.0, 118.5],
-    [33.0,  133.5]
-  ].forEach(([tx, tz]) => createTrashBin(tx, tz));
-
-  buildChristmasTownCenterpiece();
-}
-buildPinewoodTown();
 
 // =========================================================
 // Kaart: gebouwen krijgen hun soort mee (zie map-tags.js)

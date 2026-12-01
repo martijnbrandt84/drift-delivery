@@ -1,0 +1,116 @@
+// Downtown Pinewood: het stratenplan (world/town-plan.js) en de inrichting houden zich aan de regels.
+// - blokken sluiten precies aan op de stoeprand (rand van het asfalt) en overlappen elkaar en de straten niet
+// - stoepen lopen rond elk blok door (elk blok heeft aan elke straatkant stoep)
+// - gebouwen staan op hun kavel (binnen de stoep), nooit op de stoep of de straat
+// - lantaarns staan op de stoep, nooit op het asfalt, niet te dicht op elkaar, en elk blok heeft er op elke hoek één
+// - de stoep ligt op PAVE_Y en je rijdt er overal op die hoogte
+import { loadGame, mod, check, done } from '../headless.mjs';
+
+await loadGame();
+const TP = await mod('town-plan');
+const R = await mod('roads');
+const DS = await mod('drive-surface');
+const D = await mod('demolition');
+const DT = await mod('downtown');
+
+const streets = TP.TOWN_STREETS;
+const onStreet = (x, z, pad = 0) => streets.some((s) => {
+  const def = R.townStreetDefs.find((d) => d.id === s.id);
+  const a = def.curve.v1;
+  const b = def.curve.v2;
+  if (s.axis === 'z') return Math.abs(x - s.x) < s.hw - pad && z > Math.min(a.z, b.z) && z < Math.max(a.z, b.z);
+  return Math.abs(z - s.z) < s.hw - pad && x > Math.min(a.x, b.x) && x < Math.max(a.x, b.x);
+});
+
+// 1. blokken raken het asfalt niet en elkaar niet (op een rooster binnen elk blok)
+let blockOnStreet = 0;
+let blockOverlap = 0;
+for (const b of TP.TOWN_BLOCKS) {
+  const xs = b.poly.map((p) => p[0]);
+  const zs = b.poly.map((p) => p[1]);
+  for (let x = Math.min(...xs) + 0.05; x < Math.max(...xs); x += 0.5) {
+    for (let z = Math.min(...zs) + 0.05; z < Math.max(...zs); z += 0.5) {
+      if (!TP.pointInPoly(x, z, b.poly)) continue;
+      if (onStreet(x, z, 0.06)) blockOnStreet++;
+      if (TP.TOWN_BLOCKS.some((o) => o !== b && TP.pointInPoly(x, z, o.poly))) blockOverlap++;
+    }
+  }
+}
+check(blockOnStreet === 0 && blockOverlap === 0, `blokken naast het asfalt en los van elkaar (op straat ${blockOnStreet}, overlap ${blockOverlap})`);
+
+// 2. blokranden langs een straat liggen precies op de stoeprand (geen gras- of asfaltstrook ertussen)
+let gaps = 0;
+let edgesChecked = 0;
+for (const b of TP.TOWN_BLOCKS) {
+  b.poly.forEach((p, i) => {
+    const q = b.poly[(i + 1) % b.poly.length];
+    if (p[0] !== q[0] && p[1] !== q[1]) return; // schuine rand (bioscoop)
+    const mx = (p[0] + q[0]) / 2;
+    const mz = (p[1] + q[1]) / 2;
+    const vertical = p[0] === q[0];
+    // de straat die evenwijdig aan deze rand loopt en binnen 10 m ligt
+    const s = streets.find((st) => (vertical ? st.axis === 'z' && Math.abs(Math.abs(st.x - mx) - st.hw) < 6 : st.axis === 'x' && Math.abs(Math.abs(st.z - mz) - st.hw) < 6) && onStreet(vertical ? st.x : mx, vertical ? mz : st.z));
+    if (!s) return;
+    edgesChecked++;
+    const dist = vertical ? Math.abs(s.x - mx) : Math.abs(s.z - mz);
+    if (dist - s.hw > 2) { edgesChecked--; return; } // binnenrand van een stoepstrook (de straat ligt aan de overkant)
+    if (Math.abs(dist - s.hw) > 0.01) gaps++;
+  });
+}
+check(gaps === 0 && edgesChecked >= 16, `blokranden op de stoeprand (${edgesChecked} randen, afwijkend ${gaps})`);
+
+// 3. rijhoogte: overal op een blok PAVE_Y
+let wrongH = 0;
+for (const b of TP.TOWN_BLOCKS) {
+  const L = DT.insetPoly(b.poly, 0.6);
+  L.forEach(([x, z]) => {
+    const h = DS.getDriveHeightAndWaterState(x, z).height;
+    if (Math.abs(h - TP.PAVE_Y) > 0.05) wrongH++;
+  });
+}
+check(wrongH === 0, `stoep en kavels op stoephoogte (afwijkend ${wrongH})`);
+
+// 4. gebouwen (botsranden in het dorp) op de kavels: niet op de stoep of de straat
+let buildingOut = 0;
+const inLot = (x, z) => TP.TOWN_BLOCKS.some((b) => TP.pointInPoly(x, z, DT.insetPoly(b.poly, TP.WALK - 0.05)));
+for (const c of D.hardColliders) {
+  if (c.r < 2.5) continue; // alleen gebouwen (palen, bomen en hekken zijn klein)
+  if (!TP.townBlockAt(c.x, c.z)) continue;
+  if (!inLot(c.x, c.z) || onStreet(c.x, c.z, -c.r * 0.3)) buildingOut++;
+}
+check(buildingOut === 0, `gebouwen op hun kavel (buiten de kavel ${buildingOut})`);
+
+// 5. lantaarns op de stoep: niet op het asfalt, niet te dicht op elkaar, op elke hoek van elk blok
+const lamps = D.destructibles.filter((d) => d.label === 'Street lamp' && TP.townBlockAt(d.x, d.z));
+let lampOnRoad = 0;
+let lampClose = 0;
+lamps.forEach((l, i) => {
+  if (onStreet(l.x, l.z, -0.3)) lampOnRoad++;
+  if (lamps.some((o, j) => j !== i && Math.hypot(o.x - l.x, o.z - l.z) < 2.0)) lampClose++;
+});
+let cornersWithout = 0;
+for (const b of TP.TOWN_BLOCKS) {
+  if (b.kind === 'walk') continue; // stoep langs het park: lantaarns alleen langs de straatkant
+  b.poly.forEach(([x, z]) => {
+    if (!lamps.some((l) => Math.hypot(l.x - x, l.z - z) < 2.0)) cornersWithout++;
+  });
+}
+check(lamps.length >= 36 && !lampOnRoad && !lampClose && cornersWithout <= 2, `lantaarns: ${lamps.length}, op asfalt ${lampOnRoad}, te dicht ${lampClose}, hoeken zonder ${cornersWithout}`);
+
+// 6. variatieregel in de gevelrijen: buren verschillen in kleur en kop
+let same = 0;
+let pairs = 0;
+for (const row of DT.facadeRows) {
+  for (let i = 1; i < row.looks.length; i++) {
+    const a = row.looks[i - 1];
+    const b = row.looks[i];
+    pairs++;
+    if (a.wall === b.wall || a.top === b.top) same++;
+  }
+}
+check(pairs >= 12 && same === 0, `variatie in de gevelrijen: ${pairs} buren, te gelijk in kleur of kop ${same}`);
+// 7. uniformiteit: in elke rij van fillLot dezelfde gevelhoogte (binnen 0,5 m)
+const ragged = DT.facadeRows.filter((r) => r.uniform && Math.max(...r.looks.map((l) => l.h)) - Math.min(...r.looks.map((l) => l.h)) > 0.5).length;
+check(ragged === 0, `gelijke gevelhoogte per rij (rijen met verschil: ${ragged})`);
+
+done();

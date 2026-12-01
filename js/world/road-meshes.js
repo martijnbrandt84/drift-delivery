@@ -207,7 +207,9 @@ junctionInfo.forEach((j) => {
   });
 });
 
-function renderRoadSampleRuns(sampleArray, isClosed, halfW, showYellowCenter = true) {
+// town: dorpsstraat (Downtown): geen witte zijlijnen (de stoeprand is de rand) en een doorgetrokken dubbele gele
+// middenstreep die bij de kruispunten stopt
+function renderRoadSampleRuns(sampleArray, isClosed, halfW, showYellowCenter = true, town = false) {
   const runs = [];
   let currentRun = [];
   const total = sampleArray.length;
@@ -259,7 +261,7 @@ function renderRoadSampleRuns(sampleArray, isClosed, halfW, showYellowCenter = t
   if (isClosed) all.push(0);
 
   // Linker- en rechterzijlijn apart, zodat bij een T-splitsing alleen de kant van de zijweg onderbroken wordt
-  [-halfW + 0.58, halfW - 0.58].forEach((sideOff) => {
+  (town ? [] : [-halfW + 0.58, halfW - 0.58]).forEach((sideOff) => {
     let sub = [];
     const flush = () => {
       if (sub.length >= 2) allWhiteLineGeos.push(createUpwardStripGeometry(sampleArray, sub, 0.18, 0.105, sideOff).toNonIndexed());
@@ -273,7 +275,23 @@ function renderRoadSampleRuns(sampleArray, isClosed, halfW, showYellowCenter = t
     flush();
   });
 
-  if (showYellowCenter) {
+  if (town) {
+    [-0.2, 0.2].forEach((centerOff) => {
+      let sub = [];
+      const flush = () => {
+        if (sub.length >= 2) {
+          allDashOutlineGeos.push(createUpwardStripGeometry(sampleArray, sub, 0.17, 0.102, centerOff).toNonIndexed());
+          allYellowDashGeos.push(createUpwardStripGeometry(sampleArray, sub, 0.12, 0.112, centerOff).toNonIndexed());
+        }
+        sub = [];
+      };
+      for (let k = 0; k < all.length; k++) {
+        if (!markingAllowed(sampleArray[all[k]], 'center')) flush();
+        else sub.push(all[k]);
+      }
+      flush();
+    });
+  } else if (showYellowCenter) {
     for (let k = 2; k < all.length - 3; k += 4) {
       const sMid = sampleArray[all[k + 1]];
       if (!markingAllowed(sMid, 'center')) continue;
@@ -296,10 +314,11 @@ function gravelMatFor(color) {
 function buildCompleteRoadSystem() {
   renderRoadSampleRuns(lakeSamples, true, MAIN_HALF_WIDTH, true);
   renderRoadSampleRuns(valleySamples, false, MAIN_HALF_WIDTH, true);
-  streetSampleSets.forEach((st) => renderRoadSampleRuns(st.samples, false, st.def.halfWidth, st.def.dashedCenter));
+  streetSampleSets.forEach((st) => renderRoadSampleRuns(st.samples, false, st.def.halfWidth, true));
   outerRoadDefs.forEach((def) => renderRoadSampleRuns(def.samples, def.isClosed, MAIN_HALF_WIDTH, true));
 
   INTERSECTIONS.forEach((inter, ii) => {
+    if (inter.town) return; // kruispunten in het dorp: de straten overlappen elkaar (geen ronde asfaltschijf)
     // Bij een T-splitsing blijft de asfaltschijf binnen de hoofdweg (geen ronde vlek over de berm)
     const isT = junctionInfo[ii].kind === 't';
     const radius = isT ? junctionInfo[ii].through.halfWidth - 0.15 : inter.r * 0.78;
@@ -853,7 +872,8 @@ function buildSuspensionBridge(curve, isClosed, uCenter, uHalfSpan, elevFn, brid
     }
   }
 
-  const tA = Math.round(numSegs * 0.25);
+  // torens op towerFrac van de lengte (roads.js: op de oever, net voorbij de waterlijn)
+  const tA = Math.max(2, Math.round(numSegs * (opts.towerFrac ?? 0.25)));
   const tB = numSegs - tA;
   const towerIndices = [tA, tB];
   const towerHeight = opts.towerHeight ?? 9.0;
@@ -956,7 +976,8 @@ outerRoadDefs.forEach((def) => {
       const spanM = b.uHalfSpan * 2 * def.curve.getLength();
       buildSuspensionBridge(def.curve, def.isClosed, b.uCenter, b.uHalfSpan, def.elevFn, def.bridgeFn, {
         numSegs: Math.max(24, Math.round(spanM / 2.6 / 2) * 2),
-        towerHeight: 13.5
+        towerHeight: b.towerHeight ?? 13.5,
+        towerFrac: b.towerFrac
       });
     } else {
       buildSingleBridgeFromCurve(def.curve, def.isClosed, b.uCenter, b.uHalfSpan, def.elevFn, def.bridgeFn, MAIN_HALF_WIDTH);

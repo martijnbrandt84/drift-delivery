@@ -4,6 +4,7 @@ import {
   pineSnowCapObjects, deciduousFoliageObjects
 } from '../core/scene-setup.js';
 import { TOWN_BOUNDS, TOWN_ELEV, getClosestNetworkRoad } from './roads.js';
+import { TOWN_PARK_ZONES } from './town-plan.js';
 import { driveways, ruralLots, getDistToRivers } from './water-lots.js';
 import { hardColliders, registerDestructible, destructibles, markLastPlanted } from '../physics/demolition.js';
 import { getTerrainHeight, getLocalSlope } from './terrain.js';
@@ -165,7 +166,9 @@ export function createShrubFast(baseScale = 1) {
 }
 
 export function isInsideTownFootprint(x, z, pad = 0) {
-  return x > TOWN_BOUNDS.minX - pad && x < TOWN_BOUNDS.maxX + pad && z > TOWN_BOUNDS.minZ - pad && z < TOWN_BOUNDS.maxZ + pad;
+  if (x > TOWN_BOUNDS.minX - pad && x < TOWN_BOUNDS.maxX + pad && z > TOWN_BOUNDS.minZ - pad && z < TOWN_BOUNDS.maxZ + pad) return true;
+  // ingerichte parken van het dorp (Lake Park, Elm Green)
+  return TOWN_PARK_ZONES.some((p) => x > p.minX - pad && x < p.maxX + pad && z > p.minZ - pad && z < p.maxZ + pad);
 }
 
 export function isNearAnyDriveway(x, z, margin = 2.5) {
@@ -203,13 +206,6 @@ export function isNearAnyRuralLot(x, z, radius = 9.2) {
   return false;
 }
 
-[-14.5, 14.5, -21.5, 21.5].forEach((tx) => {
-  const townTree = createDeciduousTreeFast(0.88);
-  const y = TOWN_ELEV + 0.14;
-  townTree.position.set(tx, y, 96.2);
-  scene.add(townTree);
-  registerDestructible(townTree, tx, y, 96.2, 0.85, 'tree', 20, 'Village tree');
-});
 
 // Enkele dichtere bosplekken verspreid over het landschap
 const denseGroveCenters = [

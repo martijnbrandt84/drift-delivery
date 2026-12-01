@@ -14,8 +14,8 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
   (welkomstbord, "Goodbye Pinewood"). Titel, menu en laadscherm zeggen Pinewood Island.
 - Feedback komt in rondes (checklijstjes). Werk elk punt af, test, laat beelden zien en meld per punt kort wat er
   gedaan is en waarom.
-- **Testen**: elke wijziging headless controleren met `npm test` in `tools/` (zie ARCHITECTURE.md), plus gerichte
-  metingen. Visuele wijzigingen laten zien met een voor/na-beeld.
+- **Testen**: tijdens een ronde alleen de tests die bij de wijziging horen (`node run-all.mjs <naam>` in `tools/`,
+  zie ARCHITECTURE.md) plus gerichte metingen; de volledige suite (`npm test`) één keer vóór "commit en push". Visuele wijzigingen laten zien met een voor/na-beeld.
 - **Alleen committen en pushen als de eigenaar daarom vraagt** ("commit en push"); een akkoord geldt alleen voor
   wat op dat moment klaarstaat. Branch `main`. Regeleinden van bestaande bestanden behouden.
 - De dev-server (127.0.0.1:8765) niet zelf (her)starten.
@@ -81,6 +81,62 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
   bord, namen minstens 0,14 m hoog, niets voor de tekst. Te lang: over meer regels, of het bord (geen wegwijzer)
   groter, of de tekst korter. Regels in
   ARCHITECTURE.md, bewaakt door de bordtest.
+
+## Downtown Pinewood
+
+- **Stratenplan** (`world/town-plan.js`): Main Street (z 110) en Elm Street (z 142) dwars, van Oak Street tot Cedar
+  Street; Oak en Maple Street van de meerweg tot Elm Street, Lake Avenue en Cedar Street naar de valleiweg. Geen
+  straat langs de rivier. Zebrapaden alleen op de as van het plein (over de meerweg naar de pier en over Main Street).
+- **De westkant aan de rivier**: de rivier (Meadow Brook en Pond Creek, van de zee tot de Bear River) houdt zijn
+  eigen loop (niet extra laten slingeren; afgewezen), met rustige natuurlijke variatie: ±15% in breedte en hooguit
+  een paar meter in ligging, over lange stukken (geen toeval, geen rafels). Bruggen overspannen het water plus ~2,5 m
+  aan elke kant (pijlers in het water, landhoofden op de oever, alle bogen zichtbaar; de oever niet afgraven om bogen
+  vrij te maken, dan is de brug te lang); de lengte volgt altijd uit de plaatselijke breedte van de rivier. De rode hangbrug is een landmark en werkt
+  anders: torens op de oever net voorbij de waterlijn (al het water onder de hoofdoverspanning), zijoverspanningen
+  ~0,3 x de hoofdoverspanning over het land (nu ~78 m); niet inkorten tot de stenen-brugregel. De torens zijn
+  bewust hoog: 15 m boven het dek (kabel die ~0,29 van de hoofdoverspanning doorhangt), gekozen na vergelijking in het
+  spel; 10-11 m was minder mooi, 17-20 m te hoog. Rivieren waaieren bij zee uit als een trompet, met
+  ronde hoeken waar de oever het strand raakt (geen scherpe punten). Een gladde
+  waterlijn; door hoger land mag de oever steiler oplopen (een verhoogde oever is goed), maar zonder trede verder van
+  het water; geen ondergelopen plekken; alleen bij de monding en de Bear River loopt hij uit. De oever is groen en groeit
+  natuurlijk (wild bos en struiken, geen pad langs het water). Op de westrand een oud loftgebouw aan de meerweg en drie oude winkelpanden; Mill Plaza in het verlengde van
+  Main Street en zo breed als Main Street (het raster blijft symmetrisch), tussen die winkels en de brouwerij in
+  de oude fabriek: een fontein op de as, links en rechts twee bomen in een rij, bankjes, een terras met parasols voor
+  de koffiezaak en een bloembak aan de rivierkant; geen lichtslingers. Achter de brouwerij een moderner kantoor
+  (nieuwbouw in baksteen) aan Oak Street: oud en nieuw gemengd. Panden in een blok sluiten op elkaar aan (geen
+  kieren). Elm park is natuurlijk: bomen en struiken in onregelmatige groepjes, één slingerend pad dat haaks op de
+  stoep aansluit, ruim van een stoephoek (nooit langs of over een stoep). Daarachter Elm park tot de valleiweg, met één pad van de
+  brouwerij naar Lake Avenue en het elandbeeld op een rond pleintje ten zuidwesten van het pad.
+- **Straten even breed als op de rest van het eiland** (9,6 m, 2 x 4,8 m) met dezelfde markering (witte kantlijn,
+  gestreepte gele middenlijn); het voelt als één wegennet. **De stoep is overal even breed** (3 m).
+- **Stoepen lopen overal door**: elk blok loopt van stoeprand tot stoeprand met stoep rondom; geen gras- of
+  asfaltstrook tussen blok en straat. Geen parkeerstroken langs de straten en geen parkeerterreinen bij kantoren.
+- **Panden langs alle straatkanten, uniform per blok** (`fillLot`): ook aan de zijstraten gevels, hoekpanden met
+  ramen in de zijgevel. Per rij gelijke breedtes (5-7 m), dezelfde rooilijn en dezelfde hoogte (Main Street 3 lagen,
+  zijstraten 2, stadshuizen 3). Variatieregel: buren verschillen in kleur en kop (kroonlijst, borstwering, fronton,
+  puntgevel); bewaakt door de downtown-test en de audit.
+- **Lantaarns** (één model: gegoten voet, slanke paal, zeskantige lantaarn met kap): op elke hoek van elk blok en
+  halverwege zijden langer dan 24 m (hooguit 16 m uit elkaar); twee brandkranen per blok op tegenover elkaar
+  liggende hoeken.
+- **Wijken**: Town Hall Square (het stadhuis A alleen in zijn blok), Main Street (losse winkelpanden A, geen
+  passage), de westkant (zie boven), Business (stadshotel A, kantoren en appartementen door elkaar; volgt de schuine
+  rand van de bioscoop), Elm Street (aan beide kanten stadshuizen, winkels en appartementen tot aan de stoep, geen
+  voortuinen), Lake Park (pier met roeiboten, Lakewalk, kerstboom naast de as, muziekkapel B met koperen koepel,
+  ijskiosk A van Piney's), Elm park.
+- **Business is één geheel**: gekozen kantoren 16 (nieuwbouw in baksteen: grote ramen met diepe neggen, glazen
+  winkelpui, plat dak), 17 (oud bakstenen pand met een terugliggende glazen opbouw en daktuin) en 3 (de hoektoren,
+  één keer, aan het eind van Main Street waar de straat naar Cedar Street afbuigt, zodat je de toren door heel
+  Main Street ziet; de toren staat binnen de gevel). Het oostelijkste blok loopt door tot vlak bij de valleiweg. Regels: gedeelde stenen voet en kroonlijsten op
+  3, 4 of 5 lagen; rode en bruine baksteen, lichte steen, crème lijsten, glas; bij Main Street lager, richting de
+  bioscoop hoger (tot 6 lagen). Panden 6-12 m breed, niet diep (7-10 m).
+- **Wonen**: brownstone-rijtjeshuizen (A, stoep-trapje met leuningen, erker over twee lagen, kroonlijst of
+  mansardedakje) aan Elm Street; appartementen met brandtrap en watertoren (B) op de hoeken.
+- **Town Hall Square**: het stadhuis tegen de achterrand aan Main Street, een bestraat voorplein zo breed als het
+  stadhuis van het zebrapad naar de trap, aan weerszijden een gazon met een rij bomen en een bankje, lage bloembakken
+  langs het voorplein, vlaggenmasten naast de trap. Geen kruisende paden.
+- **Maten passen bij elkaar**: begane grond ~4 m, verdiepingen 3,2-3,4 m, deuren 2,1-2,8 m (zoals op de rest van
+  het eiland); hoogte loopt op van de oude winkels (8-9 m) via Main Street (7-14 m) naar Business (14-21 m); alleen
+  stadhuistoren, hoektoren en schoorsteen steken erboven uit. Lantaarns 4,3 m. Controle: `tools/audits/scale.mjs`.
 
 ## Dieren
 

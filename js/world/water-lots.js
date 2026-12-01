@@ -1,11 +1,9 @@
 import * as THREE from 'three';
-import { lakeSamples, valleySamples, ringSamples, outerRoadDefs, streetSampleSets, riverCurves, VALLEY_POND, getDistToRivers } from './roads.js';
+import { lakeSamples, valleySamples, ringSamples, outerRoadDefs, riverCurves, VALLEY_POND, getDistToRivers } from './roads.js';
 import { getNaturalGroundBase } from './landscape.js';
 
 const timberTrailSamples = outerRoadDefs.find((d) => d.id === 'timber_trail').samples;
 const foxRoadSamples = outerRoadDefs.find((d) => d.id === 'fox_lake_road').samples;
-const westAveSamples = streetSampleSets.find((s) => s.def.id === 'west_ave').samples;
-const eastAveSamples = streetSampleSets.find((s) => s.def.id === 'east_ave').samples;
 
 
 
@@ -49,7 +47,7 @@ export const ruralLots = [
   { netSamples: lakeSamples, u: 0.825, outward: true, dist: 17.5, type: 'cabin', yawOff: -0.1 },
   { netSamples: lakeSamples, u: 0.895, outward: true, dist: 18.0, type: 'house_red', yawOff: 0.1 },
   { netSamples: valleySamples, u: 0.16, outward: true, dist: 18.0, type: 'cabin', yawOff: 0.05 },
-  { netSamples: valleySamples, u: 0.28, outward: false, dist: 17.5, type: 'house_red', yawOff: -0.08 },
+  // (het rode huis aan de valleiweg bij u 0,28 stond waar nu Business ligt, naast de bioscoop; weggehaald)
   // Politiebureau (Sheriff's Office) tussen het dorp en het vliegveld
   {
     netSamples: valleySamples, u: 0.36, outward: true, dist: 19.0, type: 'police', yawOff: 0,
@@ -102,14 +100,6 @@ export const ruralLots = [
     yawOff: 0.0, drivewayStopShort: 18.6, flatElevOffset: -0.05,
     flatBox: { minLX: -24, maxLX: 24, minLZ: -18, maxLZ: 20, blend: 12 }
   },
-  // Vrijstaande huizen met voortuin langs de doorgetrokken dorpslanen (overgang dorp -> platteland)
-  { netSamples: westAveSamples, near: [-28, 145], outward: true, dist: 13.5, type: 'house_blue', yawOff: 0, flatElevOffset: -0.22, padRadius: 9.5 },
-  { netSamples: westAveSamples, near: [-28, 145], outward: false, dist: 13.5, type: 'house_yellow', yawOff: 0, flatElevOffset: -0.22, padRadius: 9.5 },
-  { netSamples: westAveSamples, near: [-28, 157], outward: true, dist: 13.5, type: 'cabin', yawOff: 0, flatElevOffset: -0.22, padRadius: 9.5 },
-  { netSamples: eastAveSamples, near: [28, 145], outward: true, dist: 13.5, type: 'house_red', yawOff: 0, flatElevOffset: -0.22, padRadius: 9.5 },
-  { netSamples: eastAveSamples, near: [28, 145], outward: false, dist: 13.5, type: 'house_blue', yawOff: 0, flatElevOffset: -0.22, padRadius: 9.5 },
-  { netSamples: eastAveSamples, near: [28, 151], outward: true, dist: 13.5, type: 'house_yellow', yawOff: 0, flatElevOffset: -0.22, padRadius: 9.5 },
-
   // Huizen langs de nieuwe Fox Lake Road
   { netSamples: foxRoadSamples, near: [140, -27], outward: true, dist: 17.5, type: 'house_blue', yawOff: 0.05 },
   { netSamples: foxRoadSamples, near: [192, -45], outward: true, dist: 17.5, type: 'cabin', yawOff: -0.05 },

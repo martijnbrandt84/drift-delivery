@@ -1410,3 +1410,5 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
 }
 
 export const wildlifeDebug = { moose, squirrels, eagles, landAnimals };
+// het elandbeeld in Elm Green (places/downtown-parks.js) is een brons gegoten eland
+export { createMoose };

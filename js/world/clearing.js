@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { destructibles, hardColliders, syncInstancedDestructible } from '../physics/demolition.js';
 import { clearPaths } from '../places/town.js';
 import { driveways, ruralLots } from './water-lots.js';
+import { TOWN_BOUNDS } from './town-plan.js';
 
 const developedLots = ruralLots.filter((l) => l.flatBox);
 
@@ -33,7 +34,7 @@ function isOnDriveway(x, z) {
 }
 
 function isInClearedDevelopmentZone(x, z) {
-  if (x >= -45.5 && x <= 45.5 && z >= 82.0 && z <= 137.5) return true;
+  if (x >= TOWN_BOUNDS.minX && x <= TOWN_BOUNDS.maxX && z >= TOWN_BOUNDS.minZ && z <= TOWN_BOUNDS.maxZ) return true; // Downtown (town-plan.js)
   return developedLots.some((lot) => isInsideLotBox(x, z, lot, 1.5)) || isOnDriveway(x, z);
 }
 

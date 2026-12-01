@@ -25,6 +25,8 @@ import './core/ui-controls.js';
 // bouwen de scene op bij import: wegen/bruggen, stadje, bomen/struiken/rotsen, boerderij, plekken, seizoenen
 import './world/road-meshes.js';
 import './world/props.js';
+import './places/downtown.js'; // Downtown Pinewood: stratenplan uit world/town-plan.js, gebouwen, lantaarns, kade
+import './places/downtown-parks.js'; // het plein, Lake Park met pier en muziekkapel, Elm Green
 import './places/farm.js';
 import './world/island-scenery.js';
 import './world/vegetation.js';
