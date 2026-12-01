@@ -69,6 +69,8 @@ bij overstappen).
   (`insetPoly(blok, WALK)`), voorgevel naar +z, oorsprong midden onder de voorgevel (`downtown-kit.js`); botsranden
   via `rectColliders`. Straatmeubilair altijd via `placeStreetFurniture`. Dorpskruispunten staan in `INTERSECTIONS`
   met `town: true` (geen ronde asfaltschijf). `tools/tests/downtown.test.mjs` bewaakt de regels.
+  Alle panden gaan via `place()` (grondvlak in `footprints`): daarna krijgen vrije achterkanten een achtergevel
+  (`finishBacks`, `userData.addBack` in de bouwfuncties).
 - **Rivieroevers** (`world/terrain.js`, `getRiverEdge` in `world/roads.js`): alle rivieren (`PROFILED_RIVERS`: de zuidelijke rivier, de Bear River, Meadow Brook en Pond Creek, elk met hun eigen breedte)
   krijgen één vast dwarsprofiel op de exacte afstand tot de oever (lijnstukken, geen losse punten): de waterlijn ligt
   precies op de rand, een vaste bodem, een smalle flauwe strook langs het water met daarachter een oever die in 7 m vloeiend overgaat in het land (in hoog land steiler, zonder trede), en droog land ernaast (in laag land een lage oeverwal tot 1,2 m, zodat de zandstrook overal even smal is) behalve waar ander
@@ -82,7 +84,7 @@ bij overstappen).
   test ≥ 85%). Monding: `estuary` in `naturalizeRiver`; ronde hoeken in `terrain.js` met een zachte
   minimum van de afstand tot de oever en tot de echte waterlijn van de zee (`getShoreOffset`), straal naar de
   rivierbreedte. Meten: `node audits/bridges.mjs`.
-  Meten: `node audits/river.mjs`; bewaakt door `tools/tests/river.test.mjs` (breedte 92-112% van de bedoelde breedte, gelijk aan beide
+  Maatvoering van gebouwen meten: `node audits/proportions.mjs`. Rivieren meten: `node audits/river.mjs`; bewaakt door `tools/tests/river.test.mjs` (breedte 92-112% van de bedoelde breedte, gelijk aan beide
   kanten, bruggen met 1,5-5 m per kant, bogen zichtbaar).
 - **Verkeer** (`vehicles/traffic.js`): elke afslag en elke keerbeweging is een bocht (`startTurnPath`, een
   Bézier-kromme met snelheid naar de scherpste plek, `MAX_YAW_RATE`); het verkeer kijkt vooruit (`tv.plan`) en

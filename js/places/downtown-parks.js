@@ -139,6 +139,47 @@ function groundPath(pts, w, mat = pathMat, lift = 0.06) {
 
 // Rond pleintje op het terrein (ook op een helling): bovenkant net boven het hoogste punt, de rand loopt door
 // tot onder het laagste punt (een klein terras met een stenen rand)
+// Rond bestraat pleintje dat de grond volgt (geen verhoogde trommel op een helling); geeft de hoogte in het midden
+function groundDisc(x, z, r, mat = pathMat, lift = 0.06) {
+  const seg = 28;
+  const rings = 4;
+  const pos = [x, getTerrainHeight(x, z) + lift, z];
+  for (let ri = 1; ri <= rings; ri++) {
+    const rr = (r * ri) / rings;
+    for (let k = 0; k < seg; k++) {
+      const a = (k / seg) * Math.PI * 2;
+      const px = x + Math.cos(a) * rr;
+      const pz = z + Math.sin(a) * rr;
+      pos.push(px, getTerrainHeight(px, pz) + lift, pz);
+    }
+  }
+  // rand die iets de grond in loopt
+  for (let k = 0; k < seg; k++) {
+    const a = (k / seg) * Math.PI * 2;
+    const px = x + Math.cos(a) * r * 1.04;
+    const pz = z + Math.sin(a) * r * 1.04;
+    pos.push(px, getTerrainHeight(px, pz) - 0.08, pz);
+  }
+  const idx = [];
+  for (let k = 0; k < seg; k++) idx.push(0, 1 + ((k + 1) % seg), 1 + k);
+  for (let ri = 1; ri <= rings; ri++) {
+    const o = 1 + (ri - 1) * seg;
+    const c = 1 + ri * seg;
+    for (let k = 0; k < seg; k++) {
+      const k1 = (k + 1) % seg;
+      idx.push(o + k, o + k1, c + k, o + k1, c + k1, c + k);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat);
+  m.receiveShadow = true;
+  scene.add(m);
+  return getTerrainHeight(x, z) + lift;
+}
+
 function roundPlaza(x, z, r) {
   let lo = Infinity;
   let hi = -Infinity;
@@ -402,14 +443,33 @@ function buildLakePark() {
     const side = nz < 0 ? 1 : -1; // naar het meer (lagere z)
     const px = (xa + xb) / 2 + nx * 1.2 * side;
     const pz = (za + zb) / 2 + nz * 1.2 * side;
-    const rail = createOutlinedMesh(new THREE.BoxGeometry(0.08, 0.08, L), woodMat, 0.008, false);
-    rail.position.set(px, ym + 0.8, pz);
-    rail.rotation.y = seg.rotation.y;
-    scene.add(rail);
+    // bij de pier een opening in de leuning, zo breed als de pier (anders kom je er niet op)
+    const GAP = 1.7;
+    const railPart = (x0, x1) => {
+      if (x1 - x0 < 0.2) return;
+      const f0 = (x0 - xa) / (xb - xa);
+      const f1 = (x1 - xa) / (xb - xa);
+      const len = L * (f1 - f0);
+      const r = createOutlinedMesh(new THREE.BoxGeometry(0.08, 0.08, len), woodMat, 0.008, false);
+      r.position.set(xa + (xb - xa) * (f0 + f1) / 2 + nx * 1.2 * side, ym + 0.8, za + (zb - za) * (f0 + f1) / 2 + nz * 1.2 * side);
+      r.rotation.y = seg.rotation.y;
+      scene.add(r);
+    };
+    if (xb <= -GAP || xa >= GAP) railPart(xa, xb);
+    else { railPart(xa, Math.min(xb, -GAP)); railPart(Math.max(xa, GAP), xb); }
     [xa, xb].forEach((xx, j) => {
+      if (Math.abs(xx) < GAP) return;
       const zz = j ? zb : za;
       const post = createOutlinedMesh(new THREE.BoxGeometry(0.12, 1.4, 0.12), woodMat, 0.01, false);
       post.position.set(xx + nx * 1.2 * side, ym + 0.1, zz + nz * 1.2 * side);
+      scene.add(post);
+    });
+    // paaltjes aan weerszijden van de opening
+    if (xa < GAP && xb > -GAP) [-GAP, GAP].forEach((xx) => {
+      if (xx < xa || xx > xb) return;
+      const f = (xx - xa) / (xb - xa);
+      const post = createOutlinedMesh(new THREE.BoxGeometry(0.16, 1.5, 0.16), woodMat, 0.01, false);
+      post.position.set(xx + nx * 1.2 * side, ym + 0.15, za + (zb - za) * f + nz * 1.2 * side);
       scene.add(post);
     });
   }
@@ -442,7 +502,7 @@ function buildLakePark() {
     p.position.set(x, pierY - 1.1, z);
     scene.add(p);
   }));
-  // leuning langs de pier, lantaarn op de kop
+  // leuning langs de pier
   [-1.35, 1.35].forEach((x) => {
     const r = createOutlinedMesh(new THREE.BoxGeometry(0.08, 0.08, zs0 - pierEnd - 1), woodMat, 0.015, false);
     r.position.set(x, pierY + 0.9, (zs0 + pierEnd) / 2 + 0.6);
@@ -453,8 +513,7 @@ function buildLakePark() {
       scene.add(p);
     }
   });
-  createStreetLantern(-4.3, pierEnd - 3.2, pierY + 0.1);
-  createStreetLantern(4.3, pierEnd - 3.2, pierY + 0.1);
+  // geen lantaarns op de pier (alleen langs de Lakewalk)
   // roeiboten aan weerszijden van de pier
   const boatCols = [0xd94e3a, 0x3f78a8, 0xf4c430, 0x3f7a4a];
   [[-2.6, zs0 - 8], [2.6, zs0 - 9.5], [-2.6, zs0 - 14.5], [2.6, zs0 - 16]].forEach(([x, z], i) => {
@@ -467,7 +526,8 @@ function buildLakePark() {
   {
     const { x, z } = XMAS_TREE_POS;
     clearSpot(x, z, 8);
-    const top = roundPlaza(x, z, 4.6);
+    // ronde bestrating die de helling naar de oever volgt (geen verhoogd plateau)
+    const top = groundDisc(x, z, 4.6);
     groundPath([[1.5, z], [x - 4.4, z]], 1.8);
     buildChristmasTownCenterpiece(top);
     bench(x + 4.0, z - 3.0, -2.2);
@@ -480,10 +540,11 @@ function buildLakePark() {
     clearSpot(x, z, 7);
     const st = createBandstandB();
     st.position.set(x, getTerrainHeight(x, z) - 0.1, z);
+    st.rotation.y = Math.PI / 2; // het trapje (lokaal +z) wijst naar het middenpad (+x)
     scene.add(st);
     hardColliders.push({ x, z, r: 4.1 });
-    groundPath([[x, z + 5.2], [x, lakeRoadZ(x) - LAKE_HW - 0.2]], 1.8);
-    [-3, 3].forEach((ox) => bench(x + ox, z + 6.6, Math.PI));
+    // een recht pad van het trapje naar het middenpad, net als het pad naar de kerstboom aan de andere kant
+    groundPath([[x + 4.95, z], [-1.5, z]], 1.8);
   }
   // --- ijskiosk aan de oostkant, bij de oever ---
   {
@@ -541,40 +602,52 @@ function buildElmGreen() {
   const lake = TOWN_STREETS.find((s) => s.id === 'lake_ave');
   const elm = TOWN_STREETS.find((s) => s.id === 'elm_st');
   const zWalk = STREET_Z.elm + elm.hw + WALK; // achterrand van de stoep langs Elm Street
-  // het pad slingert natuurlijk door het park: van de achterkant van de brouwerij (haaks op de stoep) met een
-  // lange bocht door het gras naar de stoep van Elm Street bij Lake Avenue (ook daar haaks); het loopt nergens
-  // langs of over een stoep
-  // eindigt ruim van de hoek met Lake Avenue (haaks op de stoep van Elm Street, 10 m van de hoek)
-  const ctrl = [[-50, ELM_PARK.zN + 0.1], [-50.4, 142.5], [-47, 147.6], [-40, 150.4], [-31, 152.6], [-23.5, 155.2], [-17.6, 154.4], [-15.4, 152.2], [-15.0, zWalk - 0.1]];
+  // het pad slingert door het park, overal minstens ~4 m van de stoepen (Oak Street, Elm Street, Lake Avenue): van
+  // de achterkant van de brouwerij (haaks) met een ruime bocht door het midden naar de stoep van Elm Street (haaks)
+  const PATH_END_X = -17;
+  // (het oostelijke deel blijft op z <= 155: zuidelijker loopt de grond op naar de valleiweg, dat gaf een hobbel)
+  const ctrl = [[-50, ELM_PARK.zN + 0.1], [-50, 142], [-48, 147], [-44, 152], [-37, 155], [-30, 155.3], [-24, 153.6], [-19.6, 152.6], [-17.3, 151.6], [PATH_END_X, zWalk - 0.1]];
   const curve = new THREE.CatmullRomCurve3(ctrl.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal', 0.5);
-  const pathPts = curve.getPoints(60).map((p) => [p.x, p.z]);
+  const pathPts = curve.getPoints(70).map((p) => [p.x, p.z]);
   groundPath(pathPts, 2.0);
   const nearPath = (x, z, r) => pathPts.some(([px, pz]) => Math.hypot(px - x, pz - z) < r);
   const STATUE = { x: -50, z: 155 };
-  const free = (x, z, r) => !nearPath(x, z, r) && Math.hypot(x - STATUE.x, z - STATUE.z) > 6.5 && z < valleyEdgeZ(x) - 1.5 && !(x > -37 && z < zWalk + 0.8) && !(x > -37.5 && x < -33.5 && z < zWalk);
+  // twee bloemperken aan weerszijden van de ingang aan Elm Street
+  const beds = [[PATH_END_X - 2.9, zWalk + 2.0], [PATH_END_X + 2.9, zWalk + 2.0]];
+  // bankjes langs het rechte stuk van het pad aan de zuidkant (buitenkant van de bocht), evenwijdig aan het pad,
+  // 1,75 m uit het midden, met het gezicht naar het pad en het park
+  const benches = [0.4, 0.55].map((f) => {
+    const i = Math.round(f * (pathPts.length - 1));
+    const [ax, az] = pathPts[i - 2];
+    const [bx, bz] = pathPts[i + 2];
+    const l = Math.hypot(bx - ax, bz - az);
+    let nx = -(bz - az) / l;
+    let nz = (bx - ax) / l;
+    if (nz < 0) { nx = -nx; nz = -nz; }
+    const [px, pz] = pathPts[i];
+    return [px + nx * 1.75, pz + nz * 1.75, Math.atan2(-nx, -nz)];
+  });
+  const free = (x, z, r) => !nearPath(x, z, r) && Math.hypot(x - STATUE.x, z - STATUE.z) > 6.5 && z < valleyEdgeZ(x) - 1.5 && !(x > -40.5 && z < zWalk + 1.5) && beds.every(([bx, bz]) => Math.hypot(x - bx, z - bz) > r + 1.3) && benches.every(([bx, bz]) => Math.hypot(x - bx, z - bz) > r + 1.2);
   // bomen in losse, onregelmatige groepjes; struiken eromheen
-  [[-55, 141.5], [-53.5, 146], [-56, 150], [-44, 141.8], [-41.5, 143.5], [-28, 158.5], [-24.5, 160.5], [-31.5, 161], [-17, 158], [-13.5, 160], [-8.5, 156.5], [-36, 146.8], [-21, 150.6], [-56, 160.5], [-42, 161]].forEach(([x, z]) => {
+  [[-55, 141.5], [-53.5, 146], [-56, 150], [-44, 141.8], [-42.5, 144.5], [-28, 161.5], [-24.5, 162], [-31.5, 151.5], [-17, 159.5], [-12.5, 158.5], [-8.5, 154.5], [-34, 150.8], [-24, 151.8], [-56, 160.5], [-42, 161]].forEach(([x, z]) => {
     if (free(x, z, 2.6)) parkTree(x, z, 0.85 + ((x * 7 + z) % 3) * 0.06);
   });
-  [[-52, 143.6], [-55.5, 147.8], [-43, 141], [-26.5, 156.8], [-29.5, 159.6], [-15.5, 156.4], [-10.5, 158.2], [-23, 148.8], [-45, 157.5], [-34, 157], [-6.5, 153.4]].forEach(([x, z]) => {
+  [[-52, 143.6], [-55.5, 147.8], [-45, 141], [-26.5, 160.5], [-30, 153.5], [-14, 160.5], [-10.5, 156.5], [-21.8, 152.4], [-45, 157.5], [-35.5, 160], [-6.5, 152.4]].forEach(([x, z]) => {
     if (free(x, z, 1.8)) scene.add(createShrubAt(x, z));
   });
-  // bankjes langs het pad, met de rug naar het gras
-  [[-34.6, 154.0, Math.PI + 0.2], [-44.4, 151.0, Math.PI - 0.5]].forEach(([x, z, yaw]) => bench(x, z, yaw));
-  // ingang aan Lake Avenue: een bloemperk met een lantaarn
-  {
-    const x = ELM_PARK.x1 - 3.6;
-    const z = zWalk + 5.6;
-    flowerBed(x, z, 1.8);
-    createStreetLantern(x, z, getTerrainHeight(x, z) + 0.36);
-  }
+  benches.forEach(([x, z, yaw]) => bench(x, z, yaw));
+  beds.forEach(([x, z]) => flowerBed(x, z, 1.1));
   // het elandbeeld: ten zuidwesten van het pad, op een rond pleintje met een kort zijpad dat in een bochtje van het
   // pad aftakt
   {
     const x = -50;
     const z = 155;
     const top = roundPlaza(x, z, 4.6);
-    groundPath([[-45.2, 149.2], [-46.6, 151.8], [-47.4, 151.6 + 0.8]], 1.5);
+    // kort zijpad van het dichtstbijzijnde punt van het pad recht naar het pleintje
+    let best = pathPts[0];
+    pathPts.forEach((p) => { if (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(best[0] - x, best[1] - z)) best = p; });
+    const dd = Math.hypot(best[0] - x, best[1] - z);
+    groundPath([best, [x + ((best[0] - x) * 4.5) / dd, z + ((best[1] - z) * 4.5) / dd]], 1.5);
     const g = new THREE.Group();
     box(g, 3.6, 1.4, 2.0, darkStoneMat, 0, 0.7, 0);
     box(g, 3.9, 0.2, 2.3, stoneBaseMat, 0, 1.5, 0);

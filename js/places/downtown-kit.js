@@ -325,3 +325,37 @@ export function createHydrant(x, z, y = PAVE_Y) {
   return g;
 }
 export { streetPostMat };
+
+// ---------------------------------------------------------
+// Achtergevel voor een pand waarvan je de achterkant ziet (geen buurpand erachter): een raam per ~2,6 m op elke
+// verdieping, een achterdeur met stoep en lampje, en twee vuilnisbakken. rows = middens van de vensterrijen (m boven
+// de voet); doorY = hoogte van de vloer bij de achterdeur (verhoogde begane grond).
+// ---------------------------------------------------------
+const binMat = makeToonMat(0x4b5a4a);
+const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe2a8 });
+export function backFacade(g, { w, d, rows, doorY = 0 }) {
+  const hold = new THREE.Group();
+  hold.position.z = -d;
+  hold.rotation.y = Math.PI;
+  g.add(hold);
+  const doorX = w / 2 - 1.1;
+  // achterdeur met trapje (bij een verhoogde begane grond) en een lampje erboven
+  door(hold, doorX, doorY, 0.02, 1.0, 2.2, doorBrownMat, { glass: false });
+  const steps = Math.max(1, Math.round(doorY / 0.25));
+  for (let k = 0; k < steps; k++) box(hold, 1.4, Math.max(0.15, doorY / steps), 0.3, stoneBaseMat, doorX, (Math.max(0.15, doorY / steps)) * (k + 0.5), 0.3 * (steps - k) - 0.05, 0.01);
+  box(hold, 0.22, 0.26, 0.18, creamMat, doorX, doorY + 2.55, 0.1, 0.01);
+  box(hold, 0.12, 0.12, 0.04, lampMat, doorX, doorY + 2.5, 0.2);
+  // vuilnisbakken naast de deur
+  [-1.15, -1.85].forEach((dx) => cyl(hold, 0.3, 0.27, 0.95, 8, binMat, doorX + dx, 0.475, 0.42, 0.012));
+  // ramen: op de begane grond alleen links van de deur, erboven over de hele breedte
+  const n = Math.max(1, Math.round(w / 2.6));
+  const span = w / n;
+  rows.forEach((y, ri) => {
+    for (let k = 0; k < n; k++) {
+      const x = -w / 2 + span * (k + 0.5);
+      if (ri === 0 && x > doorX - 1.3) continue;
+      windowUnit(hold, x, y, 0.02, Math.min(1.1, span * 0.5), ri === 0 ? 1.1 : 1.4, { cross: false });
+    }
+  });
+  return hold;
+}

@@ -86,6 +86,8 @@ export function insetPoly(poly, d) {
 // ---------------------------------------------------------
 // Gebouw neerzetten: (x, z) = midden van de voorgevel, yaw zie downtown-kit.js; botsrand langs de plattegrond
 // ---------------------------------------------------------
+// alle geplaatste panden (grondvlak), voor de achtergevels
+const footprints = [];
 function place(g, x, z, yaw, w, d) {
   g.position.set(x, PAVE_Y, z);
   g.rotation.y = yaw;
@@ -95,7 +97,30 @@ function place(g, x, z, yaw, w, d) {
   const cx = x - fx * (d / 2);
   const cz = z - fz * (d / 2);
   rectColliders(cx, cz, w, d, yaw);
+  footprints.push({ g, cx, cz, w, d, yaw, fx, fz });
   return g;
+}
+const inFootprint = (f, x, z, pad = 0) => {
+  const dx = x - f.cx;
+  const dz = z - f.cz;
+  const lx = dx * Math.cos(f.yaw) - dz * Math.sin(f.yaw); // langs de gevel
+  const lz = dx * f.fx + dz * f.fz; // naar voren
+  return Math.abs(lx) <= f.w / 2 + pad && Math.abs(lz) <= f.d / 2 + pad;
+};
+// Achtergevels: een pand waarvan de achterkant vrij ligt (geen ander pand direct erachter) krijgt ramen, een
+// achterdeur en vuilnisbakken (backFacade); rug aan rug met een buurpand blijft de achterkant dicht.
+function finishBacks() {
+  for (const f of footprints) {
+    if (!f.g.userData.addBack) continue;
+    const bx = f.cx - f.fx * (f.d / 2 + 1.2);
+    const bz = f.cz - f.fz * (f.d / 2 + 1.2);
+    const covered = [-0.3, 0, 0.3].some((k) => {
+      const ax = Math.cos(f.yaw) * f.w * k;
+      const az = -Math.sin(f.yaw) * f.w * k;
+      return footprints.some((o) => o !== f && inFootprint(o, bx + ax, bz + az));
+    });
+    if (!covered) f.g.userData.addBack();
+  }
 }
 export function rectColliders(cx, cz, w, d, yaw) {
   const r = Math.min(w, d) / 2;
@@ -593,6 +618,7 @@ export function plazaTree(x, z, s = 0.8, y = PAVE_Y) {
 
 buildBlocks();
 buildBuildings();
+finishBacks();
 // lantaarns, brandkranen en prullenbakken langs alle blokken
 const MAIN_HW = TOWN_STREETS.find((s) => s.id === 'main_st').hw;
 TOWN_BLOCKS.forEach((b) => placeStreetFurniture(b.poly, { kind: b.kind, hydrants: b.kind !== 'plaza', skip: b.id === 'main_mid' ? [[0, STREET_Z.main + MAIN_HW + 0.7, 2.2]] : b.id === 'square' ? [[0, N_EDGE + 0.7, 2.2], [0, STREET_Z.main - MAIN_HW - 0.7, 2.2]] : [] }));

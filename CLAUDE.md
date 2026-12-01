@@ -115,6 +115,8 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
   ramen in de zijgevel. Per rij gelijke breedtes (5-7 m), dezelfde rooilijn en dezelfde hoogte (Main Street 3 lagen,
   zijstraten 2, stadshuizen 3). Variatieregel: buren verschillen in kleur en kop (kroonlijst, borstwering, fronton,
   puntgevel); bewaakt door de downtown-test en de audit.
+- **Geen dode achterkanten**: een pand waarvan je de achterkant ziet (geen buurpand erachter) krijgt ramen per
+  verdieping, een achterdeur met lampje en vuilnisbakken (`backFacade`); rug aan rug blijft dicht.
 - **Lantaarns** (één model: gegoten voet, slanke paal, zeskantige lantaarn met kap): op elke hoek van elk blok en
   halverwege zijden langer dan 24 m (hooguit 16 m uit elkaar); twee brandkranen per blok op tegenover elkaar
   liggende hoeken.
@@ -131,12 +133,20 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
   bioscoop hoger (tot 6 lagen). Panden 6-12 m breed, niet diep (7-10 m).
 - **Wonen**: brownstone-rijtjeshuizen (A, stoep-trapje met leuningen, erker over twee lagen, kroonlijst of
   mansardedakje) aan Elm Street; appartementen met brandtrap en watertoren (B) op de hoeken.
+- **Lake Park**: de kerstboom op een ronde bestrating die de helling volgt (geen verhoogd plateau); de muziekkapel
+  met het trapje naar het middenpad en een recht pad ernaartoe (geen bankjes ervoor); een opening in de leuning van de
+  Lakewalk bij de pier; geen lantaarns op de pier. **Elm park**: het pad blijft overal ~4 m van de stoepen en uit de
+  aanloop naar de valleiweg (geen hobbels), twee bankjes langs het rechte stuk aan de buitenkant van de bocht,
+  evenwijdig aan het pad en ernaar toe gedraaid, bloemperken aan weerszijden van de ingang.
 - **Town Hall Square**: het stadhuis tegen de achterrand aan Main Street, een bestraat voorplein zo breed als het
   stadhuis van het zebrapad naar de trap, aan weerszijden een gazon met een rij bomen en een bankje, lage bloembakken
   langs het voorplein, vlaggenmasten naast de trap. Geen kruisende paden.
 - **Maten passen bij elkaar**: begane grond ~4 m, verdiepingen 3,2-3,4 m, deuren 2,1-2,8 m (zoals op de rest van
   het eiland); hoogte loopt op van de oude winkels (8-9 m) via Main Street (7-14 m) naar Business (14-21 m); alleen
-  stadhuistoren, hoektoren en schoorsteen steken erboven uit. Lantaarns 4,3 m. Controle: `tools/audits/scale.mjs`.
+  stadhuistoren, hoektoren en schoorsteen steken erboven uit. Panden niet verkleinen om ze lager te maken: kies
+  panden die van zichzelf passen (pitch ronde 9). **Stadhuis A** (gekozen): twee lagen rode baksteen met witte
+  lijsten, leien schilddak en een houten koepeltje met klok, romp 7,4 m (op de Downtown-maat: deur ~2,6 m, ramen ~1,55 m), top ~15,5 m.
+  Meten: `tools/audits/proportions.mjs` (deur, raam en verdieping per gebouw op het hele eiland). Lantaarns 4,3 m. Controle: `tools/audits/scale.mjs`.
 
 ## Dieren
 

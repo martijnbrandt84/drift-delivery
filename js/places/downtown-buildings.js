@@ -16,7 +16,7 @@ import { fitText, signCanvas } from '../core/sign-text.js';
 import {
   CREAM, box, cyl, texturedBlock, facadePlane, windowUnit, archWindow, door, shopWindow, cornice, awning, nameBoard,
   creamMat, stoneBaseMat, darkStoneMat, ironMat, doorGreenMat, doorBrownMat, roofGreyMat, roofGreenMat, roofRedMat,
-  copperMat, goldMat, glassShopMat, patternMat
+  copperMat, goldMat, glassShopMat, patternMat, backFacade
 } from './downtown-kit.js';
 
 const ol = (w, h, d) => outlineFor(Math.cbrt(Math.max(w, 0.02) * Math.max(h, 0.02) * Math.max(d, 0.02)));
@@ -146,6 +146,7 @@ export function buildShop({
   if (type) addShopDetail(g, type, w, H, 0.0);
   g.userData.height = H + extra;
   g.userData.look = { h: +(H + extra).toFixed(1), wall, top, mat };
+  g.userData.addBack = () => backFacade(g, { w, d, rows: [1.6, ...Array.from({ length: floors - 1 }, (_, f) => 4.1 + f * 3.2 + 1.6)] });
   return tagMap(g, 'shop');
 }
 
@@ -207,6 +208,7 @@ export function buildOldHouse({ w, d, h = 7.6, brick = 0xa8432f, top = 'flat', s
   }
   g.userData.height = h;
   g.userData.look = { h, wall: brick, top };
+  g.userData.addBack = () => backFacade(g, { w, d, rows: [1.6, Math.min(h - 1.6, 5.8)] });
   return tagMap(g, 'shop');
 }
 
@@ -319,88 +321,81 @@ function clockFace(g, x, y, z, r, yaw = 0) {
   townClockHands.push({ hour, minute });
   markDynamic(hour, minute);
 }
-export function buildTownHall({ w = 17, d = 9, h = 8.4 } = {}) {
+// STADHUIS (A, ronde 9): klein stadje in New England / het Midwesten. Twee lagen rode baksteen met witte lijsten,
+// een leien schilddak, een entree met witte omlijsting in het midden en een houten koepeltje met klok op de nok.
+// Romp 7,4 m (begane grond 4,0 + verdieping 3,4, ramen 1,55 m, deur 2,4 m + bovenlicht), top koepeltje ~15,5 m (een stadhuis van een stadje, niet van een stad).
+export function buildTownHall({ w = 17, d = 7.5 } = {}) {
   const g = new THREE.Group();
-  const stone = 0xe9dcc4;
-  texturedBlock(g, 'stone', stone, w, h, d, 0, 0, -d / 2, ['front', 'back', 'left', 'right']);
-  box(g, w + 0.5, 0.7, d + 0.5, stoneBaseMat, 0, 0.35, -d / 2);
-  cornice(g, w, h + 0.5, 0, CREAM, { depth: 0.6, h: 0.5 });
-  box(g, w + 0.4, 0.5, d + 0.4, creamMat, 0, h + 0.25, -d / 2);
-  box(g, w + 0.1, 0.18, 0.25, creamMat, 0, h * 0.5, 0.08);
-  // ramen met groene luiken, voor en achter
-  const cols = [-6.6, -4.2, 4.2, 6.6];
+  const brick = 0xa8432f;
+  const h = 7.4; // begane grond 4,0 m + verdieping 3,4 m (zoals de rest van Downtown)
+  texturedBlock(g, 'brick', brick, w, h, d, 0, 0, -d / 2, ['front', 'back', 'left', 'right']);
+  box(g, w + 0.4, 0.7, d + 0.4, stoneBaseMat, 0, 0.35, -d / 2);
+  // witte hoeklijsten, band tussen de lagen en kroonlijst
+  [-1, 1].forEach((s) => box(g, 0.5, h, 0.5, creamMat, s * (w / 2 - 0.05), h / 2, 0.02, 0.012));
+  box(g, w + 0.1, 0.22, 0.2, creamMat, 0, 4.0, 0.08);
+  cornice(g, w, h + 0.4, 0, CREAM, { depth: 0.55, h: 0.45 });
+  box(g, w + 0.5, 0.45, d + 0.5, creamMat, 0, h + 0.2, -d / 2);
+  // leien schilddak
+  const roofH = 2.6;
+  {
+    const geo = new THREE.CylinderGeometry(Math.SQRT1_2 * 0.42, Math.SQRT1_2, 1, 4, 1);
+    geo.rotateY(Math.PI / 4);
+    geo.scale(w + 0.7, roofH, d + 0.7);
+    const m = createOutlinedMesh(geo, roofGreyMat, 0.045, false);
+    m.position.set(0, h + 0.42 + roofH / 2, -d / 2);
+    g.add(m);
+  }
+  // ramen: vijf traveeën, de middelste met de deur; voor, achter en opzij
+  const bays = [-6.4, -3.3, 0, 3.3, 6.4];
   [0, 1].forEach((back) => {
     const hold = new THREE.Group();
     if (back) { hold.position.z = -d; hold.rotation.y = Math.PI; }
     g.add(hold);
-    cols.forEach((x) => {
-      windowUnit(hold, x, 2.4, 0, 1.2, 1.8, { shutters: 0x3f5e3a });
-      windowUnit(hold, x, 6.3, 0, 1.2, 1.8, { shutters: 0x3f5e3a });
+    bays.forEach((x) => {
+      windowUnit(hold, x, 5.75, 0.02, 1.05, 1.55, { shutters: 0x3f5e3a });
+      if (x !== 0) windowUnit(hold, x, 2.15, 0.02, 1.05, 1.6, { shutters: 0x3f5e3a });
     });
-    if (back) {
-      [-1.6, 1.6].forEach((x) => windowUnit(hold, x, 6.3, 0, 1.2, 1.8, { shutters: 0x3f5e3a }));
-      door(hold, 0, 0.7, 0, 1.6, 2.6, doorGreenMat, { transom: true });
-      box(hold, 3.0, 0.2, 1.2, creamMat, 0, 3.9, 0.6);
+    door(hold, 0, 0.7, 0.02, back ? 1.2 : 1.6, back ? 2.2 : 2.4, doorGreenMat, { transom: true });
+    // witte omlijsting met een kleine kroonlijst boven de deur
+    if (!back) {
+      [-1.15, 1.15].forEach((x) => box(hold, 0.3, 2.85, 0.22, creamMat, x, 0.7 + 1.42, 0.12, 0.01));
+      box(hold, 2.8, 0.28, 0.4, creamMat, 0, 3.6, 0.18, 0.012);
     }
   });
-  // portiek: vier zuilen, balk, fronton met rond raampje, trap
-  const pw = 7.2;
-  const pz = 2.0;
-  box(g, pw + 0.6, 0.55, pz + 0.4, stoneBaseMat, 0, 0.7 + 0.27 - 0.27, pz / 2);
-  for (let k = 0; k < 4; k++) {
-    const x = -pw / 2 + 0.5 + (k * (pw - 1.0)) / 3;
-    cyl(g, 0.3, 0.34, h - 1.3, 12, creamMat, x, 0.7 + (h - 1.3) / 2, pz - 0.2);
-    box(g, 0.8, 0.22, 0.8, creamMat, x, h - 0.55, pz - 0.2);
-    box(g, 0.8, 0.22, 0.8, creamMat, x, 0.81, pz - 0.2);
-  }
-  box(g, pw + 0.4, 0.6, pz + 0.6, creamMat, 0, h - 0.15, pz / 2 - 0.1);
-  {
-    const s = new THREE.Shape();
-    s.moveTo(-pw / 2 - 0.3, 0);
-    s.lineTo(pw / 2 + 0.3, 0);
-    s.lineTo(0, 2.1);
-    s.closePath();
-    const geo = new THREE.ExtrudeGeometry(s, { depth: pz + 0.6, bevelEnabled: false });
-    geo.translate(0, 0, -(pz + 0.6) / 2);
-    const m = createOutlinedMesh(geo, registerSeasonalMat(0xf3ead6, 0xf2f6fb), 0.045, false);
-    m.position.set(0, h + 0.15, pz / 2 - 0.1);
-    g.add(m);
-    const oc = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), warmWindowMat);
-    oc.position.set(0, h + 0.85, pz + 0.22);
-    addFrameOutline(oc);
-    g.add(oc);
-  }
-  door(g, 0, 0.7, 0, 1.9, 3.0, doorGreenMat, { transom: true });
-  for (let k = 0; k < 3; k++) box(g, pw - 1 + k * 0.9, 0.24, 0.55, stoneBaseMat, 0, 0.12 + (2 - k) * 0.24, pz + 0.3 + k * 0.5);
-  // klokkentoren op het dak
-  const tw = 3.6;
-  const ty = h + 0.5;
-  const tz = -d / 2;
-  texturedBlock(g, 'stone', stone, tw, 2.2, tw, 0, ty, tz, ['front', 'back', 'left', 'right']);
-  box(g, tw + 0.3, 0.3, tw + 0.3, creamMat, 0, ty + 2.35, tz);
-  box(g, tw - 0.2, 3.6, tw - 0.2, makeToonMat(stone), 0, ty + 2.5 + 1.8, tz);
-  clockFace(g, 0, ty + 4.3, tz + (tw - 0.2) / 2 + 0.01, 1.05);
-  clockFace(g, 0, ty + 4.3, tz - (tw - 0.2) / 2 - 0.01, 1.05, Math.PI);
-  box(g, tw + 0.2, 0.3, tw + 0.2, creamMat, 0, ty + 6.25, tz);
-  // open klokkenstoel met vier hoekstijlen en een klok
-  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => box(g, 0.32, 2.0, 0.32, creamMat, sx * (tw / 2 - 0.35), ty + 7.4, tz + sz * (tw / 2 - 0.35)));
-  const bell = createOutlinedMesh(new THREE.CylinderGeometry(0.35, 0.6, 0.8, 10), goldMat, 0.02, false);
-  bell.position.set(0, ty + 7.6, tz);
+  ['left', 'right'].forEach((sd) => {
+    const hold = new THREE.Group();
+    hold.position.set(sd === 'left' ? -w / 2 : w / 2, 0, -d / 2);
+    hold.rotation.y = sd === 'left' ? -Math.PI / 2 : Math.PI / 2;
+    g.add(hold);
+    [-1.6, 1.6].forEach((x) => { windowUnit(hold, x, 5.75, 0.02, 1.0, 1.55); windowUnit(hold, x, 2.15, 0.02, 1.0, 1.6); });
+  });
+  // trap voor de deur
+  for (let k = 0; k < 3; k++) box(g, 4.2 - k * 0.5, 0.24, 0.5, stoneBaseMat, 0, 0.12 + (2 - k) * 0.24, 0.3 + k * 0.45);
+  nameBoard(g, 'TOWN HALL', 0, 4.45, 0.15, 3.6, 0.55, '#a8432f', '#f7ead9');
+  // houten koepeltje met klok op de nok
+  const cy = h + 0.42 + roofH * 0.62;
+  const cz = -d / 2;
+  const cw = 2.6;
+  const white = makeToonMat(0xf8f4ea);
+  box(g, cw, 2.2, cw, white, 0, cy + 1.1, cz);
+  clockFace(g, 0, cy + 1.15, cz + cw / 2 + 0.01, 0.78);
+  clockFace(g, 0, cy + 1.15, cz - cw / 2 - 0.01, 0.78, Math.PI);
+  box(g, cw + 0.4, 0.25, cw + 0.4, creamMat, 0, cy + 2.33, cz);
+  // open klokkenstoel: vier hoekstijlen, een klokje, een kap
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => box(g, 0.24, 1.5, 0.24, white, sx * (cw / 2 - 0.3), cy + 3.2, cz + sz * (cw / 2 - 0.3)));
+  const bell = createOutlinedMesh(new THREE.CylinderGeometry(0.25, 0.42, 0.55, 10), goldMat, 0.02, false);
+  bell.position.set(0, cy + 3.15, cz);
   g.add(bell);
-  box(g, tw + 0.3, 0.3, tw + 0.3, creamMat, 0, ty + 8.55, tz);
-  const spire = createOutlinedMesh(new THREE.ConeGeometry(tw * 0.72, 4.6, 4), roofGreenMat, 0.05, false);
+  box(g, cw + 0.3, 0.22, cw + 0.3, creamMat, 0, cy + 4.06, cz);
+  const spire = createOutlinedMesh(new THREE.ConeGeometry(cw * 0.78, 2.2, 4), roofGreenMat, 0.04, false);
   spire.rotation.y = Math.PI / 4;
-  spire.position.set(0, ty + 8.7 + 2.3, tz);
+  spire.position.set(0, cy + 4.17 + 1.1, cz);
   g.add(spire);
-  const poleY = ty + 13.0;
-  cyl(g, 0.04, 0.05, 1.8, 6, ironMat, 0, poleY + 0.9, tz, 0.008);
-  const flag = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.65, 0.03), flagMat), 0.014);
-  flag.position.set(0.58, poleY + 1.45, tz);
-  g.add(flag);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.035), makeToonMat(0xd62839));
-  stripe.position.set(0.58, poleY + 1.3, tz);
-  g.add(stripe);
-  g.userData.height = ty + 13;
+  cyl(g, 0.04, 0.05, 0.9, 6, ironMat, 0, cy + 6.3 + 0.45, cz, 0.008);
+  const ball = createOutlinedMesh(new THREE.SphereGeometry(0.13, 8, 6), goldMat, 0.01, false);
+  ball.position.set(0, cy + 6.3 + 0.95, cz);
+  g.add(ball);
+  g.userData.height = cy + 7.3;
   return tagMap(g, 'civic');
 }
 
@@ -455,6 +450,7 @@ export function buildHotel({ w = 14, d = 7.5, floors = 4 } = {}) {
   g.add(sign);
   nameBoard(g, 'LAKESIDE HOTEL', 0, 4.45, 0.15, 5.2, 0.55, '#2f4a3a', '#f7ead9');
   g.userData.height = H;
+  g.userData.addBack = () => backFacade(g, { w, d, rows: [1.8, ...Array.from({ length: floors - 1 }, (_, f) => 4.0 + f * fh + 1.7)] });
   return tagMap(g, 'shop');
 }
 
@@ -810,6 +806,7 @@ export function buildBrownstone({ w = 6, d = 8, floors = 3, stone = 0x8a5a42, to
   }
   g.userData.height = H + extra;
   g.userData.look = { h: +H.toFixed(1), wall: stone, top }; // gevelhoogte (zonder dak)
+  g.userData.addBack = () => backFacade(g, { w, d, doorY: base, rows: Array.from({ length: floors }, (_, f) => base + f * fh + 1.6) });
   return tagMap(g, 'home');
 }
 
