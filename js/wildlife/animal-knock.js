@@ -122,9 +122,16 @@ export function updateKnock(a, obj, dt) {
     const bz0 = p.z;
     p.x += k.vx * dt;
     p.z += k.vz * dt;
-    if (blockByColliders(p, bx0, bz0, 0.4, p.y + 0.3)) {
-      k.vx *= 0.3;
-      k.vz *= 0.3;
+    const wall = blockByColliders(p, bx0, bz0, 0.4, p.y + 0.3);
+    if (wall) {
+      // de snelheid de muur in vervalt; langs de muur glijdt het dier nog even door (geen geschok)
+      const into = k.vx * wall.x + k.vz * wall.z;
+      if (into < 0) {
+        k.vx -= into * wall.x;
+        k.vz -= into * wall.z;
+      }
+      k.vx *= 0.85;
+      k.vz *= 0.85;
     }
     p.y = ground();
     if (k.style === 'stagger') obj.rotation.x = Math.sin(k.age * 14) * 0.12;

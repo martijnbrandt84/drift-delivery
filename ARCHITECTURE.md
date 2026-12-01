@@ -12,7 +12,8 @@ js/
   core/                    basis: scène en materialen, lijnen, vastzetten, geluid, effecten, UI, HUD, minimap
   world/                   terrein, landschap, wegen, rijoppervlak, water en percelen, vegetatie, props, sfeer
   places/                  plekken: dorp (town-*.js), mall, diner, cinema, villa, kavels, boerderij, tuincentrum,
-                           school, pier, kermis/zagerij/uitkijktoren (attractions.js), dorpsdetails
+                           school, pier, Moose Lake Lodge (lodge.js), kermis/zagerij/uitkijktoren
+                           (attractions.js), dorpsdetails
   seasons/                 herfst (pompoenen, bladhopen) en winter (sneeuw, ijs, kerst)
   vehicles/                voertuigen (vehicle-kit, cars, trucks), verkeer, parkeren, politie, achtervolging,
                            race, oogst, vliegtuig

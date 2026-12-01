@@ -12,6 +12,12 @@ export const LOGOS = {
       8.0,
       184,
       184
+    ],
+    "fullBox": [
+      8.0,
+      8.0,
+      184,
+      184
     ]
   },
   "coffee": {
@@ -22,12 +28,24 @@ export const LOGOS = {
       33.0,
       140,
       140
+    ],
+    "fullBox": [
+      21.0,
+      44.5,
+      157,
+      157
     ]
   },
   "mall": {
     "full": "<path d=\"M72 62 V50 A28 28 0 0 1 128 50 V62\" fill=\"none\" class=\"i\"/> <path d=\"M44 62 H156 L166 184 H34Z\" fill=\"#c9643b\" class=\"i\"/> <path d=\"M100 76 L126.6 103.72 H114.0 L135.0 142 H65.0 L86.0 103.72 H73.4Z\" fill=\"#f7ead9\" class=\"i\"/> <text x=\"100\" y=\"172\" font-size=\"30\" fill=\"#f7ead9\" stroke=\"#2a1810\" stroke-width=\"4.8\" paint-order=\"stroke\" text-anchor=\"middle\">MALL</text>",
     "mark": "<path d=\"M72 62 V50 A28 28 0 0 1 128 50 V62\" fill=\"none\" class=\"i\"/> <path d=\"M44 62 H156 L166 184 H34Z\" fill=\"#c9643b\" class=\"i\"/> <path d=\"M100 76 L126.6 103.72 H114.0 L135.0 142 H65.0 L86.0 103.72 H73.4Z\" fill=\"#f7ead9\" class=\"i\"/> ",
     "markBox": [
+      15.0,
+      18.0,
+      170,
+      170
+    ],
+    "fullBox": [
       15.0,
       18.0,
       170,
@@ -42,6 +60,12 @@ export const LOGOS = {
       5.3,
       169.4,
       169.4
+    ],
+    "fullBox": [
+      -1.5,
+      5.0,
+      202,
+      202
     ]
   },
   "air": {
@@ -50,6 +74,12 @@ export const LOGOS = {
     "markBox": [
       6.0,
       6.0,
+      188,
+      188
+    ],
+    "fullBox": [
+      6.0,
+      32.5,
       188,
       188
     ]
@@ -62,6 +92,28 @@ export const LOGOS = {
       14.0,
       160,
       160
+    ],
+    "fullBox": [
+      4.5,
+      14.0,
+      191,
+      191
+    ]
+  },
+  "lodge": {
+    "full": "<circle cx=\"100\" cy=\"100\" r=\"88\" fill=\"#f4a259\" class=\"i\"/><circle cx=\"62\" cy=\"76\" r=\"20\" fill=\"#ffd23f\"/><path d=\"M46 90 L55.88 111.84 H51.2 L59.0 142 H33.0 L40.8 111.84 H36.12Z\" fill=\"#2f6b45\" class=\"i\"/><path d=\"M162 88 L171.12 110.68 H166.8 L174.0 142 H150.0 L157.2 110.68 H152.88Z\" fill=\"#2f6b45\" class=\"i\"/><path d=\"M25 146 Q100 132 175 146 A88 88 0 0 1 25 146Z\" fill=\"#3f7a4a\" class=\"i\"/><path d=\"M70 108 V146\" stroke=\"#2a1810\" stroke-width=\"12\" stroke-linecap=\"round\"/><path d=\"M70 108 V146\" stroke=\"#8b7a64\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M84 108 V148\" stroke=\"#2a1810\" stroke-width=\"12\" stroke-linecap=\"round\"/><path d=\"M84 108 V148\" stroke=\"#8b7a64\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M116 108 V148\" stroke=\"#2a1810\" stroke-width=\"12\" stroke-linecap=\"round\"/><path d=\"M116 108 V148\" stroke=\"#8b7a64\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M128 108 V146\" stroke=\"#2a1810\" stroke-width=\"12\" stroke-linecap=\"round\"/><path d=\"M128 108 V146\" stroke=\"#8b7a64\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M64 104 Q60 92 70 86 Q76 82 86 82 L100 78 Q110 66 124 70 Q136 74 136 88 L134 104 Q130 116 116 116 H76 Q66 114 64 104Z\" fill=\"#4a2e1c\" class=\"i\"/><path d=\"M66 92 Q60 94 60 100\" fill=\"none\" stroke=\"#2a1810\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M126 72 L144 78 Q158 82 166 96 Q174 108 168 117 Q162 123 153 119 L145 112 Q138 104 128 98Z\" fill=\"#4a2e1c\" class=\"i\"/><path d=\"M157 108 Q165 103 168 112 Q164 120 156 116Z\" fill=\"#6b4a32\"/><path d=\"M137 104 Q140 116 134 120\" fill=\"none\" stroke=\"#2a1810\" stroke-width=\"9\" stroke-linecap=\"round\"/><path d=\"M137 104 Q140 116 134 120\" fill=\"none\" stroke=\"#4a2e1c\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M140 80 Q134 70 138 64 Q146 70 146 80Z\" fill=\"#4a2e1c\" class=\"i\"/><path d=\"M142 82 Q128 72 114 68 L120 63 L111 56 L124 56 L119 45 L130 51 L132 40 L139 52 L144 44 L147 58 Q151 72 148 82Z\" fill=\"#e8c896\" class=\"i\"/><circle cx=\"150\" cy=\"91\" r=\"4.6\" fill=\"#fff\" stroke=\"#2a1810\" stroke-width=\"2.2\"/><circle cx=\"151.5\" cy=\"91.5\" r=\"2.3\" fill=\"#2a1810\"/>",
+    "mark": "<circle cx=\"100\" cy=\"100\" r=\"88\" fill=\"#f4a259\" class=\"i\"/><circle cx=\"62\" cy=\"76\" r=\"20\" fill=\"#ffd23f\"/><path d=\"M46 90 L55.88 111.84 H51.2 L59.0 142 H33.0 L40.8 111.84 H36.12Z\" fill=\"#2f6b45\" class=\"i\"/><path d=\"M162 88 L171.12 110.68 H166.8 L174.0 142 H150.0 L157.2 110.68 H152.88Z\" fill=\"#2f6b45\" class=\"i\"/><path d=\"M25 146 Q100 132 175 146 A88 88 0 0 1 25 146Z\" fill=\"#3f7a4a\" class=\"i\"/><path d=\"M70 108 V146\" stroke=\"#2a1810\" stroke-width=\"12\" stroke-linecap=\"round\"/><path d=\"M70 108 V146\" stroke=\"#8b7a64\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M84 108 V148\" stroke=\"#2a1810\" stroke-width=\"12\" stroke-linecap=\"round\"/><path d=\"M84 108 V148\" stroke=\"#8b7a64\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M116 108 V148\" stroke=\"#2a1810\" stroke-width=\"12\" stroke-linecap=\"round\"/><path d=\"M116 108 V148\" stroke=\"#8b7a64\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M128 108 V146\" stroke=\"#2a1810\" stroke-width=\"12\" stroke-linecap=\"round\"/><path d=\"M128 108 V146\" stroke=\"#8b7a64\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M64 104 Q60 92 70 86 Q76 82 86 82 L100 78 Q110 66 124 70 Q136 74 136 88 L134 104 Q130 116 116 116 H76 Q66 114 64 104Z\" fill=\"#4a2e1c\" class=\"i\"/><path d=\"M66 92 Q60 94 60 100\" fill=\"none\" stroke=\"#2a1810\" stroke-width=\"5\" stroke-linecap=\"round\"/><path d=\"M126 72 L144 78 Q158 82 166 96 Q174 108 168 117 Q162 123 153 119 L145 112 Q138 104 128 98Z\" fill=\"#4a2e1c\" class=\"i\"/><path d=\"M157 108 Q165 103 168 112 Q164 120 156 116Z\" fill=\"#6b4a32\"/><path d=\"M137 104 Q140 116 134 120\" fill=\"none\" stroke=\"#2a1810\" stroke-width=\"9\" stroke-linecap=\"round\"/><path d=\"M137 104 Q140 116 134 120\" fill=\"none\" stroke=\"#4a2e1c\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M140 80 Q134 70 138 64 Q146 70 146 80Z\" fill=\"#4a2e1c\" class=\"i\"/><path d=\"M142 82 Q128 72 114 68 L120 63 L111 56 L124 56 L119 45 L130 51 L132 40 L139 52 L144 44 L147 58 Q151 72 148 82Z\" fill=\"#e8c896\" class=\"i\"/><circle cx=\"150\" cy=\"91\" r=\"4.6\" fill=\"#fff\" stroke=\"#2a1810\" stroke-width=\"2.2\"/><circle cx=\"151.5\" cy=\"91.5\" r=\"2.3\" fill=\"#2a1810\"/>",
+    "markBox": [
+      8.0,
+      8.0,
+      184,
+      184
+    ],
+    "fullBox": [
+      8.0,
+      8.0,
+      184,
+      184
     ]
   }
 };
@@ -101,7 +153,7 @@ export function logoSignTexture(key, { lines = null, worldW, worldH, bg = null, 
   const tex = signTexture(c, 4);
   if (!lines) {
     const size = Math.min(W, H) * fit;
-    drawLogo(ctx, logo.full, (W - size) / 2, (H - size) / 2, size, tex);
+    drawLogo(ctx, logo.full, (W - size) / 2, (H - size) / 2, size, tex, logo.fullBox.join(' '));
     return tex;
   }
   const pad = Math.round(H * 0.06);

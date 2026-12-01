@@ -96,7 +96,12 @@ export const ruralLots = [
   { netSamples: ringSamples, near: [-190, -224], outward: false, dist: 18.0, type: 'cabin', yawOff: -0.08 },
   { netSamples: ringSamples, near: [40, -262], outward: true, dist: 18.0, type: 'house_blue', yawOff: 0.06 },
   { netSamples: ringSamples, near: [302, 95], outward: false, dist: 17.5, type: 'house_yellow', yawOff: -0.05 },
-  { netSamples: ringSamples, near: [262, 125], outward: true, dist: 17.0, type: 'cabin', yawOff: 0.0, tag: 'moose_lodge' },
+  // Moose Lake Lodge (places/lodge.js): hotel met voorplein in het bos, het meer ligt aan de overkant van de weg
+  {
+    netSamples: ringSamples, near: [262, 125], outward: true, dist: 30.0, type: 'lodge', name: 'MOOSE LAKE LODGE', tag: 'moose_lodge',
+    yawOff: 0.0, drivewayStopShort: 18.6, flatElevOffset: -0.05,
+    flatBox: { minLX: -24, maxLX: 24, minLZ: -18, maxLZ: 20, blend: 12 }
+  },
   // Vrijstaande huizen met voortuin langs de doorgetrokken dorpslanen (overgang dorp -> platteland)
   { netSamples: westAveSamples, near: [-28, 145], outward: true, dist: 13.5, type: 'house_blue', yawOff: 0, flatElevOffset: -0.22, padRadius: 9.5 },
   { netSamples: westAveSamples, near: [-28, 145], outward: false, dist: 13.5, type: 'house_yellow', yawOff: 0, flatElevOffset: -0.22, padRadius: 9.5 },
@@ -264,9 +269,9 @@ export const ruralLots = [
 //  - 8,8 m  groot verkeer: mall en zagerij (vrachtwagens)
 // Een perceel kan de inrit opzij schuiven met drivewayLX (lokaal, langs de weg), bv. naar het midden van een parkeerplein.
 const DRIVEWAY_WIDE = ['store', 'sawmill'];
-const DRIVEWAY_PUBLIC = ['cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall', 'airfield', 'fair', 'farm'];
+const DRIVEWAY_PUBLIC = ['cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall', 'airfield', 'fair', 'farm', 'lodge'];
 // Grindopritten krijgen de kleur van het erf/plein waar ze op uitkomen (geen naad tussen oprit en erf)
-const DRIVEWAY_COLOR = { farm: 0xb8a386, sawmill: 0xc2ab88, fair: 0xc2ab88, airfield: 0xb8b4ac, fishstall: 0xcdb894 };
+const DRIVEWAY_COLOR = { farm: 0xb8a386, sawmill: 0xc2ab88, fair: 0xc2ab88, airfield: 0xb8b4ac, fishstall: 0xcdb894, lodge: 0xc2ab88 };
 export function drivewayHalfWidth(type) {
   if (DRIVEWAY_WIDE.includes(type)) return 4.4;
   if (DRIVEWAY_PUBLIC.includes(type)) return 3.4;

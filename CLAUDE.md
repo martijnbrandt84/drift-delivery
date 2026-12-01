@@ -54,13 +54,23 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
 - **Wegwijzers hebben één vaste maat** (2,0 x 1,0 m). Past de naam niet op één regel, dan gaat hij per woord over
   meer regels; pas als één woord te lang is, wordt de letter kleiner. Het bord groeit niet mee.
 - **Geen dubbel naambord**: bij de ingang komt geen wegwijzer als de plek zelf al een naambord heeft dat je vanaf
-  de weg leest (kermispoort, MOTEL-bord, PINEWOOD MALL-zuil, schoolbord, SHERIFF'S OFFICE op de gevel). Een plek
-  zonder eigen bord (boerderij, zagerij, vliegveld) krijgt er wel een.
+  de weg leest (kermispoort, MOTEL-bord, PINEWOOD MALL-zuil, schoolbord, SHERIFF'S OFFICE op de gevel, PINEWOOD
+  TIMBER op het kantoortje, MOOSE LAKE LODGE op het oprijdak). Een plek zonder eigen bord (boerderij, vliegveld) krijgt er wel een.
+- **Bedrijfsnamen direct op het gebouw**, niet op een los wit bord; alleen op de kant die je vanaf de weg ziet.
+- **Moose Lake Lodge** (`places/lodge.js`, gekozen ontwerp A1): klein hotel (~14 kamers, twee lagen), niet groter,
+  zodat het niet misstaat. Veldsteen onderin, blokhout bovenin, groene schilddaken, in het midden een hoge A-gevel
+  met glazen pui (lobby tot in de nok) en oprijdak met de naam en een elandgewei op de gevel; tegen de linker
+  kopgevel een kanorek met drie kano's ondersteboven. Het voorplein is geen rechthoek: vier
+  parkeervakken per kant direct langs de gevel (neus naar het gebouw, geen lege strook ertussen), een brede
+  rijstrook ervoor, en een rond deel met de vuurplaats waar je helemaal omheen rijdt (rijbaan ~6,5 m breed), zodat
+  je zonder steken een vak in draait. Een inrit van ~6 m naar de weg. Aan de weg
+  een eigen bord met logo op twee palen (geen wegwijzer). Het meer ligt aan de overkant van de weg en speelt geen
+  rol. Geen gekruiste dakspanten op de nok (oogden als losse puntjes); balkkoppen steken hooguit 0,2 m uit.
 - **Logo's van bedrijven**: eenvoudige vlakke vormen met inktlijn, zoals de eerste logoronde (de verfijndere
   variant met schaduwtinten en boogtekst is afgewezen). De naam staat altijd helemaal op één ondergrond: niet half
   over de rand van een vlak, niet buiten het logo en niet achter een vorm. Lichte tekst op een kleurvlak krijgt een
   inktrand; donkere tekst op een lichte ondergrond niet. Gekozen (in `core/logos.js`): Pine Burger A (met tomaat en
-  sla), Pine Coffee C, Mall B, Timber A, Air A, Piney's A; Garden Center, Cinema, Motel, Fresh Fish, Lodge en Fair
+  sla), Pine Coffee C, Mall B, Timber A, Air A, Piney's A, Moose Lake Lodge M2 (eland in profiel bij zonsondergang, alles binnen het rondje); Garden Center, Cinema, Motel, Fresh Fish en Fair
   hebben nog geen logo (keuze uit de nieuwe ronde D/E/F volgt).
 - **Tekst op borden past altijd**: via `fitText`/`fitLines` (`core/sign-text.js`), canvas in de verhouding van het
   bord, namen minstens 0,14 m hoog, niets voor de tekst. Te lang: over meer regels, of het bord (geen wegwijzer)
@@ -90,6 +100,11 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
   heup/schouder (`animalLeg`, stance hoof/digi); beer, wasbeer en bever eenvoudige poten in twee delen. Liggen per
   type (hert/eland/koe 'tuck', beer 'sphinx', vos 'loaf'; wasbeer en bever gaan niet liggen). Looppatronen in
   `GAITS` (stap in vier tellen; rennen per soort). Gangen controleren met een beeldreeks over een hele pas.
+- **Soepel bewegen**: een dier dat ergens niet heen kan, loopt eromheen (één kant kiezen en vasthouden) of blijft
+  staan; het draait nooit op de plek of trilt heen en weer. Het lijf draait zacht bij naar waar het loopt. Bewaakt
+  door `tools/tests/animal-motion.test.mjs` (draaisnelheid, schokken, omslagen).
+- **Dieren merken het vliegtuig**: in de lucht kijken ze naar het vliegtuig (niet naar de geparkeerde auto), laag
+  overvliegen laat ze schrikken, hoog niet (`threat` in `player/state.js`).
 - **Vogels** (`bird-kit.js`): ogen altijd met `onto` op de kopvorm; staarten uit het lijf zelf; geen losse donkere
   vleugelpunten (ook niet bij arend en reiger); vleugels nooit spiegelen met negatieve schaal. Maten: kalkoen
   ~1,3 m, kip ~0,7, zwaan ~1,5 m, reiger ~1,6 (kleiner dan het hert), zeearend spanwijdte ~3,4 m; eenden en

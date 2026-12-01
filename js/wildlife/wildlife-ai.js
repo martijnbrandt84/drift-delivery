@@ -13,6 +13,7 @@ import { sound } from '../core/audio.js';
 import { ANIMAL_MASS, KNOCK_STYLE, startKnock, updateKnock, shoveKnocked } from './animal-knock.js';
 import { turkeys, deerList, foxes, ducks, chickens, foxDarkMat, beakYellowMat, darkHoofMat } from './wildlife.js';
 import { markDynamic } from '../core/static.js';
+import { threat, threatDist } from '../player/state.js';
 
 // =========================================================
 // DIEREN-GEDRAG: lopende poten, wegen/gebouwen/water mijden,
@@ -68,24 +69,57 @@ function standHeight(a, x, z, allowRoad) {
   return y;
 }
 
-// Probeer een stap; bij een obstakel draait het dier af
+// Probeer een stap in de richting die het dier wil (a.angle). Bij een obstakel loopt het eromheen: het kiest
+// één kant en houdt die een tijdje vast (a.detourSide), zodat het langs een hek of muur loopt in plaats van heen
+// en weer te schokken. De richting waarin het echt loopt staat in a.moveAng (daar draait het lijf naartoe); wat
+// het wil blijft a.angle. Is er nergens ruimte, dan blijft het staan (geen gedraai op de plek).
+const DETOURS = Array.from({ length: 17 }, (_, i) => 0.15 * (i + 1)); // fijne stapjes: vloeiend om een gebouw heen
 function step(a, speed, dt, allowRoad = false) {
-  const nx = a.root.position.x + Math.sin(a.angle) * speed * dt;
-  const nz = a.root.position.z + Math.cos(a.angle) * speed * dt;
-  let y = standHeight(a, nx, nz, allowRoad);
+  const p = a.root.position;
+  const d = speed * dt;
+  const look = Math.max(d, 0.6); // een stukje vooruitkijken, zodat het dier niet pas vlak voor de muur afbuigt
+  const free = (t) => standHeight(a, p.x + Math.sin(t) * look, p.z + Math.cos(t) * look, allowRoad) !== null;
+  a.detourT = Math.max(0, (a.detourT || 0) - dt);
+  let ang = null;
+  if (free(a.angle)) {
+    ang = a.angle;
+  } else {
+    const firstFree = (side) => {
+      for (const o of DETOURS) if (free(a.angle + side * o)) return o;
+      return null;
+    };
+    let side = a.detourT > 0 ? a.detourSide : 0;
+    if (!side) {
+      // nieuwe omweg: de kant met de kleinste afwijking
+      const l = firstFree(-1);
+      const r = firstFree(1);
+      side = l === null ? 1 : r === null ? -1 : l < r ? -1 : r < l ? 1 : a.detourSide || (Math.random() < 0.5 ? -1 : 1);
+    }
+    let o = firstFree(side);
+    if (o === null) {
+      side = -side;
+      o = firstFree(side);
+    }
+    if (o !== null) {
+      ang = a.angle + side * o;
+      a.detourSide = side;
+      a.detourT = 1.2;
+    }
+  }
+  let y = ang === null ? null : standHeight(a, p.x + Math.sin(ang) * d, p.z + Math.cos(ang) * d, allowRoad);
   if (y === null && a.stuck > 1.5) {
     // Vastgelopen (bijv. gespawnd op een lastige plek): toch even doorlopen, behalve het water in
-    const gy = getTerrainHeight(nx, nz);
+    ang = a.angle;
+    const gy = getTerrainHeight(p.x + Math.sin(ang) * d, p.z + Math.cos(ang) * d);
     if (gy > WATER_LEVEL + 0.2 || a.wader) y = gy;
   }
   if (y === null) {
     a.stuck += dt;
-    a.angle += (a.turnDir || 1) * (1.2 + Math.random() * 1.2);
-    a.turnDir = Math.random() < 0.5 ? -1 : 1;
     return false;
   }
   a.stuck = 0;
-  a.root.position.set(nx, y, nz);
+  a.moveAng = ang;
+  p.set(p.x + Math.sin(ang) * d, y, p.z + Math.cos(ang) * d);
   return true;
 }
 
@@ -304,6 +338,13 @@ function animateRest(a, speed, dt, elapsed) {
 }
 
 const angleTo = (fx, fz, tx, tz) => Math.atan2(tx - fx, tz - fz);
+// zacht bijdraaien: grote draaien met de maximale snelheid, kleine correcties geleidelijk (geen schokjes)
+function easeTurn(cur, target, dt, maxRate = 8) {
+  let d = target - cur;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return cur + THREE.MathUtils.clamp(d * Math.min(1, 6 * dt), -maxRate * dt, maxRate * dt);
+}
 function turnTowards(cur, target, rate) {
   let d = target - cur;
   while (d > Math.PI) d -= Math.PI * 2;
@@ -758,7 +799,7 @@ function knockPose(a, dt) {
 function afterKnock(a, px, pz) {
   const p = a.root.position;
   const away = angleTo(px, pz, p.x, p.z);
-  a.root.rotation.y = a.angle = away;
+  a.angle = a.species === 'bear' || a.species === 'moose' ? a.root.rotation.y : away;
   a.dash = 0;
   a.bound = 0;
   if (a.species === 'bear') {
@@ -872,6 +913,7 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     a.root.visible = dist <= 220; // verder weg is het dier maar een paar pixels: niet tekenen
     if (dist > 175) continue;
     a.timer -= dt;
+    const tdist = threatDist(dist); // afstand tot de speler, met de hoogte van het vliegtuig erbij
 
     // --- Aangereden: elke soort op zijn eigen manier (zie animal-knock.js) ---
     if (a.knock) {
@@ -892,14 +934,14 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
         animateGait(a, 0, dt, elapsed, a.stride);
       } else {
         if (a.bodyGroup) a.bodyGroup.rotation.x = THREE.MathUtils.lerp(a.bodyGroup.rotation.x, 0, 8 * dt);
-        a.charging = a.rage > 0.1 && dist < 30;
+        a.charging = a.rage > 0.1 && tdist < 30;
         if (a.charging) {
           a.angle = turnTowards(a.angle, toCar, 4 * dt);
           step(a, a.run * 1.3, dt, true);
           animateGait(a, a.run * 1.3, dt, elapsed, a.stride);
         } else animateGait(a, 0, dt, elapsed, a.stride);
       }
-      a.root.rotation.y = a.angle;
+      a.root.rotation.y = turnTowards(a.root.rotation.y, a.angle, 8 * dt);
       alignToGround(a);
       if (a.rage <= 0) {
         a.charging = false;
@@ -913,7 +955,7 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     if (a.angry > 0) {
       a.angry -= dt;
       a.angle = turnTowards(a.angle, angleTo(p.x, p.z, px, pz), 5 * dt);
-      a.root.rotation.y = a.angle;
+      a.root.rotation.y = turnTowards(a.root.rotation.y, a.angle, 8 * dt);
       if (a.neckPivot) a.neckPivot.rotation.x = THREE.MathUtils.lerp(a.neckPivot.rotation.x, 0.5, 6 * dt);
       a.cycle = (a.cycle || 0) + dt * 9;
       if (a.legs) a.legs.forEach((l, i) => { l.pivot.rotation.x = i < 2 ? Math.max(0, Math.sin(a.cycle + i * Math.PI)) * 0.6 * l.sign : 0; });
@@ -929,11 +971,21 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
 
     // --- Beren: omdraaien en grommen ---
     if (a.species === 'bear') {
-      const close = dist < 14 + fleeBoost * 0.5 || (horn && Math.hypot(p.x - horn.x, p.z - horn.z) < 40);
+      const close = tdist < 14 + fleeBoost * 0.5 + threat.loud || (horn && Math.hypot(p.x - horn.x, p.z - horn.z) < 40);
+      if (a.dodgeT > 0) {
+        // opzij springen: één richting, een halve seconde volhouden (niet elk beeld een kwartslag draaien)
+        a.dodgeT -= dt;
+        a.angle = a.dodgeAng;
+        const moved = step(a, a.run, dt);
+        a.root.rotation.y = turnTowards(a.root.rotation.y, moved ? a.moveAng : a.angle, 8 * dt);
+        alignToGround(a);
+        animateGait(a, moved ? a.run : 0, dt, elapsed, a.stride);
+        continue;
+      }
       if (close) {
         a.restT = 0;
         a.angle = turnTowards(a.angle, angleTo(p.x, p.z, px, pz), 4 * dt);
-        a.root.rotation.y = a.angle;
+        a.root.rotation.y = turnTowards(a.root.rotation.y, a.angle, 8 * dt);
         if (a.neckPivot) a.neckPivot.rotation.x = THREE.MathUtils.lerp(a.neckPivot.rotation.x, -0.35, 6 * dt);
         if (a.bodyGroup) a.bodyGroup.rotation.x = THREE.MathUtils.lerp(a.bodyGroup.rotation.x, -0.12, 6 * dt);
         if (!a.growled || elapsed - a.growled > 5) {
@@ -941,9 +993,10 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
           sound.playGrowl();
         }
         // Rijd je er hard op af, dan springt hij toch opzij
-        if (dist < 6 && playerSpeed > 6) {
-          a.angle += Math.PI / 2;
-          step(a, a.run, dt);
+        if (tdist < 6 && playerSpeed > 6) {
+          const toCar = angleTo(p.x, p.z, px, pz);
+          a.dodgeAng = toCar + (a.turnDir || 1) * Math.PI / 2;
+          a.dodgeT = 0.6;
         }
         animateGait(a, 0, dt, elapsed, a.stride);
         continue;
@@ -952,16 +1005,19 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     }
 
     // --- Schrikken van auto en toeter ---
-    const fleeR = a.flee + fleeBoost;
-    if (a.flee > 0 && (dist < fleeR || (horn && Math.hypot(p.x - horn.x, p.z - horn.z) < 38))) {
+    const fleeR = a.flee + fleeBoost + threat.loud;
+    if (a.flee > 0 && (tdist < fleeR || (horn && Math.hypot(p.x - horn.x, p.z - horn.z) < 38))) {
       if (a.fear <= 0 && a.species === 'turkey') sound.playTurkeyGobble();
       if (a.fear <= 0 && a.species === 'deer') {
-        a.alertT = dist < 8 ? 0.15 : 0.5; // even verstijven voor het wegspringt (vlakbij: meteen weg)
+        a.alertT = tdist < 8 ? 0.15 : 0.5; // even verstijven voor het wegspringt (vlakbij: meteen weg)
         a.bound = 2.2 + Math.random();
       }
+      const startled = a.fear <= 0;
+      if (startled) a.fleeJit = (Math.random() - 0.5) * 0.6;
       a.fear = 1.6 + Math.random();
-      const src = dist < fleeR || !horn ? { x: px, z: pz } : horn;
-      a.angle = angleTo(src.x, src.z, p.x, p.z) + (Math.random() - 0.5) * 0.6;
+      const src = tdist < fleeR || !horn ? { x: px, z: pz } : horn;
+      const away = angleTo(src.x, src.z, p.x, p.z) + (a.fleeJit || 0);
+      a.angle = startled ? away : turnTowards(a.angle, away, 5 * dt);
       a.crossing = null;
     }
 
@@ -983,7 +1039,7 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
       allowRoad = true; // vluchten mag over de weg, liever van de weg af dan blijven staan
       if (!step(a, speed, dt, true)) speed = 0;
       // Spring-effect als de auto vlakbij is
-      if (dist < 7 && a.bodyGroup && a.species === 'fox') a.bodyGroup.position.y = 0.4;
+      if (tdist < 7 && a.bodyGroup && a.species === 'fox') a.bodyGroup.position.y = 0.4;
       if (a.bound > 0) {
         a.bound -= dt;
         speed = a.run * 1.2;
@@ -1036,7 +1092,8 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
       }
     }
 
-    a.root.rotation.y = turnTowards(a.root.rotation.y, a.angle, 8 * dt);
+    // het lijf draait naar waar het dier heen loopt (bij een omweg langs een muur) of, stilstaand, naar wat het wil
+    a.root.rotation.y = easeTurn(a.root.rotation.y, (speed > 0 || a.stuck > 0) && a.moveAng !== undefined ? a.moveAng : a.angle, dt);
     alignToGround(a);
     animateGait(a, speed, dt, elapsed, a.stride);
     if (a.bound > 0 && a.bodyGroup && a.gait !== 'deer') a.bodyGroup.position.y = Math.abs(Math.sin(a.cycle * 0.5)) * 0.9; // sprongen
@@ -1352,4 +1409,4 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
   }
 }
 
-export const wildlifeDebug = { moose, squirrels, eagles };
+export const wildlifeDebug = { moose, squirrels, eagles, landAnimals };

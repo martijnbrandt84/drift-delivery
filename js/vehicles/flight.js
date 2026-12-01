@@ -138,6 +138,14 @@ function buildAirfield() {
   backTop.rotation.y = Math.PI / 2;
   backTop.position.set(0, 2.6, -5.35);
   hangar.add(backTop);
+  // naam en logo direct op beide lange zijwanden (geen los bord)
+  const hangarTex = logoSignTexture('air', { lines: ['PINEWOOD AIR'], worldW: 8.4, worldH: 1.5, fg: '#d62839', role: 'name' });
+  [-1, 1].forEach((sd) => {
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.5), new THREE.MeshBasicMaterial({ map: hangarTex, transparent: true, ...SIGN_MAT_OPTS }));
+    name.position.set(sd * 5.47, 1.45, 0);
+    name.rotation.y = sd * Math.PI / 2;
+    hangar.add(name);
+  });
   hangar.position.set(9.5, 0.2, -6);
   hangar.rotation.y = -Math.PI / 2; // opening naar -lx (platform)
   g.add(hangar);
@@ -380,10 +388,17 @@ function createPlane() {
   landingLight.position.set(3.6, 1.28, 1.38); // landingslicht in de voorrand van de linkervleugel (voor de piloot)
   g.add(landingLight);
   // landingsgestel: hoofdwielen met wielkappen, neuswiel op een poot
+  // De stang van elk wiel zit vast aan de onderkant van de romp (romp: x ±0,58, onderkant y -0,42) en loopt
+  // schuin naar buiten tot in de wielkap; de neuspoot loopt recht omhoog de motorkap in.
   [[-0.9, 0.6], [0.9, 0.6], [0, 2.1]].forEach(([wx, wz], i) => {
-    const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.1), darkMat), 0.014);
-    leg.position.set(wx, -0.55, wz);
-    if (i < 2) leg.rotation.z = Math.sign(wx) * -0.35;
+    const top = i < 2 ? { x: Math.sign(wx) * 0.4, y: -0.3 } : { x: 0, y: -0.25 };
+    const bot = { x: wx, y: i < 2 ? -0.7 : -0.85 };
+    const dx = top.x - bot.x;
+    const dy = top.y - bot.y;
+    const len = Math.hypot(dx, dy);
+    const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.1, len, 0.16), darkMat), 0.014);
+    leg.position.set((top.x + bot.x) / 2, (top.y + bot.y) / 2, wz);
+    leg.rotation.z = -Math.atan2(dx, dy);
     g.add(leg);
     const wheel = createOutlinedMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 12), darkMat, 0.02, false);
     wheel.rotation.z = Math.PI / 2;
@@ -405,6 +420,10 @@ const plane = createPlane();
 export const planeObject = plane;
 // Het vliegtuig als obstakel voor voertuigen: alleen als het op of vlak boven de grond is
 export const PLANE_BODY_R = 3.0;
+// hoogte van de wielen boven de grond of het water
+export function planeAltitude() {
+  return Math.max(0, flight.y - GEAR_H - Math.max(getTerrainHeight(flight.x, flight.z), WATER_LEVEL));
+}
 export function planeOnGroundLevel() {
   if (!lot || flight.crashTimer > 0) return false;
   return flight.y - GEAR_H - Math.max(getTerrainHeight(flight.x, flight.z), WATER_LEVEL) < 2.2;

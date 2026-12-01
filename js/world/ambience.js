@@ -17,7 +17,8 @@ import { updateWaterWaves, waterMesh } from './terrain.js';
 
 const tempVec = new THREE.Vector3();
 
-export function updateAmbience(dt, elapsed, px, pz, totalSpeed) {
+// ax, az: waar de speler is voor de dieren (in het vliegtuig: het vliegtuig)
+export function updateAmbience(dt, elapsed, px, pz, totalSpeed, ax = px, az = pz) {
   if (lighthouseBeamPivot) {
     lighthouseBeamPivot.rotation.y = elapsed * 0.65;
     if (lighthouseBeamMat) {
@@ -34,7 +35,7 @@ export function updateAmbience(dt, elapsed, px, pz, totalSpeed) {
   updateAttractions(elapsed, dt, isNightMode);
   updateOrcas(elapsed, dt, px, pz);
   updateCrops(px, pz, carState.vx, carState.vz, dt);
-  updateCows(px, pz, dt, elapsed);
+  updateCows(ax, az, dt, elapsed);
   nightSkyGroup.position.set(px, 0, pz);
   // Zichtbare zon: zakt bij zonsondergang echt achter de horizon
   const sunElev = Math.max(-0.12, sunDiscHeight);

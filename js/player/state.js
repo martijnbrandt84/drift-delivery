@@ -14,6 +14,13 @@ export const game = {
 };
 try { game.policeOn = localStorage.getItem('pinewood-police') === 'on'; } catch (e) { /* geen opslag */ }
 
+// Wat de dieren van de speler merken. In de auto: de afstand. In het vliegtuig telt ook de hoogte mee
+// (hoog overvliegen schrikt niet af) en maakt de motor meer lawaai (loud: extra meters schrikafstand).
+export const threat = { alt: 0, loud: 0 };
+export function threatDist(d) {
+  return Math.hypot(d, threat.alt);
+}
+
 export const keys = { forward: false, backward: false, left: false, right: false, handbrake: false };
 export const carState = {
   vx: 0,

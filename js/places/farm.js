@@ -30,6 +30,7 @@ import { ANIMAL_MASS, KNOCK_STYLE, startKnock, updateKnock, shoveKnocked } from 
 import { deciduousFoliageObjects } from '../core/scene-setup.js';
 import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from '../world/island-scenery.js';
 import { markDynamic } from '../core/static.js';
+import { threat, threatDist } from '../player/state.js';
 
 // =========================================================
 // GROTE AFGELEGEN BOERDERIJ: SCHUUR, DUBBELE SILO, BOERENHUIS,
@@ -1245,7 +1246,7 @@ export function updateCows(px, pz, dt, elapsed) {
       c.collider.x = pos.x;
       c.collider.z = pos.z;
     }
-    if (distPlayer < 10 && c.speed < 2) {
+    if (threatDist(distPlayer) < 10 + threat.loud * 0.5 && c.speed < 2) {
       c.restT = 0;
       // Schrikken: doel aan de andere kant van de wei kiezen
       const away = Math.atan2(pos.x - px, pos.z - pz) - c.yaw;

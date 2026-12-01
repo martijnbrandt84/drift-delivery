@@ -16,6 +16,7 @@ import { tagMap } from '../core/map-tags.js';
 import { createLogPile } from '../physics/log-piles.js';
 import { markDynamic } from '../core/static.js';
 import { fitText, signCanvas, signTexture } from '../core/sign-text.js';
+import { logoSignTexture } from '../core/logos.js';
 
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
@@ -162,7 +163,7 @@ function createCaravan__build(stripeHex) {
   return g;
 }
 
-function createCampfire() {
+export function createCampfire() {
   const g = new THREE.Group();
   for (let k = 0; k < 9; k++) {
     const a = (k / 9) * Math.PI * 2;
@@ -512,6 +513,14 @@ function buildSawmill(lot) {
   office.position.set(10.5, 0.15, 14);
   office.rotation.y = -Math.PI * 0.5;
   g.add(office);
+  // naam en logo direct op de zijwand van het kantoortje aan de wegkant (lokaal +z van het perceel; geen los bord)
+  const millTex = logoSignTexture('timber', { lines: ['PINEWOOD', 'TIMBER'], worldW: 3.6, worldH: 1.3, fg: '#f7ead9', role: 'name' });
+  [1].forEach((sd) => {
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.3), new THREE.MeshBasicMaterial({ map: millTex, transparent: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false }));
+    name.position.set(sd * (4.8 / 2 + 0.03), 2.15, 0);
+    name.rotation.y = sd * Math.PI / 2;
+    office.add(name);
+  });
   collide(10.5, 14, 2.9);
 
   // Geparkeerde pickup bij het kantoor
@@ -524,7 +533,7 @@ function buildSawmill(lot) {
   scene.add(truck.root);
   parkedCars.push(truck);
 
-  entranceSign(lot, ['TIMBER MILL', 'Sawmill'], 'route');
+  // geen wegwijzer bij de ingang: PINEWOOD TIMBER op het kantoortje aan de wegkant zegt het al
 
   // De zagerij ligt in het bos: een open houtplaats met bos achter en opzij (luchtig vlak bij de loodsen),
   // de kant van de weg open

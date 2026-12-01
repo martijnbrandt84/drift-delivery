@@ -6,6 +6,7 @@ import { getTerrainHeight } from '../world/terrain.js';
 import { birdBody, birdHead, flightWing, birdLeg, addBeak } from './bird-kit.js';
 import { addEyes, kitVertexMat } from './animal-kit.js';
 import { markDynamic } from '../core/static.js';
+import { threat, threatDist } from '../player/state.js';
 
 // =========================================================
 // MEEUWEN bij het viskraampje en op het noordstrand.
@@ -165,7 +166,7 @@ function updateColony(col, dt, elapsed, px, pz, playerSpeed) {
         g.timer = 1.5 + Math.random() * 3;
         g.root.rotation.y += (Math.random() - 0.5) * 2;
       }
-      if (d < 10 && playerSpeed > 1) {
+      if (threatDist(d) < 10 + threat.loud && playerSpeed > 1) {
         g.state = 'takeoff';
         g.t = 0;
         g.angle = Math.atan2(p.x - home.x, p.z - home.z);

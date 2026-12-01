@@ -37,14 +37,15 @@ import './vehicles/race.js';
 import './vehicles/harvest.js';
 import { bindPolicePool, updatePolicePatrol } from './vehicles/police.js';
 import './places/school.js';
+import './places/lodge.js'; // Moose Lake Lodge: hotel met glazen A-gevel, oprijdak en voorplein
 import './places/garden-center.js';
 import './places/north-pier.js'; // viskraampje met oprit en twee parkeervakken aan de kustweg
 import './core/touch-controls.js';
 import './physics/log-piles.js';
-import { airfieldLights, flight, planeObject } from './vehicles/flight.js';
+import { airfieldLights, flight, planeObject, planeAltitude } from './vehicles/flight.js';
 
 // spel: speler, besturing, verkeer, politie, sfeer, camera en HUD (geen opbouw bij import)
-import { game, carState } from './player/state.js';
+import { game, carState, threat } from './player/state.js';
 import { purgeObstructingWildProps } from './world/clearing.js';
 import { placeRoadSigns } from './world/scenery.js';
 import { teleportToTown } from './player/respawn.js';
@@ -118,12 +119,18 @@ function animate() {
   updateSwitchPrompt();
   const px = game.playerVeh.root.position.x;
   const pz = game.playerVeh.root.position.z;
-  const speedForAnimals = flight.active ? 0 : drive.totalSpeed;
+  // de dieren kijken naar waar de speler echt is: in het vliegtuig het vliegtuig (met zijn hoogte en lawaai),
+  // anders de auto. Ook wie zichtbaar is en wakker blijft, hangt hiervan af.
+  const ax = flight.active ? flight.x : px;
+  const az = flight.active ? flight.z : pz;
+  threat.alt = flight.active ? planeAltitude() : 0;
+  threat.loud = flight.active ? 12 : 0;
+  const speedForAnimals = flight.active ? flight.speed : drive.totalSpeed;
 
   // 2. dieren: lopen, schrikken, oversteken
-  updateWildlife(dt, elapsed, px, pz, speedForAnimals);
-  updateGulls(dt, elapsed, px, pz, speedForAnimals);
-  updateHerons(dt, elapsed, px, pz, speedForAnimals);
+  updateWildlife(dt, elapsed, ax, az, speedForAnimals);
+  updateGulls(dt, elapsed, ax, az, speedForAnimals);
+  updateHerons(dt, elapsed, ax, az, speedForAnimals);
 
   // 3. verkeer en politie
   updateTraffic(dt, px, pz, drive.totalSpeed);
@@ -135,7 +142,7 @@ function animate() {
 
   // 4. omgereden objecten, sfeer, camera, kaart
   updateKnockedObjects(dt, px, pz);
-  updateAmbience(dt, elapsed, px, pz, drive.totalSpeed);
+  updateAmbience(dt, elapsed, px, pz, drive.totalSpeed, ax, az);
   updateHonkRings(dt);
   updateCamera(dt, px, pz, drive.totalSpeed);
   updateMaps(px, pz);

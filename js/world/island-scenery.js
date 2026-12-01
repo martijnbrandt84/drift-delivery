@@ -659,14 +659,7 @@ connectorRoads.forEach((c) => {
 signAlong(timberTrail.curve, clearDistAlong(timberTrail, 24, 1), 1, ['TIMBER TRAIL', 'Lookout tower'], true);
 signAlong(timberTrail.curve, clearDistAlong(timberTrail, 24, -1), 1, ['TIMBER TRAIL', 'Lookout tower']);
 
-{
-  const lodge = ruralLots.find((l) => l.tag === 'moose_lodge');
-  if (lodge) {
-    const ringLen = ringCurve.getLength();
-    signAlong(ringCurve, (lodge.u + 30 / ringLen) % 1, -1, ['MOOSE LAKE', 'Lodge'], true, 'attraction');
-    signAlong(ringCurve, (lodge.u - 30 / ringLen + 1) % 1, -1, ['MOOSE LAKE', 'Lodge'], false, 'attraction');
-  }
-}
+// geen wegwijzer bij Moose Lake Lodge: de naam staat op het oprijdak, dat je vanaf de weg leest
 
 RING_BRIDGES.filter((b) => b.type === 'suspension').forEach((b) => {
   const ringLen = ringCurve.getLength();

@@ -71,6 +71,14 @@ ruralLots.forEach((lot) => {
     return;
   }
   if (lot.type === 'motel' || lot.type === 'sawmill' || lot.type === 'fair' || lot.type === 'airfield' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'school' || lot.type === 'garden' || lot.type === 'fishstall') return;
+  if (lot.type === 'lodge') {
+    // naast de deur onder het oprijdak
+    [[-2.3, -4.6, 1.15], [-2.9, -4.2, 0.85], [2.4, -4.6, 1.05]].forEach(([lx, lz, sc]) => {
+      const w = lotLocalToWorld(lot, lx, lz);
+      addPumpkin(w.x, w.z, sc, lot.roadY - 0.02);
+    });
+    return;
+  }
   if (lot.type === 'villa') {
     const stepY = getTerrainHeight(lot.x, lot.z) + 0.16; // onderste trede van het bordes
     [[-2.35, -1.65, 1.15], [2.35, -1.65, 1.15], [-1.75, -1.6, 0.8]].forEach(([lx, lz, sc]) => {

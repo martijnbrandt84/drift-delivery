@@ -7,6 +7,7 @@ import { MOOSE_LAKE } from '../world/landscape.js';
 import { birdBody, birdHead, foldedWing, flightWing, birdLeg, addBeak, featherGeo } from './bird-kit.js';
 import { addEyes, kitVertexMat, createOutlinedMesh, taperTube } from './animal-kit.js';
 import { markDynamic } from '../core/static.js';
+import { threat, threatDist } from '../player/state.js';
 
 // =========================================================
 // REIGERS (blauwe reiger) langs de oevers van het meer en Moose Lake.
@@ -157,7 +158,7 @@ export function updateHerons(dt, elapsed, px, pz, playerSpeed) {
       continue;
     }
     // schrikken: opvliegen
-    if (dist < 16 && playerSpeed > 1) {
+    if (threatDist(dist) < 16 + threat.loud && playerSpeed > 1) {
       h.state = 'fly';
       h.fly = { from: { x: p.x, z: p.z }, to: pickTarget(h), t: 0, dur: 5 + Math.random() * 2 };
       h.wings.forEach((w) => { w.pivot.visible = true; });
