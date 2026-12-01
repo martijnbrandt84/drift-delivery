@@ -15,7 +15,8 @@ import { bumpVehicle, parkedCars, policePool, trafficVehicles } from '../vehicle
 import { hitAnimals } from '../wildlife/wildlife-ai.js';
 import { WATER_LEVEL } from '../world/roads.js';
 import { getTerrainHeight } from '../world/terrain.js';
-import { destructibles, destructiblesNear, syncInstancedDestructible } from './demolition.js';
+import { blockByColliders, destructibles, destructiblesNear, syncInstancedDestructible } from './demolition.js';
+import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
 
 const tempQuat = new THREE.Quaternion();
 
@@ -266,6 +267,7 @@ export function updateKnockedObjects(dt, px, pz) {
         tempQuat.setFromAxisAngle(d.fallAxis, d.fallAngle);
         d.mesh.quaternion.copy(tempQuat).multiply(d.origQuat);
       } else if (d.kind === 'small') {
+        knockOnFromObject(d); // raakt het object onderweg iets, dan gaat dat ook om (cascade)
         if (d.sliding) {
           // na de landing nog even over de grond glijden en dan stil liggen
           const fr = Math.exp(-5.5 * dt);
@@ -318,5 +320,162 @@ export function updateKnockedObjects(dt, px, pz) {
       }
     }
     if (d.instRefs) syncInstancedDestructible(d);
+  }
+}
+
+// =========================================================
+// DOORDUWEN (cascade): wat geduwd wordt of wegglijdt, duwt op zijn beurt wat het raakt.
+//  - Een geparkeerde auto die wordt weggeduwd of wegglijdt en tegen een andere auto komt, staat er nooit in: de
+//    andere auto schuift mee (naar gewicht) en krijgt zijn vaart; die kan zo weer de volgende raken.
+//  - Een rijdende auto (verkeer, politie) wordt geraakt en stopt even; de geduwde auto stopt ertegen.
+//  - Een glijdende auto rijdt losse objecten, struiken en bomen om, net als een rijdende auto.
+// Eén plek voor alle voertuigen; elk beeld na de botsreacties (updateVehicleBumps in traffic.js).
+// =========================================================
+const kgOf = (veh) => 1300 * (veh.stats?.mass ?? 1);
+// Een voertuig als capsule (langwerpig, zoals het echt is): een lijnstuk langs de rijrichting met de halve breedte
+// eromheen. Zo raken auto's in naast elkaar gelegen parkeervakken (2,6 m) elkaar niet, en van voor naar achter wel.
+function capsule(veh) {
+  const p = veh.root.position;
+  const yaw = veh.root.rotation.y;
+  const halfW = (veh.trackHalfW ?? 1) + 0.08;
+  const halfL = Math.max(halfW, (veh.radius ?? 1.5) * 1.45);
+  const e = halfL - halfW;
+  const fx = Math.sin(yaw) * e;
+  const fz = Math.cos(yaw) * e;
+  return { ax: p.x - fx, az: p.z - fz, bx: p.x + fx, bz: p.z + fz, r: halfW };
+}
+// dichtstbijzijnde punten van twee lijnstukken (2D)
+function closestSegSeg(A, B) {
+  const d1x = A.bx - A.ax, d1z = A.bz - A.az;
+  const d2x = B.bx - B.ax, d2z = B.bz - B.az;
+  const rx = A.ax - B.ax, rz = A.az - B.az;
+  const a = d1x * d1x + d1z * d1z;
+  const e = d2x * d2x + d2z * d2z;
+  const f = d2x * rx + d2z * rz;
+  let s = 0;
+  let t = 0;
+  if (a <= 1e-6 && e <= 1e-6) { s = 0; t = 0; } else if (a <= 1e-6) { t = THREE.MathUtils.clamp(f / e, 0, 1); } else {
+    const c = d1x * rx + d1z * rz;
+    if (e <= 1e-6) { s = THREE.MathUtils.clamp(-c / a, 0, 1); } else {
+      const bb = d1x * d2x + d1z * d2z;
+      const den = a * e - bb * bb;
+      s = den > 1e-6 ? THREE.MathUtils.clamp((bb * f - c * e) / den, 0, 1) : 0;
+      t = (bb * s + f) / e;
+      if (t < 0) { t = 0; s = THREE.MathUtils.clamp(-c / a, 0, 1); } else if (t > 1) { t = 1; s = THREE.MathUtils.clamp((bb - c) / a, 0, 1); }
+    }
+  }
+  const px = A.ax + d1x * s, pz = A.az + d1z * s;
+  const qx = B.ax + d2x * t, qz = B.az + d2z * t;
+  return { dx: qx - px, dz: qz - pz };
+}
+export function resolveVehicleContacts() {
+  const others = [];
+  parkedCars.forEach((pv) => others.push({ veh: pv, parked: true }));
+  trafficVehicles.forEach((tv) => others.push({ veh: tv.veh, tv }));
+  policePool.forEach((u) => { if (u.veh.root.visible) others.push({ veh: u.veh }); });
+  others.push({ veh: game.playerVeh, player: true });
+  // wat er dit beeld bewoog: geduwd (plek veranderd) of glijdend na een klap
+  let moving = new Set();
+  parkedCars.forEach((pv) => {
+    const p = pv.root.position;
+    const b = pv.body?.userData.bump;
+    if ((pv.lastX !== undefined && Math.hypot(p.x - pv.lastX, p.z - pv.lastZ) > 0.002) || (b && b.slideV > 0.3)) moving.add(pv);
+  });
+  // een paar rondes, zodat een rij auto's in één beeld netjes doorschuift
+  for (let pass = 0; pass < 4 && moving.size; pass++) {
+    const next = new Set();
+    moving.forEach((a) => {
+      const pa = a.root.position;
+      const ba = a.body?.userData.bump;
+      // glijdend: objecten, struiken, bomen en dieren op de weg reageren
+      if (pass === 0 && ba && ba.slideV > 1.0) {
+        handleVehicleImpacts(pa.x, pa.z, a.radius * 0.8, ba.x * ba.slideV, ba.z * ba.slideV, a.stats?.mass ?? 1, { brake(f) { ba.slideV *= f; } });
+      }
+      for (const o of others) {
+        const bv = o.veh;
+        if (bv === a || !bv.root) continue;
+        const pb = bv.root.position;
+        if (Math.abs(pb.y - pa.y) > 2.5) continue; // brug erboven of eronder
+        // eerst grof (cirkels), dan de echte vorm (capsules)
+        if (Math.hypot(pb.x - pa.x, pb.z - pa.z) > (a.radius + bv.radius) * 1.6) continue;
+        const ca = capsule(a);
+        const cb = capsule(bv);
+        const cl = closestSegSeg(ca, cb);
+        let dx = cl.dx;
+        let dz = cl.dz;
+        let d = Math.hypot(dx, dz);
+        const minD = ca.r + cb.r;
+        if (d >= minD) continue;
+        if (d < 0.001) { dx = pb.x - pa.x; dz = pb.z - pa.z; d = Math.hypot(dx, dz) || 1; }
+        const nx = dx / d;
+        const nz = dz / d;
+        const overlap = minD - d;
+        const mA = kgOf(a);
+        const mB = kgOf(bv);
+        const vInto = ba ? Math.max(0, (ba.x * nx + ba.z * nz) * ba.slideV) : 0;
+        if (o.parked) {
+          // de andere geparkeerde auto schuift mee, naar verhouding van het gewicht
+          thaw(bv.root);
+          const shareB = mA / (mA + mB);
+          const bx0 = pb.x;
+          const bz0 = pb.z;
+          pb.x += nx * overlap * shareB;
+          pb.z += nz * overlap * shareB;
+          const blocked = !!blockByColliders(pb, bx0, bz0, bv.radius * 0.8, pb.y + 0.5);
+          pb.y = getDriveHeightAndWaterState(pb.x, pb.z, pb.y).height;
+          const backA = blocked ? overlap : overlap * (1 - shareB);
+          pa.x -= nx * backA;
+          pa.z -= nz * backA;
+          // vaart doorgeven: de geraakte auto glijdt verder, de duwende remt af
+          if (vInto > 0.6 && !blocked) {
+            bv.parked = true;
+            const tr = bumpVehicle(bv, nx, nz, vInto, mA);
+            if (tr > 0 && ba) {
+              ba.slideV *= Math.max(0, (mA - mB) / (mA + mB)) + 0.1;
+              crashSmoke((pa.x + pb.x) / 2, pa.y, (pa.z + pb.z) / 2, tr);
+              if (nearPlayer(pa.x, pa.z, 45)) sound.playImpact('small');
+            }
+          } else if (ba && vInto > 0) ba.slideV *= blocked ? 0.2 : 0.6; // alleen afremmen als hij er echt tegenaan glijdt
+          next.add(bv);
+        } else {
+          // rijdend voertuig of de speler: de geduwde auto stopt ertegen; rijdend verkeer krijgt een klap en stopt even
+          pa.x -= nx * overlap;
+          pa.z -= nz * overlap;
+          if (vInto > 1.0 && !o.player) {
+            const tr = bumpVehicle(bv, nx, nz, vInto, mA);
+            if (o.tv) o.tv.crashStop = Math.max(o.tv.crashStop || 0, 1.2 + Math.min(2, tr * 0.2));
+          }
+          if (ba && vInto > 0) ba.slideV *= 0.25;
+        }
+      }
+    });
+    moving = next; // de volgende ronde alleen de auto's die net zijn verschoven
+  }
+  parkedCars.forEach((pv) => { pv.lastX = pv.root.position.x; pv.lastZ = pv.root.position.z; });
+}
+
+// Een wegvliegend of glijdend los object raakt wat er op zijn pad staat: andere losse objecten, struiken en
+// geparkeerde auto's (naar gewicht). Zo valt een rij om, in plaats van dat het object er doorheen vliegt.
+export function knockOnFromObject(d) {
+  const speed = Math.hypot(d.vx || 0, d.vz || 0);
+  if (speed < 2.2) return;
+  const p = d.mesh.position;
+  const objKg = d.mass ?? 40;
+  handleDestructibleImpacts(p.x, p.z, d.r * 0.8, d.vx, d.vz, objKg / 1300, false, 0, false, { brake(f) { d.vx *= f; d.vz *= f; } });
+  for (const pv of parkedCars) {
+    const q = pv.root.position;
+    const dx = q.x - p.x;
+    const dz = q.z - p.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist >= pv.radius * 0.9 + d.r || dist < 0.001 || Math.abs(q.y - p.y) > 2.5) continue;
+    pv.parked = true;
+    bumpVehicle(pv, dx, dz, speed, objKg);
+    // het object kaatst terug van de auto
+    const into = (d.vx * dx + d.vz * dz) / dist;
+    if (into > 0) {
+      d.vx -= (dx / dist) * into * 1.4;
+      d.vz -= (dz / dist) * into * 1.4;
+    }
+    if (nearPlayer(p.x, p.z, 45)) sound.playImpact('small');
   }
 }

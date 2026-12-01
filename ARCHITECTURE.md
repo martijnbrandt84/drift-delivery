@@ -58,7 +58,14 @@ bij overstappen).
 - **Botsen.** Vaste dingen (gebouwen, muren, palen) als cirkel in `hardColliders` (`physics/demolition.js`).
   Omver te rijden dingen via `registerDestructible` (gewicht in `OBJECT_MASS`). Aanrijden voor iedereen (speler,
   verkeer, politie, vliegtuig) loopt via `physics/impacts.js`. Iets dat wegglijdt of wegvliegt mag niet door een
-  gebouw: `blockByColliders`.
+  gebouw: `blockByColliders`. Doorduwen gebeurt op één plek in `physics/impacts.js`: `resolveVehicleContacts`
+  (auto's als capsule: geduwd of glijdend duwt de volgende mee en geeft vaart door, elk beeld na
+  `updateVehicleBumps`) en `knockOnFromObject` (een wegvliegend object raakt andere objecten en geparkeerde
+  auto's). Nieuwe soorten bewegende dingen sluiten daarop aan in plaats van een eigen botsing te schrijven.
+- **Verkeer** (`vehicles/traffic.js`): elke afslag en elke keerbeweging is een bocht (`startTurnPath`, een
+  Bézier-kromme met snelheid naar de scherpste plek, `MAX_YAW_RATE`); het verkeer kijkt vooruit (`tv.plan`) en
+  remt af voor kruispunten, het eind van de weg en scherpe stukken. Nooit `dir` of de rijbaan in één beeld
+  omdraaien.
 - **Omlijning (lijndikte).** Huisregel: dikte ≈ 0,03 × maat^0,45 m (`outlineFor(maat)` in `core/scene-setup.js`),
   minimaal 0,006, hooguit ~0,055; dieren schalen mee via `outlineK`, ogen hebben bewust een dunne lijn.
   Een vorm eerst op maat maken (`geo.scale(...)`) en dán omlijnen (`createOutlinedMesh`), anders rekt de lijn

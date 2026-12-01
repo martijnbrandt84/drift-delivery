@@ -7,6 +7,8 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
 ## Werkwijze
 
 - Communiceer in het **Nederlands**; teksten in het spel zelf zijn Engels.
+- **Namen**: het spel en het eiland heten **Pinewood Island**; het stadje op het eiland heet **Pinewood Creek**
+  (welkomstbord, "Goodbye Pinewood Creek"). Titel, menu en laadscherm zeggen Pinewood Island.
 - Feedback komt in rondes (checklijstjes). Werk elk punt af, test, laat beelden zien en meld per punt kort wat er
   gedaan is en waarom.
 - **Testen**: elke wijziging headless controleren met `npm test` in `tools/` (zie ARCHITECTURE.md), plus gerichte
@@ -136,3 +138,10 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
 - Elk voertuig heeft werkende ruitenwissers (bij regen en sneeuw), koplampbundels vanuit de koplampen, en een
   achteruitsnelheid van hooguit 40% van zijn topsnelheid.
 - Lading past in de laadbak (een ladder mag achter uitsteken).
+- **Verkeer rijdt soepel en volgens de regels**: rechts rijden; afslaan en keren altijd via een vloeiende bocht
+  (nooit een sprong of een draai in één beeld); vóór een bocht op tijd afremmen (ook voor scherpe stukken weg);
+  niet afslaan als er iets op het kruispunt staat. Bewaakt door `tools/tests/traffic-motion.test.mjs`.
+- **Doorduwen (cascade)**: wat geduwd wordt, duwt op zijn beurt wat het raakt. Een geduwde of wegglijdende auto
+  duwt de volgende mee en geeft zijn vaart door (naar gewicht); auto's eindigen nooit in elkaar. Een wegvliegend
+  los object gooit andere losse objecten om. Auto's botsen met hun echte, langwerpige vorm (auto's in
+  naastgelegen vakken raken elkaar niet). Bewaakt door `tools/tests/cascade.test.mjs`.
