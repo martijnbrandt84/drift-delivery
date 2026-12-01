@@ -57,9 +57,10 @@ function onDown(e) {
   if (e.pointerType === 'mouse') return;
   const p = { x: e.clientX, y: e.clientY };
   activePointers.set(e.pointerId, p);
-  // Grote kaart open: die vangt de tik zelf af (sluiten), de knoppen eronder niet
+  // Grote kaart of Settings-paneel open: die vangen de tik zelf af, de knoppen eronder niet
   const ov = document.getElementById('fullmap-overlay');
   if (ov && !ov.hidden) return;
+  if (settingsOpen()) return;
   // Tikknoppen reageren direct bij aanraken
   tapButtons.forEach((b) => {
     if (!hit(b.el, p.x, p.y, 6)) return;
@@ -123,37 +124,94 @@ function showHint(text) {
   showHint.t = setTimeout(() => hintEl.classList.remove('show'), 3500);
 }
 
+// ---------- Settings-paneel (het menu, midden op het scherm) ----------
+function settingsOpen() {
+  return document.getElementById('menu-card')?.classList.contains('tc-open');
+}
+function setSettings(open) {
+  const card = document.getElementById('menu-card');
+  if (!card) return;
+  card.classList.toggle('tc-open', open);
+  const bd = document.getElementById('tc-backdrop');
+  if (bd) bd.hidden = !open;
+  releaseAll();
+}
+
 if (isTouch) {
   document.body.classList.add('touch');
 
+  // Eén knopstijl (tc-btn) in twee maten: groot (sturen, pedalen) en klein (Settings, claxon, vliegen)
+  const btn = (parent, icon, label, code, cls = '', opts = {}) =>
+    makeButton(parent, `${icon ? `<span class="ico">${icon}</span>` : ''}${label ? `<small>${label}</small>` : ''}`, code, cls, opts);
+
+  // linksboven: Settings (naast de minikaart; tik op de minikaart = grote kaart)
+  const topLeft = document.createElement('div');
+  topLeft.id = 'tc-topleft';
+  document.body.appendChild(topLeft);
+  btn(topLeft, '⚙', '', null, 'small', { tap: true, action: () => setSettings(!settingsOpen()) });
+  const mini = document.getElementById('minimap-card');
+  if (mini) tapButtons.push({ el: mini, code: 'KeyK' });
+
+  // linksonder: claxon boven het sturen
   const left = document.createElement('div');
   left.id = 'tc-left';
   document.body.appendChild(left);
-  makeButton(left, '◀', 'ArrowLeft', 'steer');
-  makeButton(left, '▶', 'ArrowRight', 'steer');
+  btn(left, '', 'HORN', 'KeyH', 'small', { tap: true });
+  const steer = document.createElement('div');
+  steer.className = 'tc-row';
+  left.appendChild(steer);
+  btn(steer, '◀', '', 'ArrowLeft', 'steer');
+  btn(steer, '▶', '', 'ArrowRight', 'steer');
 
+  // rechtsonder: (in het vliegtuig) stijgen en dalen, daaronder drift, rem en gas
   const right = document.createElement('div');
   right.id = 'tc-right';
   document.body.appendChild(right);
-  const flyCol = document.createElement('div');
-  flyCol.className = 'tc-fly';
-  right.appendChild(flyCol);
-  makeButton(flyCol, '▲<small>climb</small>', 'ArrowUp', 'small');
-  makeButton(flyCol, '▼<small>dive</small>', 'ArrowDown', 'small');
+  const flyRow = document.createElement('div');
+  flyRow.className = 'tc-row tc-fly';
+  right.appendChild(flyRow);
+  btn(flyRow, '▲', 'climb', 'ArrowUp', 'small fly');
+  btn(flyRow, '▼', 'dive', 'ArrowDown', 'small fly');
   const pedals = document.createElement('div');
-  pedals.className = 'tc-pedals';
+  pedals.className = 'tc-row';
   right.appendChild(pedals);
-  makeButton(pedals, 'DRIFT', 'Space', 'drift');
-  makeButton(pedals, 'BRAKE', 'KeyS', 'brake');
-  makeButton(pedals, 'GAS', 'KeyW', 'gas');
+  btn(pedals, '', 'DRIFT', 'Space', 'drift');
+  btn(pedals, '', 'BRAKE', 'KeyS', 'brake');
+  btn(pedals, '', 'GAS', 'KeyW', 'gas');
 
-  const actions = document.createElement('div');
-  actions.id = 'tc-actions';
-  document.body.appendChild(actions);
-  makeButton(actions, 'Map', 'KeyK', 'mini', { tap: true });
-  makeButton(actions, 'Reset', 'KeyR', 'mini', { tap: true });
-  makeButton(actions, 'Horn', 'KeyH', 'mini', { tap: true });
-  makeButton(actions, '⛶', null, 'mini fs', { tap: true, action: toggleFullscreen });
+  // Settings-paneel: het menu met een sluitknop, een donkere achtergrond (tik = sluiten) en een knop voor
+  // volledig scherm in dezelfde stijl als de andere instellingen
+  const card = document.getElementById('menu-card');
+  const cardBody = document.getElementById('card-body');
+  if (cardBody) cardBody.classList.remove('collapsed');
+  const header = card?.querySelector('.card-header');
+  if (header) {
+    const close = document.createElement('button');
+    close.id = 'tc-close';
+    close.type = 'button';
+    close.textContent = 'Close ✕';
+    close.addEventListener('click', () => setSettings(false));
+    header.appendChild(close);
+    const title = header.querySelector('.brand-title span:last-child');
+    if (title) title.textContent = 'Settings';
+  }
+  const backdrop = document.createElement('div');
+  backdrop.id = 'tc-backdrop';
+  backdrop.hidden = true;
+  backdrop.addEventListener('click', () => setSettings(false));
+  document.body.appendChild(backdrop);
+  const grids = card ? card.querySelectorAll('.control-grid') : [];
+  const lastGrid = grids[grids.length - 1];
+  if (lastGrid) {
+    const fs = document.createElement('button');
+    fs.className = 'ctrl-btn';
+    fs.type = 'button';
+    fs.innerHTML = '<span>Fullscreen</span><span class="kbd-hint">⛶</span>';
+    fs.addEventListener('click', toggleFullscreen);
+    lastGrid.appendChild(fs);
+  }
+  // "Back on Road" in het paneel sluit het paneel ook (je wilt meteen verder rijden)
+  document.getElementById('reset-btn')?.addEventListener('click', () => setSettings(false));
 
   // De instap-melding is ook een tikknop: tikken = F
   const prompt = document.getElementById('hijack-prompt');
@@ -180,11 +238,6 @@ if (isTouch) {
     });
   }
 
-  // Menu standaard ingeklapt op een klein scherm
-  const collapseBtn = document.getElementById('collapse-btn');
-  const cardBody = document.getElementById('card-body');
-  if (collapseBtn && cardBody && !cardBody.classList.contains('collapsed')) collapseBtn.click();
-  document.getElementById('menu-card')?.classList.add('tc-menu');
 
   // Staand scherm: vriendelijke hint om te draaien (blokkeert niets)
   const checkOrientation = () => {

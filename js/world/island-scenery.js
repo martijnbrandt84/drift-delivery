@@ -653,7 +653,7 @@ connectorRoads.forEach((c) => {
   // Bij het begin (vanuit het binnenland): wijst naar de kust
   signAlong(c.curve, uStart, 1, ['COAST HWY', 'Coast road'], true);
   // Bij het eind (vanaf de kust): wijst naar Pinewood
-  signAlong(c.curve, uEnd, 1, ['PINEWOOD', 'Centrum']);
+  signAlong(c.curve, uEnd, 1, ['PINEWOOD', 'Downtown']);
 });
 
 signAlong(timberTrail.curve, clearDistAlong(timberTrail, 24, 1), 1, ['TIMBER TRAIL', 'Lookout tower'], true);

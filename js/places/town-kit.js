@@ -10,7 +10,7 @@ import { getTerrainHeight } from '../world/terrain.js';
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 
 // =========================================================
-// STADJE PINEWOOD CREEK — VOLGEBOUWDE BLOKKEN, AANEENGESLOTEN
+// STADJE PINEWOOD — VOLGEBOUWDE BLOKKEN, AANEENGESLOTEN
 // WINKELSTRATEN, RIJTJESHUIZEN & BREED STADSPLEIN ZONDER KIEREN
 // =========================================================
 export const chimneySmokes = [];

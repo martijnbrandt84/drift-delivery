@@ -1,6 +1,6 @@
 import { XMAS_TREE_POS, addRoofStringLights, altSlateRoofMat, blockLawnMat, bulbGeo, caneRedMat, caneWhiteMat, chimneySmokes, clockFaceMat, clockHandMat, courtyardPaverMat, createBench, createFountain, createParkTree, createPlazaGrateTree, createSeamlessBlockBase, createSmashableHydrant, createTrashBin, flagMat, garlandMat, houseWindows, placeCornerLamps, plazaTileMat, ribbonMat, sharedHouseRoofMat, stoneMat, streetPostMat, townClockHands, trimWhiteMat, warmWindowMat, xmasBulbMats } from './town-kit.js';
 
-// Het centrum van Pinewood Creek: aaneengesloten winkels, rijtjeshuizen, herkenbare winkels, appartementen en de opbouw van het centrum.
+// Het centrum van Pinewood: aaneengesloten winkels, rijtjeshuizen, herkenbare winkels, appartementen en de opbouw van het centrum.
 import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, christmasGroup, pineSnowCapObjects, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import { TOWN_ELEV } from '../world/roads.js';
@@ -759,7 +759,7 @@ export function placeApartment(x, z, rotY, width, floors, depth, wallHex, trimHe
 }
 
 // =========================================================
-// OPBOUW PINEWOOD CREEK CENTRUM
+// OPBOUW CENTRUM VAN PINEWOOD
 // =========================================================
 export function buildPinewoodTown() {
   const sidewalkTopY = TOWN_ELEV + 0.14;

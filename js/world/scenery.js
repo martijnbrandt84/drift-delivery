@@ -212,7 +212,7 @@ function buildRoadSigns() {
     entering.z + entering.nz * enterOutSign * 6.8,
     getTerrainHeight(entering.x + entering.nx * enterOutSign * 6.8, entering.z + entering.nz * enterOutSign * 6.8),
     Math.atan2(entering.tx, entering.tz),
-    ['PINEWOOD CREEK', 'Welcome!'],
+    ['PINEWOOD', 'Welcome!'],
     'route'
   );
 
@@ -223,7 +223,7 @@ function buildRoadSigns() {
     leaving.z + leaving.nz * leaveOutSign * 6.8,
     getTerrainHeight(leaving.x + leaving.nx * leaveOutSign * 6.8, leaving.z + leaving.nz * leaveOutSign * 6.8),
     Math.atan2(-leaving.tx, -leaving.tz),
-    ['GOODBYE', 'Pinewood Creek'],
+    ['GOODBYE', 'Pinewood'],
     'route'
   );
 

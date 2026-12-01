@@ -6,9 +6,12 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
 
 ## Werkwijze
 
-- Communiceer in het **Nederlands**; teksten in het spel zelf zijn Engels.
-- **Namen**: het spel en het eiland heten **Pinewood Island**; het stadje op het eiland heet **Pinewood Creek**
-  (welkomstbord, "Goodbye Pinewood Creek"). Titel, menu en laadscherm zeggen Pinewood Island.
+- Communiceer in het **Nederlands** (met de eigenaar, en in code-commentaar en docs).
+- **Alles wat de speler ziet is Engels**: de website/app (titel, laadscherm, menu, Settings, knoppen, meldingen,
+  kaart) en alles in de wereld (wegwijzers, winkel- en bedrijfsnamen, borden). Amerikaans waar het kan
+  (Downtown, Sheriff's Office, Gas). Geen Nederlandse woorden in het spel; nieuwe teksten even nalopen.
+- **Namen**: het spel en het eiland heten **Pinewood Island**; het stadje op het eiland heet **Pinewood**
+  (welkomstbord, "Goodbye Pinewood"). Titel, menu en laadscherm zeggen Pinewood Island.
 - Feedback komt in rondes (checklijstjes). Werk elk punt af, test, laat beelden zien en meld per punt kort wat er
   gedaan is en waarom.
 - **Testen**: elke wijziging headless controleren met `npm test` in `tools/` (zie ARCHITECTURE.md), plus gerichte
@@ -138,6 +141,11 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
 - Elk voertuig heeft werkende ruitenwissers (bij regen en sneeuw), koplampbundels vanuit de koplampen, en een
   achteruitsnelheid van hooguit 40% van zijn topsnelheid.
 - Lading past in de laadbak (een ladder mag achter uitsteken).
+- **Mobiel (aanraakscherm)**: één vaste indeling zonder overlap (zie `styles.css`, blok MOBIEL): linksboven de
+  Settings-knop en de minikaart (tik = grote kaart), midden boven meldingen, rechtsboven sterren en snelheid,
+  linksonder claxon en sturen, rechtsonder (vliegen) drift, rem en gas. Alle instellingen staan in het
+  Settings-paneel, niet als losse knoppen op het scherm. Alle aanraakknoppen hebben één stijl (`.tc-btn`: afgerond
+  vierkant, inktrand, crème) in twee maten (`--tc-big`, `--tc-small`); alleen de pedalen hebben een kleur.
 - **Verkeer rijdt soepel en volgens de regels**: rechts rijden; afslaan en keren altijd via een vloeiende bocht
   (nooit een sprong of een draai in één beeld); vóór een bocht op tijd afremmen (ook voor scherpe stukken weg);
   niet afslaan als er iets op het kruispunt staat. Bewaakt door `tools/tests/traffic-motion.test.mjs`.

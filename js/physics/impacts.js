@@ -333,16 +333,51 @@ export function updateKnockedObjects(dt, px, pz) {
 // =========================================================
 const kgOf = (veh) => 1300 * (veh.stats?.mass ?? 1);
 // Een voertuig als capsule (langwerpig, zoals het echt is): een lijnstuk langs de rijrichting met de halve breedte
-// eromheen. Zo raken auto's in naast elkaar gelegen parkeervakken (2,6 m) elkaar niet, en van voor naar achter wel.
+// eromheen. Lengte en breedte komen uit het model zelf (de omhullende doos van de carrosserie, één keer gemeten),
+// inclusief wat uitsteekt (een ladder in de laadbak). Zo raken auto's in naast elkaar gelegen parkeervakken (2,6 m)
+// elkaar niet, en raken ze van voor naar achter precies waar je het ziet.
+const _box = new THREE.Box3();
+const _part = new THREE.Box3();
+const _inv = new THREE.Matrix4();
+const _rel = new THREE.Matrix4();
+export function vehicleShape(veh) {
+  if (veh._shape) return veh._shape;
+  veh.root.updateWorldMatrix(true, true);
+  _inv.copy(veh.root.matrixWorld).invert();
+  _box.makeEmpty();
+  (veh.body || veh.root).traverse((o) => {
+    // ook onzichtbare delen: een vastgezette auto is tijdelijk samengevoegd met zijn omgeving (core/merge-static.js)
+    if (!o.isMesh || !o.geometry || o.material === undefined) return;
+    const m = o.material;
+    if (m && m.transparent) return; // lichtbundels tellen niet mee
+    o.geometry.computeBoundingBox(); // altijd opnieuw: samengevoegde carrosserie heeft een nieuwe vorm
+    _rel.multiplyMatrices(_inv, o.matrixWorld);
+    _part.copy(o.geometry.boundingBox).applyMatrix4(_rel);
+    _box.union(_part);
+  });
+  if (_box.isEmpty()) {
+    veh._shape = { halfW: (veh.trackHalfW ?? 1) + 0.08, z0: -(veh.radius ?? 1.5) * 1.45, z1: (veh.radius ?? 1.5) * 1.45, cx: 0 };
+  } else {
+    // breedte: minstens tot buiten de wielen (een samengevoegde carrosserie mist soms een zijstuk)
+    const halfW = Math.max((_box.max.x - _box.min.x) / 2, (veh.trackHalfW ?? 1) + 0.12);
+    veh._shape = { halfW, z0: _box.min.z, z1: _box.max.z, cx: (_box.min.x + _box.max.x) / 2 };
+  }
+  return veh._shape;
+}
 function capsule(veh) {
+  const sh = vehicleShape(veh);
   const p = veh.root.position;
   const yaw = veh.root.rotation.y;
-  const halfW = (veh.trackHalfW ?? 1) + 0.08;
-  const halfL = Math.max(halfW, (veh.radius ?? 1.5) * 1.45);
-  const e = halfL - halfW;
-  const fx = Math.sin(yaw) * e;
-  const fz = Math.cos(yaw) * e;
-  return { ax: p.x - fx, az: p.z - fz, bx: p.x + fx, bz: p.z + fz, r: halfW };
+  const fx = Math.sin(yaw);
+  const fz = Math.cos(yaw);
+  const rx = fz;
+  const rz = -fx;
+  const r = sh.halfW;
+  const za = Math.min(0, sh.z0 + r);
+  const zb = Math.max(0, sh.z1 - r);
+  const ox = p.x + rx * sh.cx;
+  const oz = p.z + rz * sh.cx;
+  return { ax: ox + fx * za, az: oz + fz * za, bx: ox + fx * zb, bz: oz + fz * zb, r };
 }
 // dichtstbijzijnde punten van twee lijnstukken (2D)
 function closestSegSeg(A, B) {
