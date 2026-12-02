@@ -13,6 +13,7 @@ import { setVehicleLights } from './vehicles.js';
 import { createPineFast, createDeciduousTreeFast, createShrubFast, plantNaturalGrove } from '../world/props.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { fitText } from '../core/sign-text.js';
+import { declareScale } from '../core/scale.js';
 
 // =========================================================
 // POLITIEBUREAU + 4 ECHTE POLITIEAUTO'S
@@ -105,6 +106,7 @@ function buildStation() {
   const lineMat = makeToonMat(0xf2ede4);
 
   const office = tagMap(new THREE.Group(), 'civic');
+  declareScale(office, { kind: 'work', door: 2.3, doorW: 1.8, window: 1.5 });
   office.position.set(0, 0.02, -5);
   g.add(office);
   const w = 13, h = 4.8, d = 8;
@@ -127,8 +129,8 @@ function buildStation() {
   text.position.set(0, h - 0.5, d * 0.5 + 0.26);
   office.add(text);
   [-4.6, -2.4, 2.4, 4.6].forEach((wx) => {
-    const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.3), warmWindowMat));
-    win.position.set(wx, 2.3, d * 0.5 + 0.03);
+    const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), warmWindowMat));
+    win.position.set(wx, 2.35, d * 0.5 + 0.03);
     office.add(win);
     houseWindows.push({ mesh: win, timer: Math.random() * 10 });
   });

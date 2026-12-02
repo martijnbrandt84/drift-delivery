@@ -45,29 +45,30 @@ const mailDoorGeo = (() => {
   return g;
 })();
 let mailboxCount = 0;
+// Brievenbus aan de weg: bovenkant ~1,2 m (maatstaf OBJECTS.mailbox, core/scale.js)
 function createMailbox() {
   const g = new THREE.Group();
   const bodyMat = mailBodyMats[mailboxCount++ % mailBodyMats.length];
-  const post = createOutlinedMesh(new THREE.BoxGeometry(0.11, 1.08, 0.11), mailPostMat, 0.02, false);
-  post.position.y = 0.54;
+  const post = createOutlinedMesh(new THREE.BoxGeometry(0.11, 0.84, 0.11), mailPostMat, 0.02, false);
+  post.position.y = 0.42;
   g.add(post);
   // plankje waar de bus op rust
   const shelf = createOutlinedMesh(new THREE.BoxGeometry(0.3, 0.04, 0.6), mailPostMat, 0.015, false);
-  shelf.position.set(0, 1.1, 0.06);
+  shelf.position.set(0, 0.86, 0.06);
   g.add(shelf);
   const box = createOutlinedMesh(mailBodyGeo, bodyMat, 0.022);
-  box.position.set(0, 1.13, 0.06);
+  box.position.set(0, 0.89, 0.06);
   g.add(box);
   // deurtje voorop met een lipje bovenaan
   const door = createOutlinedMesh(mailDoorGeo, bodyMat, 0.01, false);
-  door.position.set(0, 1.135, 0.06 + 0.28 + 0.012);
+  door.position.set(0, 0.895, 0.06 + 0.28 + 0.012);
   g.add(door);
   const tab = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.03), mailTabMat);
-  tab.position.set(0, 1.13 + 0.29, 0.06 + 0.32);
+  tab.position.set(0, 0.89 + 0.29, 0.06 + 0.32);
   g.add(tab);
   // rode vlag op een scharnier aan de zijkant (staat omhoog: er is post)
   const flag = new THREE.Group();
-  flag.position.set(0.185, 1.25, -0.12);
+  flag.position.set(0.185, 1.01, -0.12);
   g.add(flag);
   const arm = createOutlinedMesh(new THREE.BoxGeometry(0.02, 0.3, 0.03), mailFlagMat, 0.008, false);
   arm.position.y = 0.12;

@@ -8,7 +8,8 @@ import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible, markLastPlanted } from '../physics/demolition.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { tagMap } from '../core/map-tags.js';
-import { logoSignTexture } from '../core/logos.js';
+import { logoSignTexture } from '../core/logos.js';
+import { declareScale } from '../core/scale.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
@@ -125,7 +126,7 @@ export function createSupermarketWing__build() {
   });
 
   [-3.6, 3.6].forEach((wx) => {
-    const shopWin = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(2.85, 2.1), warmWindowMat));
+    const shopWin = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(2.85, 2.3), warmWindowMat));
     shopWin.position.set(wx, 1.65, d * 0.5 + 0.07);
     g.add(shopWin);
     houseWindows.push({ mesh: shopWin, timer: Math.random() * 10 });
@@ -202,7 +203,7 @@ export function createMallAtriumCenter__build() {
 
 export function createMallRetailWing__build() {
   const g = new THREE.Group();
-  const w = 11.4, h = 7.0, d = 8.8;
+  const w = 11.4, h = 7.4, d = 8.8; // begane grond 4,0 m (etalage), verdieping 3,4 m
 
   const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), makeToonMat(0xe8d8c5), 0.055);
   body.position.y = h * 0.5;
@@ -217,24 +218,24 @@ export function createMallRetailWing__build() {
     { x: 2.85,  awn: 0x3b7ea1 }
   ].forEach((bt) => {
     const shopBoard = createOutlinedMesh(new THREE.BoxGeometry(4.0, 0.62, 0.14), trimWhiteMat, 0.025, false);
-    shopBoard.position.set(bt.x, 3.55, d * 0.5 + 0.08);
+    shopBoard.position.set(bt.x, 3.95, d * 0.5 + 0.08);
     g.add(shopBoard);
     const shopText = bt.x < 0 ? mallTextPlane('SHOES', '#d95d30', '#ffffff', 3.8, 0.52) : mallTextPlane('FASHION', '#3b7ea1', '#ffffff', 3.8, 0.52);
-    shopText.position.set(bt.x, 3.55, d * 0.5 + 0.2);
+    shopText.position.set(bt.x, 3.95, d * 0.5 + 0.2);
     g.add(shopText);
 
     const awning = createOutlinedMesh(new THREE.BoxGeometry(4.5, 0.22, 1.3), makeToonMat(bt.awn), 0.035, false);
-    awning.position.set(bt.x, 2.75, d * 0.5 + 0.58);
+    awning.position.set(bt.x, 3.15, d * 0.5 + 0.58);
     awning.rotation.x = 0.24;
     g.add(awning);
 
-    const lowerWin = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.85), warmWindowMat));
-    lowerWin.position.set(bt.x, 1.55, d * 0.5 + 0.07);
+    const lowerWin = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.3), warmWindowMat));
+    lowerWin.position.set(bt.x, 1.75, d * 0.5 + 0.07);
     g.add(lowerWin);
     houseWindows.push({ mesh: lowerWin, timer: Math.random() * 10 });
 
     const upperWin = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(3.3, 1.55), warmWindowMat));
-    upperWin.position.set(bt.x, 4.85, d * 0.5 + 0.07);
+    upperWin.position.set(bt.x, 5.25, d * 0.5 + 0.07);
     g.add(upperWin);
     houseWindows.push({ mesh: upperWin, timer: Math.random() * 10 });
   });
@@ -274,11 +275,11 @@ export function createHardwareStore__build() {
   roof.position.y = h;
   g.add(roof);
   // Grote schuifdeur en etalage
-  const door = createOutlinedMesh(new THREE.BoxGeometry(3.4, 3.4, 0.12), green, 0.03, false);
-  door.position.set(-2.6, 1.7, d * 0.5 + 0.1);
+  const door = createOutlinedMesh(new THREE.BoxGeometry(3.4, 3.0, 0.12), green, 0.03, false);
+  door.position.set(-2.6, 1.5, d * 0.5 + 0.1);
   g.add(door);
-  const doorGlass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.9), warmWindowMat));
-  doorGlass.position.set(-2.6, 1.6, d * 0.5 + 0.17);
+  const doorGlass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.6), warmWindowMat));
+  doorGlass.position.set(-2.6, 1.45, d * 0.5 + 0.17);
   g.add(doorGlass);
   houseWindows.push({ mesh: doorGlass, timer: Math.random() * 10 });
   const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.9), warmWindowMat));
@@ -588,8 +589,8 @@ export function buildGeneralStore() {
 buildGeneralStore();
 
 // Kaart: gebouwen krijgen hun soort mee (zie map-tags.js)
-export function createSupermarketWing(...args) { return tagMap(createSupermarketWing__build(...args), 'shop'); }
-export function createMallAtriumCenter(...args) { return tagMap(createMallAtriumCenter__build(...args), 'shop'); }
-export function createMallRetailWing(...args) { return tagMap(createMallRetailWing__build(...args), 'shop'); }
-export function createHardwareStore(...args) { return tagMap(createHardwareStore__build(...args), 'shop'); }
-export function createMallCafe(...args) { return tagMap(createMallCafe__build(...args), 'shop'); }
+export function createSupermarketWing(...args) { return declareScale(tagMap(createSupermarketWing__build(...args), 'shop'), { kind: 'work', door: 2.3, doorW: 1.3, etalage: 2.3 }); }
+export function createMallAtriumCenter(...args) { return declareScale(tagMap(createMallAtriumCenter__build(...args), 'shop'), { kind: 'work', door: 2.6, doorW: 3.5, etalage: 2.5 }); }
+export function createMallRetailWing(...args) { return declareScale(tagMap(createMallRetailWing__build(...args), 'shop'), { kind: 'work', floors: 2, window: 1.55, etalage: 2.3, ground: 4.0 }); }
+export function createHardwareStore(...args) { return declareScale(tagMap(createHardwareStore__build(...args), 'shop'), { kind: 'work', door: 2.6, doorW: 2.8, window: 1.9 }); }
+export function createMallCafe(...args) { return declareScale(tagMap(createMallCafe__build(...args), 'shop'), { kind: 'work', etalage: 2.0 }); }

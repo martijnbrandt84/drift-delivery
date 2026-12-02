@@ -166,6 +166,23 @@ bij overstappen).
 (CLAUDE.md), `tagMap` voor de kaart, draaiende onderdelen `markDynamic`. Importeer de module in `main.js` op de
 plek in de opbouwvolgorde waar hij hoort.
 
+**Een gebouw**: maten uit `core/scale.js` (`doorSize`, `windowSize`, `floorHeights`, `windowCenterY`) en aanmelden
+met `declareScale(g, { kind, floors, door, doorW, window, ground, floor })` (deur, verdiepingen en ramen elk binnen
+een bandbreedte per functie `home`/`work`/`hall`/`small`; afgesproken uitzonderingen met `exception`);
+`tools/tests/scale.test.mjs` controleert de opgave tegen de maatstaf, `tools/audits/proportions.mjs` meet deuren, ramen en verdiepingen in
+het model. Zie CLAUDE.md, "Schaal" (ook de herstelronde voor bestaande gebouwen).
+
+**Een achtbaan** (`places/coaster.js`): `buildWoodenCoaster(groep, toWorld, { pts, lift, station })` met een gesloten
+lus van controlepunten `[x, z, hoogte]` in de lokale coördinaten van het perceel; baan, vakwerk en dwarsliggers
+zijn elk één samengevoegde geometrie met lijn, de wagentjes zijn `markDynamic` en rijden via `updateCoasters(dt)`
+(aangeroepen uit `updateAttractions`): stilstand in het station, vaste snelheid op de optakeling, daarna vaart uit
+het hoogteverschil en remmen voor het station.
+
+**Kermisattracties** (`places/fair-rides.js`): draaimolen, reuzenrad, circustent en eetkraampjes; bewegen via
+`updateFairRides(elapsed)`. Bewegende groepen worden niet door de wereld samengevoegd; `compact(groep, keep)` voegt hun
+eigen onderdelen per materiaal samen (behalve de bewegende kinderen in `keep`), zodat een draaimolen of wiel maar een
+paar tekenbeurten kost. Doe dat bij elk nieuw bewegend model met veel onderdelen.
+
 **Een voertuig** (`vehicles/cars.js` of `trucks.js`): bouw met de bouwstenen uit `vehicle-kit.js`
 (`buildSteerableWheels`, `attachHeadlightBulbs` + `attachHeadlightBeams`, `attachTailLights`, `pwWipers`, ...),
 geef `stats` (snelheid, gewicht) en `radius` mee, twee ruitenwissers (test controleert dat).
@@ -187,11 +204,15 @@ Eenmalig `npm install` in `tools/` (three 0.160.0). Daarna in `tools/`:
 | `node audits/draw-calls.mjs` | tekenopdrachten per beeld vanaf een paar plekken |
 | `node audits/movers.mjs` | welke objecten bewegen (bij het zoeken naar `markDynamic`-plekken) |
 | `node audits/sign-text.mjs [--alles]` | tekst op borden: past, uitgerekt, letterhoogte, iets ervoor |
+| `node audits/proportions.mjs` | deur, raam en verdieping per gebouw (maatstaf, zie CLAUDE.md "Schaal") |
+| `node audits/river.mjs`, `node audits/bridges.mjs [--arches\|--suspension]` | rivierbreedte en oevers; bruggen, bogen, hangbrug |
 
 Tests: `game-loop` (wereld, gameloop, seizoenen), `world` (wegen, kruispunten, percelen, bruggen, parkeren),
 `collisions` (dieren, gebouwen, stammenstapels), `vehicles` (wissers, landen, vliegtuig en auto's), `gameplay`
 (toetsenbord: rijden, toeteren, overstappen, politie, vliegtuig, sfeer), `static` (vastgezette objecten),
-`merge` (samengevoegde onderdelen, losmaken en herstellen, gedeelde materialen), `signs` (tekst op borden), `downtown` (stratenplan: blokken op de stoeprand, stoephoogte, gebouwen op hun kavel, lantaarns).
+`merge` (samengevoegde onderdelen, losmaken en herstellen, gedeelde materialen), `signs` (tekst op borden), `downtown` (stratenplan: blokken op de stoeprand, stoephoogte, gebouwen op hun kavel, lantaarns),
+`river` (rivierbreedte, oevers, bruggen), `scale` (gebouwen en straatmeubilair volgens de maatstaf), `coaster`
+(de achtbaan rijdt rond, stopt in het station, rustig de optakeling op, afremmen voor het station).
 
 De lijn-audits zetten het samenvoegen uit (`__PINEWOOD_NO_MERGE__`), omdat ze de losse onderdelen moeten zien.
 

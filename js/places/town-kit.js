@@ -34,7 +34,6 @@ export const plazaTileMat = registerSeasonalMat(0xd5c4ae, 0xe6eff7);
 export const courtyardPaverMat = registerSeasonalMat(0xcbbba6, 0xe2ecf5);
 export const blockLawnMat = registerSeasonalMat(0x87b356, 0xf4f8fc);
 export const sharedHouseRoofMat = registerSeasonalMat(0x54463f, 0xf2f7fc);
-export const altSlateRoofMat = registerSeasonalMat(0x43515e, 0xeef4fa);
 export const cabinRoofMat = registerSeasonalMat(0x4a3830, 0xf2f7fc);
 export const aframeRoofMat = registerSeasonalMat(0xb84830, 0xeef4fa);
 
@@ -43,7 +42,6 @@ export const clockHandMat = new THREE.MeshBasicMaterial({ color: 0x2a1810 });
 export const flagMat = makeToonMat(0x3a6ea5);
 
 export const streetPostMat = makeToonMat(0x2f3638);
-export const treeGrateMat = makeToonMat(0x3b3532);
 export const streetLampGlow = new THREE.MeshBasicMaterial({ color: 0xffe896 });
 export const lampHaloMat = new THREE.MeshBasicMaterial({
   color: 0xffcf6b,
@@ -93,34 +91,6 @@ export function addRoofStringLights(targetWorldObj, width, yPos, zFront) {
     const bulb = addOutline(new THREE.Mesh(bulbGeo, xmasBulbMats[i % xmasBulbMats.length]), 0.014);
     bulb.position.copy(localPt);
     christmasGroup.add(bulb);
-  }
-}
-
-export function createSidewalkStrip(centerX, centerZ, widthX, depthZ) {
-  const slab = createOutlinedMesh(new THREE.BoxGeometry(widthX, 0.56, depthZ), sidewalkMat, 0.04, false, true);
-  slab.position.set(centerX, TOWN_ELEV - 0.14, centerZ);
-  scene.add(slab);
-}
-
-export function createSeamlessBlockBase(minX, maxX, minZ, maxZ, sw = 1.9, innerMat = courtyardPaverMat) {
-  const fullW = maxX - minX;
-  const innerD = (maxZ - minZ) - sw * 2;
-  const centerX = (minX + maxX) * 0.5;
-  const centerZ = (minZ + maxZ) * 0.5;
-
-  createSidewalkStrip(centerX, minZ + sw * 0.5, fullW, sw);
-  createSidewalkStrip(centerX, maxZ - sw * 0.5, fullW, sw);
-
-  if (innerD > 0.05) {
-    createSidewalkStrip(minX + sw * 0.5, centerZ, sw, innerD);
-    createSidewalkStrip(maxX - sw * 0.5, centerZ, sw, innerD);
-  }
-
-  const innerW = fullW - sw * 2;
-  if (innerW > 0.1 && innerD > 0.1 && innerMat) {
-    const innerPad = createOutlinedMesh(new THREE.BoxGeometry(innerW + 0.06, 0.52, innerD + 0.06), innerMat, 0.032, false, true);
-    innerPad.position.set(centerX, TOWN_ELEV - 0.14, centerZ);
-    scene.add(innerPad);
   }
 }
 
@@ -205,22 +175,6 @@ export function createParkTree() {
   const crown = createOutlinedMesh(new THREE.IcosahedronGeometry(1.25, 1), parkTreeLeafMat, 0.045);
   crown.position.y = 2.35;
   g.add(crown);
-  return g;
-}
-
-export function createPlazaGrateTree() {
-  const g = new THREE.Group();
-  const grate = createOutlinedMesh(new THREE.CylinderGeometry(0.88, 0.9, 0.05, 12), treeGrateMat, 0.02, false, true);
-  grate.position.y = 0.025;
-  g.add(grate);
-
-  const innerRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.76, 12), stoneMat);
-  innerRing.rotation.x = -Math.PI * 0.5;
-  innerRing.position.y = 0.055;
-  g.add(innerRing);
-
-  const tree = createParkTree();
-  g.add(tree);
   return g;
 }
 
@@ -312,34 +266,6 @@ export function createSmashableStreetLampAt(x, y, z) {
   registerDestructible(g, x, y, z, 0.65, 'small', 28, 'Street lamp');
 }
 
-export function placeCornerLamps(minX, maxX, minZ, maxZ, inset = 0.95) {
-  const py = TOWN_ELEV + 0.14;
-  const southZ = minZ < 85.2 ? minZ + 1.15 : minZ + inset;
-  createSmashableStreetLampAt(minX + inset, py, southZ);
-  createSmashableStreetLampAt(maxX - inset, py, southZ);
-  createSmashableStreetLampAt(minX + inset, py, maxZ - inset);
-  createSmashableStreetLampAt(maxX - inset, py, maxZ - inset);
-}
-
-export function createSmashableHydrant(x, z) {
-  const g = new THREE.Group();
-  const body = createOutlinedMesh(new THREE.CylinderGeometry(0.21, 0.25, 0.76, 8), hydrantRedMat, 0.028, false);
-  body.position.y = 0.38;
-  g.add(body);
-  const nozzles = createOutlinedMesh(new THREE.CylinderGeometry(0.08, 0.08, 0.56, 6), trimWhiteMat, 0.02, false);
-  nozzles.rotation.z = Math.PI * 0.5;
-  nozzles.position.y = 0.52;
-  g.add(nozzles);
-  const top = createOutlinedMesh(new THREE.SphereGeometry(0.21, 8, 6), hydrantRedMat, 0.025, false);
-  top.position.y = 0.78;
-  g.add(top);
-
-  const py = TOWN_ELEV + 0.14;
-  g.position.set(x, py, z);
-  scene.add(g);
-  registerDestructible(g, x, py, z, 0.55, 'small', 32, 'Fire hydrant');
-}
-
 export function createBenchAt(x, y, z, rotY = 0) {
   const g = new THREE.Group();
   const seat = createOutlinedMesh(new THREE.BoxGeometry(1.65, 0.1, 0.5), benchWoodMat, 0.02, false);
@@ -360,26 +286,19 @@ export function createBenchAt(x, y, z, rotY = 0) {
   registerDestructible(g, x, y, z, 0.9, 'small', 10, 'Bench');
 }
 
-export function createBench(x, z, rotY = 0) {
-  createBenchAt(x, TOWN_ELEV + 0.14, z, rotY);
-}
-
 export function createTrashBinAt(x, y, z) {
   const g = new THREE.Group();
-  const body = createOutlinedMesh(new THREE.CylinderGeometry(0.27, 0.23, 0.62, 10), binMat, 0.03, false);
-  body.position.y = 0.31;
+  // bovenkant ~0,9 m (maatstaf OBJECTS.trashBin, core/scale.js)
+  const body = createOutlinedMesh(new THREE.CylinderGeometry(0.29, 0.25, 0.84, 10), binMat, 0.03, false);
+  body.position.y = 0.42;
   g.add(body);
-  const lid = createOutlinedMesh(new THREE.CylinderGeometry(0.29, 0.29, 0.06, 10), streetPostMat, 0.02, false);
-  lid.position.y = 0.64;
+  const lid = createOutlinedMesh(new THREE.CylinderGeometry(0.31, 0.31, 0.06, 10), streetPostMat, 0.02, false);
+  lid.position.y = 0.87;
   g.add(lid);
 
   g.position.set(x, y, z);
   scene.add(g);
   registerDestructible(g, x, y, z, 0.4, 'small', 6, 'Trash can');
-}
-
-export function createTrashBin(x, z) {
-  createTrashBinAt(x, TOWN_ELEV + 0.14, z);
 }
 
 export function createFountain() {

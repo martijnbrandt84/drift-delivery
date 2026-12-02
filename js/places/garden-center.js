@@ -9,6 +9,7 @@ import { createPineFast, createDeciduousTreeFast } from '../world/props.js';
 import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from '../world/island-scenery.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { fitText, fitLines, signTexture, signCanvas } from '../core/sign-text.js';
+import { declareScale } from '../core/scale.js';
 
 // =========================================================
 // PINEWOOD GARDEN CENTER aan de kustweg in het zuidwesten
@@ -84,6 +85,7 @@ function buildGardenCenter() {
 
   // ---- Houten winkel ----
   const shop = tagMap(new THREE.Group(), 'shop');
+  declareScale(shop, { kind: 'work', door: 2.6, doorW: 3.2, window: 1.4 });
   shop.position.set(-8.5, 0.16, -13);
   g.add(shop);
   const SW = 15;

@@ -7,6 +7,7 @@ import { tagMap } from '../core/map-tags.js';
 import { buildSchoolBusMesh, parkedCars, setVehicleLights } from '../vehicles/vehicles.js';
 import { plantForestPatch, lotBoxDist, edgeWobble } from '../world/island-scenery.js';
 import { fitText, signTexture } from '../core/sign-text.js';
+import { declareScale } from '../core/scale.js';
 
 // =========================================================
 // PINEWOOD SCHOOL: klein bakstenen schooltje naast het politiebureau, met een basketbalveld,
@@ -70,6 +71,7 @@ function buildSchool() {
 
   // ---- Schoolgebouw ----
   const school = tagMap(new THREE.Group(), 'civic');
+  declareScale(school, { kind: 'work', door: 2.4, doorW: 1.8, window: 1.6 });
   school.position.set(-10.0, 0.16, -11.25);
   g.add(school);
   const W = 15.0;

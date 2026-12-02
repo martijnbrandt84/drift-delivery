@@ -4,6 +4,7 @@ import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible, destructibles } from '../physics/demolition.js';
 import { houseWindows, warmWindowMat, stoneMat, chimneySmokes, nightLampHalos, lampHaloMat, streetLampGlow, PARK_BAY_W, PARK_BAY_D, markBay, blockLawnMat, clearPaths } from './town-kit.js';
 import { tagMap } from '../core/map-tags.js';
+import { declareScale } from '../core/scale.js';
 import { plantForestPatch, lotBoxDist, edgeWobble } from '../world/island-scenery.js';
 import { fitText, signCanvas, signTexture } from '../core/sign-text.js';
 import { createCampfire } from './attractions.js';
@@ -195,6 +196,9 @@ function buildLodge() {
   // ---- Het gebouw ----
   const lodge = tagMap(new THREE.Group(), 'leisure');
   g.add(lodge);
+  declareScale(lodge, { kind: 'home', floors: 2, door: 2.4, doorW: 2.3, window: 1.2 }); // dubbele entreedeur 2,4 x 2,3 m
+  // Maatstaf huis (core/scale.js): de kamers op woonhuismaat (begane grond en verdieping 3,0 m, ramen 1,1-1,2 m);
+  // de hoogte zit in de lobby onder de A-gevel
   const STONE_H = 3.0; // veldstenen begane grond
   const WALL_H = 6.0; // bovenkant blokhout van de vleugels
   // Vleugels

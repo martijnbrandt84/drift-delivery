@@ -209,7 +209,7 @@ export const ruralLots = [
     name: 'PINEWOOD FAIR',
     yawOff: 0,
     flatElevOffset: -0.05,
-    flatBox: { minLX: -26, maxLX: 26, minLZ: -24, maxLZ: 34, blend: 14 }
+    flatBox: { minLX: -27, maxLX: 27, minLZ: -25, maxLZ: 34, blend: 14 }
   },
 
   // Tweede boerderij (Sunny Acres) op de oostelijke vlakte

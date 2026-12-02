@@ -31,12 +31,79 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
   meetellen of de plaatsing vastleggen.
 - Na grotere wijzigingen: `npm run audit` (lijndikte, ontbrekende lijnen, kosten) en `node audits/frame-time.mjs`.
 
+## Schaal
+
+Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`. Bewaakt door
+`tools/tests/scale.test.mjs`; meten met `tools/audits/proportions.mjs` (deur, raam, verdieping per gebouw).
+
+- **Uitgangspunt**: gebouwen en voorwerpen op ware grootte (een Noord-Amerikaans stadje) met royale deuren.
+  **Bewuste uitzonderingen**: voertuigen zijn ~1,25x zo groot (cartoon, goed zichtbaar en bestuurbaar), dieren hebben
+  hun eigen maat per soort (zie Dieren). Bouw nooit "naar de auto"; de auto telt alleen mee waar hij doorheen of
+  onder moet (garagedeur 2,7 x 3,0 m, overkapping 4,5 m, parkeervak 3,0 x 6,0 m, brug 4,8 m vrij).
+- **Maatstaf** (de norm komt uit echte Noord-Amerikaanse gebouwen, niet uit wat er al staat): één bewuste keuze voor
+  ons eiland: royale deuren (~10% groter dan echt, passend naast de auto's van 1,25x). Per maat een standaard om mee te
+  bouwen en een band van ~±8% waarbinnen het goed is. We onderscheiden **alleen naar functie, nooit naar plek** (een
+  appartement in Downtown is wonen, net als een huis; een verhoogde stenen voet of souterrain telt niet als laag).
+
+  | Functie | Deur hoog | Begane grond | Verdieping | Ramen hoog |
+  |---|---|---|---|---|
+  | **wonen** (woonhuis, villa, boerderij, appartement, brownstone, motel, lodge) | 2,2 (2,1-2,4) | 3,0 (2,8-3,2) | 3,0 (2,8-3,2) | 1,3 (1,1-1,5) |
+  | **werken en publiek** (winkel, kantoor, café, supermarkt, stadhuis, school, politie, hotel, bioscoop) | 2,5 (2,3-2,7) | 4,0 (3,8-4,4) | 3,4 (3,2-3,6) | 1,6 (1,4-1,9); etalage 2,2-2,7 |
+  | **hal** (schuur, loods, hangar, zagerij, brouwerij) | poort 4,0 (3,6-4,8) | één laag 5,5 (4,5-7,0) | - | 1,2-3,6 |
+  | **klein** (kiosk, kraam, tuinhuis, kantoortje) | 2,1 (2,0-2,3) | één laag 2,8 (2,6-3,2) | - | 0,8-1,6 (loket) |
+
+  Deurbreedte 0,9-2,4 m (enkel tot dubbel); een schuifdeur bij een winkel tot 3,6 m. Bron (echt): woonverdieping
+  2,7-3,0 m, woondeur 2,03 m, woonramen 1,2-1,5 m; winkel/kantoor begane grond 3,7-4,6 m, verdieping 3,3-3,8 m, deur
+  2,13-2,44 m, ramen 1,5-1,8 m, etalage 2,2-2,7 m.
+- **Afwijken** van de norm alleen als benoemde uitzondering, met de eigenaar afgesproken
+  (`declareScale(g, { ..., exception: { window: 'loftramen' } })`); de test toont ze en laat geen nieuwe toe.
+
+  Voorwerpen: straatlantaarn 4,3, parkeerlamp 4,9, padlampje 3,4, bank 0,99 (zitting 0,46), zonder leuning 0,53,
+  tafel 0,75, prullenbak 0,9, brievenbus 1,2, brandkraan 0,8, hek 1,2, leuning 1,0, traptrede 0,2. Maatfiguur 1,8 m.
+- **Werkwijze bij elk nieuw gebouw of project**:
+  1. *Pitch*: tekeningen op schaal (10 px per meter) met een maatfiguur, de auto en een gewoon eilandhuis ernaast,
+     en de hoogte erbij; maten uit de maatstaf.
+  2. *Bouwen*: maten uit `core/scale.js` (`doorSize`, `windowSize`, `floorHeights`, `windowCenterY`), geen losse
+     getallen; elk gebouw meldt zich aan met `declareScale(g, { kind, floors, door, doorW, window, ground, floor })`.
+  3. *Controleren*: `node run-all.mjs scale` en `node audits/proportions.mjs`; een beeld naast een bestaand gebouw
+     van dezelfde soort en de auto.
+  4. *Afwijken*: eerst de functie kiezen die echt past (een lodge met hotelkamers is wonen); daarna alleen een
+     benoemde uitzondering na afspraak. Een nieuw gebouw krijgt nooit een `legacy`-markering.
+- **Herstelronde schaal** (bestaande gebouwen; per stap: meten, aanpassen, test, voor/na-beeld met auto en
+  referentiehuis; de uitzonderingen in de test gaan omlaag tot nul):
+  1. *Fundament* (klaar): maatstaf, test en meting; alle Downtown-panden aangemeld.
+  2. *Woonhuizen* (open): gaan mee in de aparte kwaliteitsronde voor woonhuizen (niet los herschalen). Daar op de
+     maatstaf bouwen: het vrijstaande huis op de percelen (`createDetachedRuralHouse`, nu verdieping 1,8 m, ramen
+     0,84 m, deur 2,0 m), het boerderijhuis (1,95 / 0,95) en het A-framehuis (ramen, en een deur die nu ontbreekt).
+     De blokhut is geen maatstaf: die wordt in die ronde opnieuw ontworpen en groter.
+  3. *Motel en kleine gebouwen* (klaar): motelkamers ramen 0,9 -> 1,3 m (woonhuismaat), blokhutje deur 1,9 -> 2,1 m.
+  4. *Publieke en grote gebouwen* (klaar): alle aangemeld en getoetst aan de norm per functie. Aangepast:
+     supermarkt etalage 2,1 -> 2,3 m, winkelvleugel mall begane grond 3,6 -> 4,0 m, appartement Elm Court deur
+     2,6 -> 2,4 m, brownstones ramen 1,6 -> 1,5 m, politie ramen 1,3 -> 1,5 m, schuifdeur bouwmarkt 2,9 -> 2,6 m.
+     **Afgesproken uitzonderingen**: villa (statige voordeur 2,6 m), loft (loftramen 2,0 m, fabrieksvloer 4,5 m),
+     kantoor nieuwbouw (grote ramen 2,0 m, ontwerp 16). De lodge is wonen (hotelkamers, 3,0 m per laag; de hoogte
+     zit in de lobby onder de A-gevel); niet als publiek gebouw ophogen (geprobeerd, oogde uit verhouding).
+  5. *Voorwerpen* (klaar, behalve parkeervakken): prullenbak 0,67 -> 0,9 m (kermis 1,01 -> 0,9), brievenbus
+     1,44 -> 1,2 m, brandkraan 0,98 -> 0,84 m. **Parkeervakken** (2,6 x 4,6 tegen de maat 3,0 x 6,0) blijven voorlopig
+     zoals ze zijn: te ingrijpend voor de indeling van de parkeerterreinen (besluit eigenaar).
+  6. *Opruimen* (klaar): ongebruikte bouwfuncties uit `town-center.js` (winkelpand, rijtjeshuis, oud stadhuis,
+     appartementen, pleintje) en `town-kit.js` (blokvoet, hoeklantaarns, oude brandkraan, bank, prullenbak, boom met
+     rooster) verwijderd.
+  7. *Afsluiten* (na de woonhuizen): ook woonhuizen, boerderij, hangar, toren en kassen melden zich aan; de test eist
+     dan dat elk gebouw met een kaartsoort is aangemeld. Uitzonderingen staan al op nul (`LEGACY_MAX`, `OBJECT_LEGACY`).
+
 ## Stijl
 
 - Eigen cartoonstijl: ronde toonvormen, harde toonvlakken, warme inktlijn (#2a1810), crème (0xf7ead9) voor lichte
   vlakken. Geen totaal andere vormtaal; oude onderdelen mogen beter, maar binnen de stijl.
 - **Omlijning overal gelijk naar maat** (huisregel en werkwijze in ARCHITECTURE.md). Losse voorwerpen waarvan je
   de rand tegen de achtergrond ziet, krijgen altijd een lijn; ook lampjes, glas (donkere rand) en vlaggen.
+- **Kleine losse dingen zijn omver te rijden**: alles wat los op de grond staat en kleiner is dan een auto (bankjes,
+  tafels, prullenbakken, lantaarns, kraampjes-spullen, hooibalen, pompoenen, borden, ballonnen, bloembakken) rijd je
+  omver (`registerDestructible`, gewicht in `OBJECT_MASS`). Vast (botsrand in `hardColliders`) zijn alleen gebouwen,
+  attracties, muren, grote palen en bomen.
+- **Bij elk nieuw ontwerp** (gebouw, plek, attractie, voorwerp) vóór het klaar is nalopen: alles omlijnd volgens de
+  huisregel, kleine losse dingen omver te rijden, maten volgens de maatstaf (Schaal), Engelse teksten.
 - **Licht komt uit de bron**: lichtbundels beginnen met de breedte van de lamp of lantaarn, nooit in een punt.
 - **Stenen boogbruggen**: klassiek: stenen gevel tussen dek en boog, een ring van lichte losse boogstenen met
   sluitsteen die het dek raakt, een paar losse stenen in de gevel, donker gewelf eronder. Geen egaal massief
@@ -62,6 +129,26 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
   de weg leest (kermispoort, MOTEL-bord, PINEWOOD MALL-zuil, schoolbord, SHERIFF'S OFFICE op de gevel, PINEWOOD
   TIMBER op het kantoortje, MOOSE LAKE LODGE op het oprijdak). Een plek zonder eigen bord (boerderij, vliegveld) krijgt er wel een.
 - **Bedrijfsnamen direct op het gebouw**, niet op een los wit bord; alleen op de kant die je vanaf de weg ziet.
+- **Pinewood Fair** (`buildFair` in `places/attractions.js`, gekozen bosfair na zes rondes): een kermis in het bos,
+  rustig en niet druk, niet bedoeld voor auto's (je kunt er wel door). Rechthoekig terrein (52 m breed, 55 m lang;
+  de lange kant loopt van de ingang naar achteren; niet groter dan nodig; elke open plek blijft binnen het hek) vol
+  dennen en loofbomen, met lage struiken waar het open moet blijven (niet overal hoge beplanting); buiten het hek
+  dunt het bos over ~16 m geleidelijk uit naar het open land (geen losse bosvlek).
+  Een houten poort met PINEWOOD FAIR aan de weg en een laag houten hek **rondom** het terrein; één smal middenpad (3,2 m, zoals in het park)
+  met lantaarns naar de **circustent** aan het eind; vier **eetkraampjes** bij de ingang (hot dogs, popcorn, cotton
+  candy, candy apples); zijpaadjes naar de **draaimolen** (rechts, eigen open plek), het **reuzenrad** (rechtsvoor,
+  goed te zien vanaf de weg, het wiel evenwijdig aan de lange kant, op een A-bok waarvan de poten bij de as uitkomen) en het station van de **houten achtbaan Timberline** (wit vakwerk, rode rails, rode
+  trein van drie wagentjes) die langs de linkerkant en de achterkant loopt: optakelen tot ~15,5 m (zo hoog als het
+  reuzenrad), daarna heuvels heen en terug tussen de bomen; de baan ligt net binnen het hek. Geen botsauto's, geen
+  spelletjeskraam. **Lampjes het hele jaar** (ook in de winter): een snoer op het hek rondom, lichtslingers boven het
+  middenpad tussen de lantaarns (ze hangen aan de lantaarns en vallen mee om), een ring lampjes om de tent en de draaimolen, en op de poort. **Attracties**
+  (`places/fair-rides.js`): draaimolen met plankenplatform, middenzuil met spiegels, gestreept dak met rode rand,
+  gouden lijsten, schulpjes, lampjes en een licht plafond, tien paardjes in galop (zadel, manen) en twee koetsjes;
+  reuzenrad met dubbele velg en vakwerk, naaf met ster, lampjes langs de spaken, open bakjes met een dakje boven een
+  instapvlonder, A-bokken met schoren; circustent met doorhangend dak, schulprand, ingang met luifel en opgebonden
+  flappen, scheerlijnen en vlaggetjes; eetkraampjes met plat dak, loket met toonbank (1,05 m), gestreepte luifel met
+  schulpjes en lampjes, naambord en het product groot op het dak. **Voorlopig geen poppetjes**: de achtbaan rijdt
+  leeg, ook in de attracties zitten geen mensen. Picknicktafels, prullenbakken, hooibalen met pompoenen; alles los omver te rijden.
 - **Moose Lake Lodge** (`places/lodge.js`, gekozen ontwerp A1): klein hotel (~14 kamers, twee lagen), niet groter,
   zodat het niet misstaat. Veldsteen onderin, blokhout bovenin, groene schilddaken, in het midden een hoge A-gevel
   met glazen pui (lobby tot in de nok) en oprijdak met de naam en een elandgewei op de gevel; tegen de linker
@@ -142,7 +229,7 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
   stadhuis van het zebrapad naar de trap, aan weerszijden een gazon met een rij bomen en een bankje, lage bloembakken
   langs het voorplein, vlaggenmasten naast de trap. Geen kruisende paden.
 - **Maten passen bij elkaar**: begane grond ~4 m, verdiepingen 3,2-3,4 m, deuren 2,1-2,8 m (zoals op de rest van
-  het eiland); hoogte loopt op van de oude winkels (8-9 m) via Main Street (7-14 m) naar Business (14-21 m); alleen
+  het eiland, zie Schaal); hoogte loopt op van de oude winkels (8-9 m) via Main Street (7-14 m) naar Business (14-21 m); alleen
   stadhuistoren, hoektoren en schoorsteen steken erboven uit. Panden niet verkleinen om ze lager te maken: kies
   panden die van zichzelf passen (pitch ronde 9). **Stadhuis A** (gekozen): twee lagen rode baksteen met witte
   lijsten, leien schilddak en een houten koepeltje met klok, romp 7,4 m (op de Downtown-maat: deur ~2,6 m, ramen ~1,55 m), top ~15,5 m.

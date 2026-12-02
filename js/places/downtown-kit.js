@@ -303,21 +303,22 @@ export function createStreetLantern(x, z, y = PAVE_Y) {
   return g;
 }
 export function createHydrant(x, z, y = PAVE_Y) {
+  // bovenkant ~0,83 m (maatstaf OBJECTS.hydrant, core/scale.js)
   const g = new THREE.Group();
-  cyl(g, 0.2, 0.24, 0.62, 8, hydrantRedMat, 0, 0.36, 0, 0.022);
-  cyl(g, 0.27, 0.27, 0.08, 8, hydrantRedMat, 0, 0.06, 0, 0.012);
-  cyl(g, 0.23, 0.23, 0.07, 8, hydrantRedMat, 0, 0.66, 0, 0.012);
-  const dome = createOutlinedMesh(new THREE.SphereGeometry(0.2, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), hydrantRedMat, 0.018, false);
-  dome.position.y = 0.69;
+  cyl(g, 0.18, 0.22, 0.5, 8, hydrantRedMat, 0, 0.31, 0, 0.022);
+  cyl(g, 0.25, 0.25, 0.08, 8, hydrantRedMat, 0, 0.06, 0, 0.012);
+  cyl(g, 0.21, 0.21, 0.06, 8, hydrantRedMat, 0, 0.57, 0, 0.012);
+  const dome = createOutlinedMesh(new THREE.SphereGeometry(0.18, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), hydrantRedMat, 0.018, false);
+  dome.position.y = 0.6;
   g.add(dome);
-  cyl(g, 0.05, 0.05, 0.1, 6, hydrantRedMat, 0, 0.93, 0, 0.008);
-  const noz = createOutlinedMesh(new THREE.CylinderGeometry(0.075, 0.075, 0.56, 6), hydrantRedMat, 0.012, false);
+  cyl(g, 0.05, 0.05, 0.08, 6, hydrantRedMat, 0, 0.8, 0, 0.008);
+  const noz = createOutlinedMesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 6), hydrantRedMat, 0.012, false);
   noz.rotation.z = Math.PI / 2;
-  noz.position.y = 0.46;
+  noz.position.y = 0.4;
   g.add(noz);
-  const cap = createOutlinedMesh(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 6), trimWhiteMat, 0.01, false);
+  const cap = createOutlinedMesh(new THREE.CylinderGeometry(0.09, 0.09, 0.1, 6), trimWhiteMat, 0.01, false);
   cap.rotation.x = Math.PI / 2;
-  cap.position.set(0, 0.46, 0.24);
+  cap.position.set(0, 0.4, 0.22);
   g.add(cap);
   g.position.set(x, y, z);
   scene.add(g);

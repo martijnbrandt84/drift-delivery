@@ -8,7 +8,8 @@ import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders } from '../physics/demolition.js';
 import { tagMap } from '../core/map-tags.js';
-import { fitText, fitSize, fitLines, signTexture } from '../core/sign-text.js';
+import { fitText, fitSize, fitLines, signTexture } from '../core/sign-text.js';
+import { declareScale } from '../core/scale.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
@@ -245,4 +246,4 @@ buildCinema();
 
 // =========================================================
 // Kaart: gebouwen krijgen hun soort mee (zie map-tags.js)
-export function createCinemaBuilding(...args) { return tagMap(createCinemaBuilding__build(...args), 'leisure'); }
+export function createCinemaBuilding(...args) { return declareScale(tagMap(createCinemaBuilding__build(...args), 'leisure'), { kind: 'work', door: 2.6, doorW: 1.9, window: 1.6 }); }

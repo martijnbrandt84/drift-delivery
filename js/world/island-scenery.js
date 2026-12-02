@@ -159,7 +159,7 @@ function buildOuterForest() {
 }
 
 // Tekent een lijst boomplekken als instanced bos (per chunk een paar draw calls) en maakt elke boom sloopbaar
-function renderForestSpots(spots, planted = false) {
+export function renderForestSpots(spots, planted = false) {
   // Variatie in vorm: slanke hoge dennen, brede lage dennen en hier en daar een boom die iets helt
   spots.forEach((t) => {
     const r = Math.random();

@@ -17,13 +17,16 @@ const size = new THREE.Vector3();
 const windowMeshes = new Set(TK.houseWindows.map((w) => w.mesh));
 const buildings = new Map();
 const ownerOf = (o) => {
-  // het dichtstbijzijnde object met een kaartsoort (gebouwen zitten soms in een grotere groep, zoals een erf)
+  // het dichtstbijzijnde object met een kaartsoort (gebouwen zitten soms in een grotere groep, zoals een erf);
+  // zonder kaartsoort: de groep direct onder de scène
   let p = o;
+  let top = null;
   while (p && p !== S.scene) {
     if (p.userData && p.userData.mapKind) return p;
+    top = p;
     p = p.parent;
   }
-  return null;
+  return top && top !== o ? top : null;
 };
 S.scene.updateMatrixWorld(true);
 S.scene.traverse((m) => {
@@ -32,7 +35,7 @@ S.scene.traverse((m) => {
   if (!b) return;
   if (!buildings.has(b)) {
     box.setFromObject(b);
-    buildings.set(b, { kind: b.userData.mapKind, base: box.min.y, top: box.max.y, x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, wins: [], doors: [] });
+    buildings.set(b, { kind: b.userData.mapKind || (b.name ? b.name.slice(0, 9) : '?'), base: box.min.y, top: box.max.y, x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, wins: [], doors: [] });
   }
   const rec = buildings.get(b);
   if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();

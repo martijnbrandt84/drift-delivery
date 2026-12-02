@@ -9,7 +9,8 @@ import { getClosestNetworkRoad } from '../world/roads.js';
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
 import { hardColliders, registerDestructible, markLastPlanted } from '../physics/demolition.js';
 import { getTerrainHeight } from '../world/terrain.js';
-import { tagMap } from '../core/map-tags.js';
+import { tagMap } from '../core/map-tags.js';
+import { declareScale } from '../core/scale.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
@@ -538,4 +539,4 @@ export function buildVilla(lot) {
 }
 
 // Kaart: gebouwen krijgen hun soort mee (zie map-tags.js)
-export function createVilla(...args) { return tagMap(createVilla__build(...args), 'home'); }
+export function createVilla(...args) { return declareScale(tagMap(createVilla__build(...args), 'home'), { kind: 'home', floors: 2, door: 2.6, doorW: 1.6, window: 1.45, floor: 3.2, exception: { door: 'statige voordeur van de villa' } }); }

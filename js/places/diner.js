@@ -9,7 +9,8 @@ import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible } from '../physics/demolition.js';
 import { tagMap } from '../core/map-tags.js';
 import { fitText, signTexture } from '../core/sign-text.js';
-import { logoSignTexture } from '../core/logos.js';
+import { logoSignTexture } from '../core/logos.js';
+import { declareScale } from '../core/scale.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
@@ -514,5 +515,5 @@ buildCoffeeStop();
 
 // =========================================================
 // Kaart: gebouwen krijgen hun soort mee (zie map-tags.js)
-export function createBurgerRestaurant(...args) { return tagMap(createBurgerRestaurant__build(...args), 'shop'); }
-export function createCoffeeKiosk(...args) { return tagMap(createCoffeeKiosk__build(...args), 'shop'); }
+export function createBurgerRestaurant(...args) { return declareScale(tagMap(createBurgerRestaurant__build(...args), 'shop'), { kind: 'work', door: 2.7, doorW: 1.2, etalage: 2.6 }); }
+export function createCoffeeKiosk(...args) { return declareScale(tagMap(createCoffeeKiosk__build(...args), 'shop'), { kind: 'small', window: 1.3 }); }

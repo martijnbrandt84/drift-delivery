@@ -13,6 +13,7 @@ import { tagMap } from '../core/map-tags.js';
 import { townClockHands, clockFaceMat, clockHandMat, flagMat, warmWindowMat, houseWindows } from './town-kit.js';
 import { addShopDetail, SHOP_TYPES } from './town-center.js';
 import { fitText, signCanvas } from '../core/sign-text.js';
+import { declareScale } from '../core/scale.js';
 import {
   CREAM, box, cyl, texturedBlock, facadePlane, windowUnit, archWindow, door, shopWindow, cornice, awning, nameBoard,
   creamMat, stoneBaseMat, darkStoneMat, ironMat, doorGreenMat, doorBrownMat, roofGreyMat, roofGreenMat, roofRedMat,
@@ -147,6 +148,7 @@ export function buildShop({
   g.userData.height = H + extra;
   g.userData.look = { h: +(H + extra).toFixed(1), wall, top, mat };
   g.userData.addBack = () => backFacade(g, { w, d, rows: [1.6, ...Array.from({ length: floors - 1 }, (_, f) => 4.1 + f * 3.2 + 1.6)] });
+  declareScale(g, { kind: 'work', floors, door: 2.35, doorW, window: 1.55, etalage: 2.2, ground: 4.1, floor: 3.2 });
   return tagMap(g, 'shop');
 }
 
@@ -209,6 +211,7 @@ export function buildOldHouse({ w, d, h = 7.6, brick = 0xa8432f, top = 'flat', s
   g.userData.height = h;
   g.userData.look = { h, wall: brick, top };
   g.userData.addBack = () => backFacade(g, { w, d, rows: [1.6, Math.min(h - 1.6, 5.8)] });
+  declareScale(g, { kind: 'work', floors: 2, door: 2.4, doorW: 1.0, window: 1.9, ground: 4.3 });
   return tagMap(g, 'shop');
 }
 
@@ -279,6 +282,7 @@ export function buildBrewery({ w = 20, d = 10.5, h = 6.2 } = {}) {
   box(g, 2.0, 0.5, 2.0, makeToonMat(0x5a2a1a), chimneyX, 19.2, -d + 1.2);
   box(g, 1.8, 0.25, 1.8, makeToonMat(0x8a3a24), chimneyX, 18.2, -d + 1.2);
   g.userData.height = h + 2.6;
+  declareScale(g, { kind: 'hall', door: 4.1, doorW: 4.5, window: 3.3 });
   return tagMap(g, 'industry');
 }
 
@@ -396,6 +400,7 @@ export function buildTownHall({ w = 17, d = 7.5 } = {}) {
   ball.position.set(0, cy + 6.3 + 0.95, cz);
   g.add(ball);
   g.userData.height = cy + 7.3;
+  declareScale(g, { kind: 'work', floors: 2, door: 2.4, doorW: 1.6, window: 1.55, ground: 4.0, floor: 3.4 });
   return tagMap(g, 'civic');
 }
 
@@ -451,6 +456,7 @@ export function buildHotel({ w = 14, d = 7.5, floors = 4 } = {}) {
   nameBoard(g, 'LAKESIDE HOTEL', 0, 4.45, 0.15, 5.2, 0.55, '#2f4a3a', '#f7ead9');
   g.userData.height = H;
   g.userData.addBack = () => backFacade(g, { w, d, rows: [1.8, ...Array.from({ length: floors - 1 }, (_, f) => 4.0 + f * fh + 1.7)] });
+  declareScale(g, { kind: 'work', floors, door: 2.7, doorW: 1.8, window: 1.6, ground: 4.0, floor: fh });
   return tagMap(g, 'shop');
 }
 
@@ -624,6 +630,7 @@ export function buildOfficeTurret({ w = 15, d = 7.5, floors = 4, brick = 0x9a4a3
   ball.position.set(tx, TH + 5.5, tz);
   g.add(ball);
   g.userData.height = TH + 5.5;
+  declareScale(g, { kind: 'work', floors, door: 2.6, doorW: 1.3, window: 1.6, ground: 4.1, floor: 3.3 });
   return tagMap(g, 'shop');
 }
 
@@ -682,6 +689,7 @@ export function buildOfficeNewBrick({ w = 9, d = 8, floors = 4, brick = 0xb5643f
   box(g, w + 0.12, 0.22, d + 0.12, steelMat, 0, H + 0.11, -d / 2, 0.012);
   g.userData.height = H + 0.22;
   g.userData.look = { h: +(H + 0.22).toFixed(1), wall: brick, top: 'flat' };
+  declareScale(g, { kind: 'work', floors, door: 2.5, doorW: 1.2, window: 1.64, ground: 4.3, floor: 3.4 });
   return tagMap(g, 'shop');
 }
 
@@ -741,6 +749,7 @@ export function buildOfficeGlassTop({ w = 10, d = 8, floors = 3, brick = 0xa8432
   box(g, w - 0.2, 0.05, 0.05, steelMat, 0, gy + 1.0, -0.15, 0.004);
   g.userData.height = gy + 3.2;
   g.userData.look = { h: +(gy + 3.2).toFixed(1), wall: brick, top: 'glass' };
+  declareScale(g, { kind: 'work', floors, door: 2.5, doorW: 1.2, window: 2.0, ground: 4.1, floor: 3.3, exception: { window: 'grote ramen met diepe neggen (gekozen ontwerp 16)' } });
   return tagMap(g, 'shop');
 }
 
@@ -774,10 +783,10 @@ export function buildBrownstone({ w = 6, d = 8, floors = 3, stone = 0x8a5a42, to
   const bayW = Math.min(2.6, w - 3.2);
   const bx = -w / 2 + 0.3 + bayW / 2 + 0.2;
   box(g, bayW + 0.3, 2 * fh - 0.2, 0.6, makeToonMat(new THREE.Color(stone).offsetHSL(0, 0, 0.05).getHex()), bx, base + fh - 0.05, 0.3);
-  for (let f = 0; f < 2; f++) windowUnit(g, bx, base + f * fh + 1.6, 0.6, bayW - 0.5, 1.6, { cross: true });
+  for (let f = 0; f < 2; f++) windowUnit(g, bx, base + f * fh + 1.6, 0.6, bayW - 0.5, 1.5, { cross: true });
   box(g, bayW + 0.5, 0.2, 0.8, creamMat, bx, base + 2 * fh - 0.1, 0.35, 0.01);
-  for (let f = 1; f < floors; f++) windowUnit(g, doorX, base + f * fh + 1.6, 0.02, 1.1, 1.6);
-  for (let f = 2; f < floors; f++) windowUnit(g, bx, base + f * fh + 1.6, 0.02, 1.1, 1.6);
+  for (let f = 1; f < floors; f++) windowUnit(g, doorX, base + f * fh + 1.6, 0.02, 1.1, 1.5);
+  for (let f = 2; f < floors; f++) windowUnit(g, bx, base + f * fh + 1.6, 0.02, 1.1, 1.5);
   sides.forEach((sd) => {
     const hold = new THREE.Group();
     hold.position.set(sd === 'left' ? -w / 2 : w / 2, 0, -d / 2);
@@ -807,6 +816,7 @@ export function buildBrownstone({ w = 6, d = 8, floors = 3, stone = 0x8a5a42, to
   g.userData.height = H + extra;
   g.userData.look = { h: +H.toFixed(1), wall: stone, top }; // gevelhoogte (zonder dak)
   g.userData.addBack = () => backFacade(g, { w, d, doorY: base, rows: Array.from({ length: floors }, (_, f) => base + f * fh + 1.6) });
+  declareScale(g, { kind: 'home', floors, door: 2.4, doorW: 1.1, window: 1.5, ground: fh, floor: fh });
   return tagMap(g, 'home');
 }
 
@@ -842,7 +852,7 @@ export function buildApartmentB({ w = 12, d = 9, floors = 4, brick = 0xb86a4b, l
   });
   // entree met luifel en naam
   const ex = -w / 2 + (w * (Math.floor(n / 2) + 0.5)) / n;
-  door(g, ex, 0.0, 0.02, 1.4, 2.6, doorGreenMat, { transom: true });
+  door(g, ex, 0.0, 0.02, 1.4, 2.4, doorGreenMat, { transom: true });
   box(g, 2.4, 0.18, 1.3, makeToonMat(0x2f4a3a), ex, 3.0, 0.65, 0.012);
   [-1.05, 1.05].forEach((s) => box(g, 0.06, 3.0, 0.06, ironMat, ex + s, 1.5, 1.22, 0.005));
   nameBoard(g, label, ex, 3.55, 0.04, Math.min(4.2, w * 0.4), 0.5, '#2f4a3a', '#f7ead9');
@@ -878,6 +888,7 @@ export function buildApartmentB({ w = 12, d = 9, floors = 4, brick = 0xb86a4b, l
   g.add(roof);
   g.userData.height = y0 + 4.9;
   g.userData.look = { h: +(H + 0.5).toFixed(1), wall: brick, top: 'water' };
+  declareScale(g, { kind: 'home', floors, door: 2.4, doorW: 1.4, window: 1.5, ground: fh, floor: fh });
   return tagMap(g, 'home');
 }
 
@@ -889,9 +900,10 @@ export function buildApartmentB({ w = 12, d = 9, floors = 4, brick = 0xb86a4b, l
 export function buildLoft({ w = 18, d = 7, floors = 4, brick = 0x7a3a28, label = 'MILL LOFTS', sides = [] } = {}) {
   const g = new THREE.Group();
   const fh = 3.3;
-  const H = 1.2 + floors * fh;
+  const BASE = 1.2; // stenen voet: begane grond 1,2 + 3,3 = 4,5 m (hoge fabrieksvloer, binnen de stadsband 3,6-4,6)
+  const H = BASE + floors * fh;
   texturedBlock(g, 'brick', brick, w, H, d, 0, 0, -d / 2, ['front', 'back', ...sides]);
-  plinth(g, w, d, 1.2, darkStoneMat);
+  plinth(g, w, d, BASE, darkStoneMat);
   const lead = makeToonMat(0x2a2a2a);
   const n = Math.max(2, Math.round(w / 3.4));
   const steelWindow = (hold, x, y, ww, hh) => {
@@ -912,7 +924,7 @@ export function buildLoft({ w = 18, d = 7, floors = 4, brick = 0x7a3a28, label =
     for (let f = 0; f < floors; f++) for (let k = 0; k < n; k++) {
       const x = -w / 2 + (w * (k + 0.5)) / n;
       if (!back && f === 0 && k === Math.floor(n / 2)) continue;
-      steelWindow(hold, x, 1.2 + f * fh + 1.7, Math.min(2.4, w / n - 1.0), 2.0);
+      steelWindow(hold, x, BASE + f * fh + 1.7, Math.min(2.4, w / n - 1.0), 2.0);
     }
   });
   sides.forEach((sd) => {
@@ -920,7 +932,7 @@ export function buildLoft({ w = 18, d = 7, floors = 4, brick = 0x7a3a28, label =
     hold.position.set(sd === 'left' ? -w / 2 : w / 2, 0, -d / 2);
     hold.rotation.y = sd === 'left' ? -Math.PI / 2 : Math.PI / 2;
     g.add(hold);
-    for (let f = 0; f < floors; f++) [-1, 1].forEach((k) => steelWindow(hold, k * d * 0.22, 1.2 + f * fh + 1.7, 1.6, 2.0));
+    for (let f = 0; f < floors; f++) [-1, 1].forEach((k) => steelWindow(hold, k * d * 0.22, BASE + f * fh + 1.7, 1.6, 2.0));
   });
   // entree in het midden met een stalen luifel
   const ex = -w / 2 + (w * (Math.floor(n / 2) + 0.5)) / n;
@@ -944,6 +956,7 @@ export function buildLoft({ w = 18, d = 7, floors = 4, brick = 0x7a3a28, label =
   g.add(roof);
   g.userData.height = y0 + 4.9;
   g.userData.look = { h: +(H + 0.45).toFixed(1), wall: brick, top: 'water' };
+  declareScale(g, { kind: 'work', floors, door: 2.7, doorW: 1.6, window: 2.0, ground: BASE + fh, floor: fh, exception: { window: 'loftramen', ground: 'hoge fabrieksvloer' } });
   return tagMap(g, 'home');
 }
 

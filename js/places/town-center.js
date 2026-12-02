@@ -1,9 +1,9 @@
-import { XMAS_TREE_POS, addRoofStringLights, altSlateRoofMat, blockLawnMat, bulbGeo, caneRedMat, caneWhiteMat, chimneySmokes, clockFaceMat, clockHandMat, courtyardPaverMat, createBench, createFountain, createParkTree, createPlazaGrateTree, createSeamlessBlockBase, createSmashableHydrant, createTrashBin, flagMat, garlandMat, houseWindows, placeCornerLamps, plazaTileMat, ribbonMat, sharedHouseRoofMat, stoneMat, streetPostMat, townClockHands, trimWhiteMat, warmWindowMat, xmasBulbMats } from './town-kit.js';
+import { XMAS_TREE_POS, bulbGeo, caneRedMat, caneWhiteMat, garlandMat, houseWindows, ribbonMat, sharedHouseRoofMat, stoneMat, streetPostMat, trimWhiteMat, warmWindowMat, xmasBulbMats } from './town-kit.js';
 
-// Het centrum van Pinewood: aaneengesloten winkels, rijtjeshuizen, herkenbare winkels, appartementen en de opbouw van het centrum.
+// Gedeelde onderdelen van het dorp: het vrijstaande huis op de percelen, de grote kerstboom en de winkelsoorten
+// (naambord en typisch detail) voor Downtown.
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, christmasGroup, pineSnowCapObjects, addOutline, addFrameOutline } from '../core/scene-setup.js';
-import { TOWN_ELEV } from '../world/roads.js';
+import { scene, createOutlinedMesh, makeToonMat, christmasGroup, pineSnowCapObjects, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import { hardColliders, registerDestructible, destructibles } from '../physics/demolition.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { tagMap } from '../core/map-tags.js';
@@ -15,119 +15,8 @@ const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOff
 
 export let giantStarMesh = null;
 
-// AANEENGESLOTEN STADSWINKELS & GESCHAKELDE RIJTJESHUIZEN
+// VRIJSTAAND HUIS (percelen buiten het dorp, zie rural-homes.js)
 // =========================================================
-export function createAttachedShop__build(width, height, depth, wallHex, awningHex, roofTrimHex) {
-  const g = new THREE.Group();
-  const wallMat = makeToonMat(wallHex);
-  const awningMat = makeToonMat(awningHex);
-  const corniceMat = registerSeasonalMat(roofTrimHex, 0xf2f7fc);
-
-  const body = createOutlinedMesh(new THREE.BoxGeometry(width, height, depth), wallMat, 0.05);
-  body.position.y = height * 0.5;
-  g.add(body);
-
-  const parapet = createOutlinedMesh(new THREE.BoxGeometry(width, 0.78, 0.52), corniceMat, 0.04, false);
-  parapet.position.set(0, height + 0.34, depth * 0.5 - 0.18);
-  g.add(parapet);
-
-  const signBoard = createOutlinedMesh(new THREE.BoxGeometry(width * 0.76, 0.62, 0.18), trimWhiteMat, 0.032, false);
-  signBoard.position.set(0, height - 0.55, depth * 0.5 + 0.09);
-  g.add(signBoard);
-
-  const awning = createOutlinedMesh(new THREE.BoxGeometry(width * 0.94, 0.22, 1.15), awningMat, 0.035, false);
-  awning.position.set(0, 2.65, depth * 0.5 + 0.52);
-  awning.rotation.x = 0.25;
-  g.add(awning);
-
-  const door = createOutlinedMesh(new THREE.BoxGeometry(0.96, 2.12, 0.12), makeToonMat(0x593423), 0.028, false);
-  door.position.set(0, 1.06, depth * 0.5 + 0.04);
-  g.add(door);
-
-  const winSpan = width * 0.28;
-  [-winSpan, winSpan].forEach((wx) => {
-    const glass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1.4, width * 0.26), 1.28), warmWindowMat));
-    glass.position.set(wx, 1.4, depth * 0.5 + 0.07);
-    g.add(glass);
-    houseWindows.push({ mesh: glass, timer: Math.random() * 10 });
-  });
-
-  const upperFloors = height >= 6.8 ? [3.55, 5.55] : height >= 4.9 ? [3.45] : [];
-  upperFloors.forEach((wy) => {
-    [-winSpan, winSpan].forEach((wx) => {
-      const upGlass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.05), warmWindowMat));
-      upGlass.position.set(wx, wy, depth * 0.5 + 0.07);
-      g.add(upGlass);
-      houseWindows.push({ mesh: upGlass, timer: Math.random() * 10 });
-    });
-  });
-
-  g.userData.lightSpecs = { width: width * 0.94, yPos: 2.52, zFront: depth * 0.5 + 1.04 };
-  return g;
-}
-
-export function createRowTownHouse__build(width, height, depth, sidingHex, altRoof = false) {
-  const g = new THREE.Group();
-  const stoopDepth = 0.85;
-  const roofMat = altRoof ? altSlateRoofMat : sharedHouseRoofMat;
-
-  const plinth = createOutlinedMesh(new THREE.BoxGeometry(width, 0.44, depth), stoneMat, 0.038, false);
-  plinth.position.y = 0.1;
-  g.add(plinth);
-
-  const body = createOutlinedMesh(new THREE.BoxGeometry(width, height, depth), makeToonMat(sidingHex), 0.05);
-  body.position.y = height * 0.5 + 0.2;
-  g.add(body);
-
-  const rShape = new THREE.Shape();
-  rShape.moveTo(-(depth * 0.5 + 0.22), 0);
-  rShape.lineTo(0, 1.75);
-  rShape.lineTo(depth * 0.5 + 0.22, 0);
-  rShape.closePath();
-  const rGeo = new THREE.ExtrudeGeometry(rShape, { depth: width, bevelEnabled: false });
-  rGeo.rotateY(Math.PI * 0.5);
-  rGeo.translate(-width * 0.5, 0, 0);
-  const roof = createOutlinedMesh(rGeo, roofMat, 0.052);
-  roof.position.y = height + 0.18;
-  g.add(roof);
-
-  const stoop = createOutlinedMesh(new THREE.BoxGeometry(1.75, 0.42, stoopDepth), stoneMat, 0.032, false);
-  stoop.position.set(0, 0.12, depth * 0.5 + stoopDepth * 0.5);
-  g.add(stoop);
-
-  const canopy = createOutlinedMesh(new THREE.BoxGeometry(1.9, 0.18, stoopDepth + 0.1), roofMat, 0.032, false);
-  canopy.position.set(0, 2.58, depth * 0.5 + stoopDepth * 0.5);
-  canopy.rotation.x = 0.15;
-  g.add(canopy);
-
-  [-0.75, 0.75].forEach((px) => {
-    const post = createOutlinedMesh(new THREE.BoxGeometry(0.16, 2.18, 0.16), trimWhiteMat, 0.025, false);
-    post.position.set(px, 1.4, depth * 0.5 + stoopDepth - 0.12);
-    g.add(post);
-  });
-
-  const door = createOutlinedMesh(new THREE.BoxGeometry(0.95, 2.02, 0.14), makeToonMat(0x8f3224), 0.028, false);
-  door.position.set(0, 1.34, depth * 0.5 + 0.05);
-  g.add(door);
-
-  [-width * 0.29, width * 0.29].forEach((wx) => {
-    [1.62, height - 0.75].forEach((wy) => {
-      const glass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.88), warmWindowMat));
-      glass.position.set(wx, wy, depth * 0.5 + 0.07);
-      g.add(glass);
-      houseWindows.push({ mesh: glass, timer: Math.random() * 10 });
-    });
-  });
-
-  const chim = createOutlinedMesh(new THREE.BoxGeometry(0.72, height + 2.0, 0.72), makeToonMat(0xa64632), 0.04, false);
-  chim.position.set(-width * 0.28, (height + 2.0) * 0.5 + 0.15, -0.35);
-  g.add(chim);
-
-  g.userData.chimneyTop = new THREE.Vector3(-width * 0.28, height + 2.2, -0.35);
-  g.userData.lightSpecs = { width: width * 0.94, yPos: height + 0.15, zFront: depth * 0.5 + 0.28 };
-  return g;
-}
-
 export function createDetachedRuralHouse__build(sidingHex) {
   const g = new THREE.Group();
   const w = 6.4, h = 4.3, d = 5.4;
@@ -185,115 +74,6 @@ export function createDetachedRuralHouse__build(sidingHex) {
 
   g.userData.chimneyTop = new THREE.Vector3(-w * 0.48, h + 1.6, -0.4);
   g.userData.lightSpecs = { width: w * 0.9, yPos: 2.48, zFront: d * 0.5 + 1.82 };
-  return g;
-}
-
-export function createGemeentehuis__build() {
-  const g = new THREE.Group();
-  const w = 16.0, h = 5.4, d = 5.6;
-
-  const plinth = createOutlinedMesh(new THREE.BoxGeometry(w + 0.5, 0.52, d + 0.5), stoneMat, 0.045, false);
-  plinth.position.y = 0.1;
-  g.add(plinth);
-
-  [0, 1, 2].forEach((step) => {
-    const stepMesh = createOutlinedMesh(new THREE.BoxGeometry(w * 0.46 - step * 0.55, 0.22, 0.5), stoneMat, 0.025, false);
-    stepMesh.position.set(0, 0.1 + step * 0.22, d * 0.5 + 0.55 + step * 0.46);
-    g.add(stepMesh);
-  });
-
-  const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), makeToonMat(0xfaf3e3), 0.06);
-  body.position.y = h * 0.5 + 0.35;
-  g.add(body);
-
-  const cornice = createOutlinedMesh(new THREE.BoxGeometry(w + 0.3, 0.42, d + 0.3), trimWhiteMat, 0.038, false);
-  cornice.position.y = h + 0.42;
-  g.add(cornice);
-
-  const pedimentShape = new THREE.Shape();
-  pedimentShape.moveTo(-3.6, 0);
-  pedimentShape.lineTo(0, 1.75);
-  pedimentShape.lineTo(3.6, 0);
-  pedimentShape.closePath();
-  const pedimentGeo = new THREE.ExtrudeGeometry(pedimentShape, { depth: 0.65, bevelEnabled: false });
-  pedimentGeo.translate(0, 0, -0.32);
-  const pediment = createOutlinedMesh(pedimentGeo, registerSeasonalMat(0xe3d7bb, 0xf2f7fc), 0.05);
-  pediment.position.set(0, h + 0.55, d * 0.5 + 1.35);
-  g.add(pediment);
-
-  [-2.85, -1.0, 1.0, 2.85].forEach((px) => {
-    const col = createOutlinedMesh(new THREE.CylinderGeometry(0.25, 0.3, h - 0.2, 10), trimWhiteMat, 0.03, false);
-    col.position.set(px, h * 0.5 + 0.25, d * 0.5 + 1.45);
-    g.add(col);
-  });
-
-  const porchRoof = createOutlinedMesh(new THREE.BoxGeometry(7.2, 0.32, 2.05), trimWhiteMat, 0.04, false);
-  porchRoof.position.set(0, h + 0.35, d * 0.5 + 1.35);
-  g.add(porchRoof);
-
-  const door = createOutlinedMesh(new THREE.BoxGeometry(1.65, 2.65, 0.16), makeToonMat(0x593423), 0.03, false);
-  door.position.set(0, 1.65, d * 0.5 + 0.1);
-  g.add(door);
-
-  [-6.6, -4.4, -2.2, 2.2, 4.4, 6.6].forEach((wx) => {
-    [1.7, h - 0.65].forEach((wy) => {
-      const glass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.42), warmWindowMat));
-      glass.position.set(wx, wy, d * 0.5 + 0.08);
-      g.add(glass);
-      houseWindows.push({ mesh: glass, timer: Math.random() * 10 });
-    });
-  });
-
-  const steepleBase = createOutlinedMesh(new THREE.BoxGeometry(2.1, 2.3, 2.1), trimWhiteMat, 0.045, false);
-  steepleBase.position.set(0, h + 1.95, 0.4);
-  g.add(steepleBase);
-
-  const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.78, 16), clockFaceMat);
-  clockFace.position.set(0, h + 1.95, 1.48);
-  g.add(clockFace);
-  // Donkere rand en 12 uurstreepjes
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.06, 6, 24), clockHandMat);
-  rim.position.set(0, h + 1.95, 1.5);
-  g.add(rim);
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2;
-    const tick = new THREE.Mesh(new THREE.BoxGeometry(k % 3 === 0 ? 0.07 : 0.04, k % 3 === 0 ? 0.17 : 0.11, 0.02), clockHandMat);
-    tick.position.set(Math.sin(a) * 0.64, h + 1.95 + Math.cos(a) * 0.64, 1.5);
-    tick.rotation.z = -a;
-    g.add(tick);
-  }
-  // Echte wijzers die om het midden draaien (bijgewerkt met de speltijd, zie main.js)
-  const makeHand = (len, thick) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(0, h + 1.95, 1.52);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(thick, len, 0.03), clockHandMat);
-    bar.position.y = len * 0.5 - 0.06;
-    pivot.add(bar);
-    g.add(pivot);
-    return pivot;
-  };
-  const hourHand = makeHand(0.4, 0.075);
-  const minuteHand = makeHand(0.6, 0.05);
-  hourHand.position.z += 0.01;
-  const hub = new THREE.Mesh(new THREE.CircleGeometry(0.06, 10), clockHandMat);
-  hub.position.set(0, h + 1.95, 1.545);
-  g.add(hub);
-  townClockHands.push({ hour: hourHand, minute: minuteHand });
-  markDynamic(hourHand, minuteHand); // draait/beweegt (zie core/static.js)
-
-  const spire = createOutlinedMesh(new THREE.ConeGeometry(1.55, 3.4, 4), registerSeasonalMat(0x475666, 0xdce8f5), 0.05);
-  spire.position.set(0, h + 4.75, 0.4);
-  spire.rotation.y = Math.PI / 4;
-  g.add(spire);
-
-  const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.07, 0.09, 4.6, 6), trimWhiteMat, 0.02, false);
-  pole.position.set(5.6, 2.3, d * 0.5 + 1.1);
-  g.add(pole);
-  const flag = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.62, 0.03), flagMat), 0.016);
-  flag.position.set(6.0, 4.3, d * 0.5 + 1.1);
-  g.add(flag);
-
-  g.userData.lightSpecs = { width: w * 0.92, yPos: h + 0.55, zFront: d * 0.5 + 0.35 };
   return g;
 }
 
@@ -418,35 +198,6 @@ export function buildChristmasTownCenterpiece(groundY = null) {
 }
 
 // =========================================================
-// HULPFUNCTIES VOOR AANEENGESLOTEN GEVELRIJEN
-// =========================================================
-export function placeShopHelper(x, z, rotY, w, h, d, wall, awn, trim) {
-  const shop = createAttachedShop(w, h, d, wall, awn, trim);
-  shop.position.set(x, TOWN_ELEV + 0.14, z);
-  shop.rotation.y = rotY;
-  scene.add(shop);
-  hardColliders.push({ x, z, r: Math.min(w, d) * 0.48 });
-  addRoofStringLights(shop, shop.userData.lightSpecs.width, shop.userData.lightSpecs.yPos, shop.userData.lightSpecs.zFront);
-}
-
-export function placeRowHouseHelper(x, z, rotY, w, h, d, color, altRoof = false) {
-  const house = createRowTownHouse(w, h, d, color, altRoof);
-  house.position.set(x, TOWN_ELEV + 0.14, z);
-  house.rotation.y = rotY;
-  scene.add(house);
-  hardColliders.push({ x, z, r: Math.min(w, d) * 0.48 });
-  addRoofStringLights(house, house.userData.lightSpecs.width, house.userData.lightSpecs.yPos, house.userData.lightSpecs.zFront);
-
-  if (house.userData.chimneyTop) {
-    house.updateMatrixWorld(true);
-    chimneySmokes.push({
-      origin: house.userData.chimneyTop.clone().applyMatrix4(house.matrixWorld),
-      timer: Math.random() * 2
-    });
-  }
-}
-
-// =========================================================
 // HERKENBARE WINKELS: elk met eigen kleuren, naambord en typisch detail
 // =========================================================
 export const SHOP_TYPES = {
@@ -493,16 +244,6 @@ export function addHangingSign(g, x, y, z, mesh) {
   g.add(bracket);
   mesh.position.set(x, y, z + 0.8);
   g.add(mesh);
-}
-
-export function createNamedShop__build(type, width, height, depth) {
-  const cfg = SHOP_TYPES[type];
-  const g = createAttachedShop(width, height, depth, cfg.wall, cfg.awn, cfg.trim);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.72, 0.5), new THREE.MeshBasicMaterial({ map: getShopSignTexture({ ...cfg, aspect: (width * 0.72) / 0.5 }), ...SIGN_MAT_OPTS }));
-  sign.position.set(0, height - 0.55, depth * 0.5 + 0.23);
-  g.add(sign);
-  addShopDetail(g, type, width, height, depth * 0.5);
-  return g;
 }
 
 // Het typische detail van een winkel (uithangbord, kapperspaal, ijshoorntje op het dak, ...). front: z van de
@@ -601,176 +342,9 @@ export function addShopDetail(g, type, width, height, front) {
   return g;
 }
 
-// Klein pleintje tussen de panden: gras, boom en een bankje
-export function createPocketPark(x, z, rotY) {
-  const lawn = createOutlinedMesh(new THREE.BoxGeometry(4.3, 0.2, 6.0), blockLawnMat, 0.02, false, true);
-  lawn.position.set(x, TOWN_ELEV + 0.18, z);
-  lawn.rotation.y = rotY;
-  scene.add(lawn);
-  const tree = createParkTree();
-  tree.position.set(x, TOWN_ELEV + 0.28, z);
-  scene.add(tree);
-  hardColliders.push({ x, z, r: 0.6 });
-  const fwd = { x: Math.sin(rotY), z: Math.cos(rotY) };
-  createBench(x + fwd.x * 2.2, z + fwd.z * 2.2, rotY + Math.PI);
-}
-
-export function placeNamedShop(x, z, rotY, type, w, h, d) {
-  const shop = createNamedShop(type, w, h, d);
-  shop.position.set(x, TOWN_ELEV + 0.14, z);
-  shop.rotation.y = rotY;
-  scene.add(shop);
-  hardColliders.push({ x, z, r: Math.min(w, d) * 0.48 });
-  addRoofStringLights(shop, shop.userData.lightSpecs.width, shop.userData.lightSpecs.yPos, shop.userData.lightSpecs.zFront);
-}
-
-// =========================================================
-// APPARTEMENTENGEBOUWEN: 4 verdiepingen met balkons, entree-luifel en watertoren op het dak
-// =========================================================
-export function createApartmentBuilding__build(width, floors, depth, wallHex, trimHex, withTower = true, opts = {}) {
-  floors = Math.min(3, floors);
-  const roofType = opts.roof ?? 'flat';
-  const g = new THREE.Group();
-  const floorH = 3.0;
-  const h = floors * floorH + 0.6;
-  const wallMat = makeToonMat(wallHex);
-  const trimMat = registerSeasonalMat(trimHex, 0xf2f7fc);
-
-  const body = createOutlinedMesh(new THREE.BoxGeometry(width, h, depth), wallMat, 0.055);
-  body.position.y = h * 0.5;
-  g.add(body);
-  for (let f = 1; f < floors; f++) {
-    const band = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 0.16, depth + 0.08), trimMat);
-    band.position.y = f * floorH + 0.3;
-    g.add(band);
-  }
-  if (roofType === 'gable') {
-    // Puntdak met dakkapel: oud houten appartementenpand
-    const rShape = new THREE.Shape();
-    rShape.moveTo(-(width * 0.5 + 0.4), 0);
-    rShape.lineTo(0, 2.2);
-    rShape.lineTo(width * 0.5 + 0.4, 0);
-    rShape.closePath();
-    const rGeo = new THREE.ExtrudeGeometry(rShape, { depth: depth + 0.6, bevelEnabled: false });
-    rGeo.translate(0, 0, -(depth + 0.6) * 0.5);
-    const roof = createOutlinedMesh(rGeo, registerSeasonalMat(opts.roofHex ?? 0x5a4a44, 0xf2f6fb), 0.05);
-    roof.position.y = h;
-    g.add(roof);
-    const dormer = createOutlinedMesh(new THREE.BoxGeometry(1.4, 1.0, 1.2), wallMat, 0.03, false);
-    dormer.position.set(0, h + 0.9, depth * 0.5 - 0.6);
-    g.add(dormer);
-    const dGlass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.6), warmWindowMat));
-    dGlass.position.set(0, h + 0.9, depth * 0.5 + 0.01);
-    g.add(dGlass);
-    houseWindows.push({ mesh: dGlass, timer: Math.random() * 10 });
-    withTower = false;
-  } else {
-    const parapet = createOutlinedMesh(new THREE.BoxGeometry(width + 0.3, 0.6, depth + 0.3), trimMat, 0.04, false);
-    parapet.position.y = h + 0.2;
-    g.add(parapet);
-    const roofFill = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, 0.1, depth - 0.2), makeToonMat(0x5a5a60));
-    roofFill.position.y = h + 0.45;
-    g.add(roofFill);
-  }
-
-  const cols = Math.max(2, Math.floor(width / 2.1));
-  const colStep = width / cols;
-  for (let f = 0; f < floors; f++) {
-    const wy = f * floorH + 1.8;
-    for (let c = 0; c < cols; c++) {
-      const wx = -width * 0.5 + colStep * (c + 0.5);
-      if (f === 0 && Math.abs(wx) < 1.1) continue; // entree
-      const glass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.3), warmWindowMat));
-      glass.position.set(wx, wy, depth * 0.5 + 0.06);
-      g.add(glass);
-      houseWindows.push({ mesh: glass, timer: Math.random() * 10 });
-      // Erkers: uitstekende raamkasten over de verdiepingen
-      if (opts.bays && f > 0 && (c === 0 || c === cols - 1)) {
-        const bay = createOutlinedMesh(new THREE.BoxGeometry(1.4, 2.0, 0.7), wallMat, 0.03, false);
-        bay.position.set(wx, wy - 0.1, depth * 0.5 + 0.35);
-        g.add(bay);
-        const bayGlass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.2), warmWindowMat));
-        bayGlass.position.set(wx, wy, depth * 0.5 + 0.71);
-        g.add(bayGlass);
-        houseWindows.push({ mesh: bayGlass, timer: Math.random() * 10 });
-        continue;
-      }
-      // Balkons op de verdiepingen, om en om
-      if (!opts.noBalconies && f > 0 && (c + f) % 2 === 0) {
-        const slab = createOutlinedMesh(new THREE.BoxGeometry(1.5, 0.14, 0.9), trimMat, 0.02, false);
-        slab.position.set(wx, wy - 0.95, depth * 0.5 + 0.45);
-        g.add(slab);
-        const rail = createOutlinedMesh(new THREE.BoxGeometry(1.5, 0.55, 0.06), streetPostMat, 0.015, false);
-        rail.position.set(wx, wy - 0.6, depth * 0.5 + 0.88);
-        g.add(rail);
-      }
-    }
-    // Zijramen
-    [-1, 1].forEach((side) => {
-      for (let c = 0; c < Math.max(1, Math.floor(depth / 3)); c++) {
-        const glass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.2), warmWindowMat));
-        glass.position.set(side * (width * 0.5 + 0.06), wy, -depth * 0.5 + (depth / Math.floor(depth / 3)) * (c + 0.5));
-        glass.rotation.y = side * Math.PI * 0.5;
-        g.add(glass);
-        houseWindows.push({ mesh: glass, timer: Math.random() * 10 });
-      }
-    });
-  }
-  // Entree met luifel en dubbele deur
-  const door = createOutlinedMesh(new THREE.BoxGeometry(1.6, 2.3, 0.12), makeToonMat(0x3a2a20), 0.025, false);
-  door.position.set(0, 1.15, depth * 0.5 + 0.04);
-  g.add(door);
-  const canopy = createOutlinedMesh(new THREE.BoxGeometry(2.6, 0.18, 1.4), trimMat, 0.03, false);
-  canopy.position.set(0, 2.6, depth * 0.5 + 0.7);
-  g.add(canopy);
-  const steps = createOutlinedMesh(new THREE.BoxGeometry(2.2, 0.2, 0.8), stoneMat, 0.02, false, true);
-  steps.position.set(0, 0.1, depth * 0.5 + 0.4);
-  g.add(steps);
-
-  if (withTower) {
-    // Houten watertoren op het dak — typisch voor oude Amerikaanse appartementen
-    const tower = new THREE.Group();
-    [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]].forEach(([lx, lz]) => {
-      const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 0.12), streetPostMat), 0.016);
-      leg.position.set(lx, 0.8, lz);
-      tower.add(leg);
-    });
-    const tank = createOutlinedMesh(new THREE.CylinderGeometry(1.05, 1.05, 1.8, 12), makeToonMat(0x8a5a33), 0.035);
-    tank.position.y = 2.5;
-    tower.add(tank);
-    const cap = createOutlinedMesh(new THREE.ConeGeometry(1.15, 0.8, 12), registerSeasonalMat(0x5a5a60, 0xf2f6fb), 0.03, false);
-    cap.position.y = 3.8;
-    tower.add(cap);
-    tower.position.set(width * 0.22, h + 0.5, -depth * 0.15);
-    tower.scale.setScalar(Math.min(1, width / 8));
-    g.add(tower);
-  }
-  g.userData.lightSpecs = { width: width * 0.94, yPos: h + 0.4, zFront: depth * 0.5 + 0.2 };
-  return g;
-}
-
-export function placeApartment(x, z, rotY, width, floors, depth, wallHex, trimHex, withTower = true, opts = {}) {
-  const apt = createApartmentBuilding(width, floors, depth, wallHex, trimHex, withTower, opts);
-  apt.position.set(x, TOWN_ELEV + 0.14, z);
-  apt.rotation.y = rotY;
-  scene.add(apt);
-  // Botscirkels verdeeld over de breedte (lokale x-as volgt de rotatie)
-  const n = Math.max(1, Math.round(width / 4));
-  for (let k = 0; k < n; k++) {
-    const lx = -width * 0.5 + (width / n) * (k + 0.5);
-    hardColliders.push({ x: x + Math.cos(rotY) * lx, z: z - Math.sin(rotY) * lx, r: Math.min(depth, width / n) * 0.55 });
-  }
-  addRoofStringLights(apt, apt.userData.lightSpecs.width, apt.userData.lightSpecs.yPos, apt.userData.lightSpecs.zFront);
-}
-
 // Het centrum zelf wordt opgebouwd in places/downtown.js (stratenplan in world/town-plan.js).
 
 
 // =========================================================
 // Kaart: gebouwen krijgen hun soort mee (zie map-tags.js)
-export function createAttachedShop(...args) { return tagMap(createAttachedShop__build(...args), 'shop'); }
-export function createRowTownHouse(...args) { return tagMap(createRowTownHouse__build(...args), 'home'); }
 export function createDetachedRuralHouse(...args) { return tagMap(createDetachedRuralHouse__build(...args), 'home'); }
-export function createGemeentehuis(...args) { return tagMap(createGemeentehuis__build(...args), 'civic'); }
-export function createNamedShop(...args) { return tagMap(createNamedShop__build(...args), 'shop'); }
-export function createApartmentBuilding(...args) { return tagMap(createApartmentBuilding__build(...args), 'home'); }
