@@ -68,9 +68,9 @@ const speedProfile = new Float32Array(N);
   for (let i = 0; i < N; i++) speedProfile[i] *= k;
 }
 
-// Start/finish: een stukje voorbij de inrit van Pine Burger
-const burgerLot = ruralLots.find((l) => l.type === 'diner');
-const START_IDX = wrap(nearestIdx(burgerLot ? burgerLot.x : 0, burgerLot ? burgerLot.z : 0).idx + Math.round(120 / DS));
+// Start/finish: op de kustweg bij het North Beach Motel, een stukje voorbij de inrit (daar staat de raceauto)
+const motelLot = ruralLots.find((l) => l.type === 'motel');
+const START_IDX = wrap(nearestIdx(motelLot ? motelLot.x : 0, motelLot ? motelLot.z : 0).idx + Math.round(40 / DS));
 const GRID_BACK = Math.round(9 / DS);
 const uOf = (i) => wrap(i) / N;
 

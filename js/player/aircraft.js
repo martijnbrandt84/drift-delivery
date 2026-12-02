@@ -4,6 +4,8 @@ import { handleAnimalImpacts, handleDestructibleImpacts, handlePlaneVehicleConta
 import { flight, setAirfieldNight, updateFlight } from '../vehicles/flight.js';
 import { updateHarvest } from '../vehicles/harvest.js';
 import { cancelRace, race, updateRace } from '../vehicles/race.js';
+import { cancelDelivery, delivery, updateDelivery } from '../vehicles/delivery.js';
+import { updateMinigameMarkers } from '../vehicles/minigame-markers.js';
 import { WATER_LEVEL } from '../world/roads.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { carState, game } from './state.js';
@@ -23,5 +25,8 @@ export function updatePlayerAircraft(dt, elapsed) {
   if (!flight.active) updateHarvest(dt, game.playerVeh, carState);
   if (!flight.active) updateRace(dt, game.playerVeh, carState);
   else if (race.state !== 'idle') cancelRace('Race cancelled');
+  if (!flight.active) updateDelivery(dt, elapsed, game.playerVeh, carState);
+  else if (delivery.state !== 'idle') cancelDelivery('Delivery cancelled');
+  updateMinigameMarkers(elapsed, flight.active ? null : game.playerVeh);
   document.body.classList.toggle('flying', flight.active);
 }

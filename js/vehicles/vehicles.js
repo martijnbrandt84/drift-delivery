@@ -1,6 +1,8 @@
 import { buildFamilyCarMesh, buildLimousineMesh, buildPoliceCruiserMesh, buildSportsCarMesh, buildYellowTaxiMesh } from './cars.js';
 import { buildCargoTruckMesh, buildIceCreamTruckMesh, buildPickupTruckMesh, buildSchoolBusMesh, buildSnowplowMesh, buildTractorMesh } from './trucks.js';
 import { setVehicleLights } from './vehicle-kit.js';
+import { buildDeliveryScooterMesh } from './scooter.js';
+import { addMinigameMarker } from './minigame-markers.js';
 
 // =========================================================
 // VOERTUIGEN — verzamelmodule (bouwstenen in vehicle-kit.js, personenauto's in cars.js, bedrijfswagens in
@@ -79,13 +81,33 @@ if (dinerLot) {
     scene.add(veh.root);
     parkedCars.push(veh);
   });
-  const racer = buildSportsCarMesh(0xd62839, 'Pine Racer GT', 7);
-  const rlx = -7.5;
-  const rlz = 11.9;
-  racer.root.position.set(dinerLot.x + rlx * c + rlz * s, dinerLot.roadY + 0.08, dinerLot.z - rlx * s + rlz * c);
-  racer.root.rotation.y = dinerLot.yaw;
-  scene.add(racer.root);
-  parkedCars.push(racer);
+  // bezorgscooter (bezorg-minigame, delivery.js) in een vak van rij A, met de neus naar het restaurant
+  const scooter = buildDeliveryScooterMesh();
+  const slx = -4.4;
+  const slz = 2.3;
+  scooter.root.position.set(dinerLot.x + slx * c + slz * s, dinerLot.roadY + 0.08, dinerLot.z - slx * s + slz * c);
+  scooter.root.rotation.y = dinerLot.yaw + Math.PI;
+  scene.add(scooter.root);
+  parkedCars.push(scooter);
+  addMinigameMarker(scooter, 3.4);
+}
+
+// Raceauto (Pinewood Loop, race.js) in een vak voor de kamers van het North Beach Motel; start en finish liggen
+// op de kustweg bij het motel
+{
+  const motelLot = ruralLots.find((l) => l.type === 'motel');
+  if (motelLot) {
+    const c = Math.cos(motelLot.yaw);
+    const s = Math.sin(motelLot.yaw);
+    const racer = buildSportsCarMesh(0xd62839, 'Pine Racer GT', 7);
+    const rlx = 1.5; // middelste vak (vakken -5,0 .. 8,0 in stappen van 2,6 m)
+    const rlz = -2.0;
+    racer.root.position.set(motelLot.x + rlx * c + rlz * s, motelLot.roadY + 0.07, motelLot.z - rlx * s + rlz * c);
+    racer.root.rotation.y = motelLot.yaw + Math.PI; // neus naar de kamerdeur
+    scene.add(racer.root);
+    parkedCars.push(racer);
+    addMinigameMarker(racer, 3.0);
+  }
 }
 
 // Zwarte sportwagen voor de garage van de villa
@@ -120,6 +142,7 @@ if (dinerLot) {
     tractor.harvestFarm = farmLot.name;
     scene.add(tractor.root);
     parkedCars.push(tractor);
+    addMinigameMarker(tractor, 4.8);
   }
 }
 

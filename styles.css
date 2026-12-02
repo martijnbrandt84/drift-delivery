@@ -524,6 +524,32 @@ body {
   white-space: nowrap;
 }
 #harvest-hud[hidden] { display: none; }
+#delivery-hud {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--ink);
+  color: #fff8ee;
+  border: 3px solid #9cf06c;
+  border-radius: 14px;
+  padding: 8px 16px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+  z-index: 30;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#delivery-hud[hidden] { display: none; }
+#delivery-hud b { color: #9cf06c; }
+#delivery-hud .pct { background: #fff8ee; color: var(--ink); border-radius: 8px; padding: 1px 8px; }
+#delivery-hud .time { background: #ffc83d; color: var(--ink); border-radius: 8px; padding: 1px 8px; }
+#delivery-hud .time.low { background: #e85d4a; color: #fff8ee; }
 #harvest-hud b { color: #6cc04a; }
 #harvest-hud .pct { background: #fff8ee; color: var(--ink); border-radius: 8px; padding: 1px 8px; }
 #harvest-hud .ok { background: #6cc04a; color: var(--ink); border-radius: 8px; padding: 1px 8px; }
@@ -689,7 +715,8 @@ body.touch #toast-pill {
   z-index: 30;
 }
 body.touch #race-hud,
-body.touch #harvest-hud { top: calc(var(--tc-edge) + 44px + env(safe-area-inset-top, 0px)); font-size: 0.7rem; padding: 4px 8px; gap: 6px; border-width: 2px; }
+body.touch #harvest-hud,
+body.touch #delivery-hud { top: calc(var(--tc-edge) + 44px + env(safe-area-inset-top, 0px)); font-size: 0.7rem; padding: 4px 8px; gap: 6px; border-width: 2px; }
 body.touch #race-count { font-size: 3.2rem; }
 body.touch #busted-banner { font-size: 1.3rem; padding: 12px 18px; max-width: 90vw; }
 body.touch #hijack-prompt {
@@ -736,7 +763,7 @@ body.touch #menu-card #card-body.collapsed { display: block; }
 /* staand: de meldingen onder de minikaart, over de hele breedte */
 @media (orientation: portrait) {
   body.touch #toast-pill { top: calc(var(--tc-edge) + 96px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 32px); }
-  body.touch #race-hud, body.touch #harvest-hud { top: calc(var(--tc-edge) + 140px + env(safe-area-inset-top, 0px)); }
+  body.touch #race-hud, body.touch #harvest-hud, body.touch #delivery-hud { top: calc(var(--tc-edge) + 140px + env(safe-area-inset-top, 0px)); }
   body.touch #hijack-prompt { bottom: calc(var(--tc-big) * 2 + 40px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); }
 }
 

@@ -11,6 +11,7 @@ import { cycleDriftMode, isNightMode, showToast, toggleChristmasLandscape, toggl
 import { canExitPlane, enterPlane, exitPlane, flight, planeIsNear, setFlightKey } from '../vehicles/flight.js';
 import { markUnitLost } from '../vehicles/police.js';
 import { cancelRace, race, startRace } from '../vehicles/race.js';
+import { startDelivery } from '../vehicles/delivery.js';
 import { beamConeGeo, buildPickupTruckMesh, buildYellowTaxiMesh, parkedCars, policePool, setVehicleLights, trafficVehicles } from '../vehicles/vehicles.js';
 import { notifyHorn } from '../wildlife/wildlife-ai.js';
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
@@ -104,6 +105,7 @@ export function tryHijackNearbyVehicle() {
   carState.vz = Math.cos(target.yaw) * 10.0;
   vehicleBadgeEl.textContent = game.playerVeh.name;
   if (game.playerVeh.isRaceCar) startRace(game.playerVeh, carState);
+  if (game.playerVeh.isDeliveryScooter) startDelivery(game.playerVeh);
 }
 
 const honkRings = [];

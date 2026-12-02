@@ -348,6 +348,14 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 - Elk voertuig heeft werkende ruitenwissers (bij regen en sneeuw), koplampbundels vanuit de koplampen, en een
   achteruitsnelheid van hooguit 40% van zijn topsnelheid.
 - Lading past in de laadbak (een ladder mag achter uitsteken).
+- **Minigames** zijn herkenbaar aan een zwevende lichtgroene 3D-pijl boven het voertuig waarin je overstapt
+  (`vehicles/minigame-markers.js`): de raceauto bij het motel, de tractor op Pinewood Farm en de bezorgscooter bij
+  Pine Burger. **Race** (Pinewood Loop): raceauto in een vak bij het North Beach Motel, start en finish op de kustweg
+  bij het motel. **Bezorgen** (`vehicles/delivery.js`, scooter in `vehicles/scooter.js`): drie adressen op de stoep,
+  verspreid over Downtown (minstens 55 m uit elkaar); de tijd is de kortste route over het wegennet (beste
+  volgorde) op normaal tempo (afremmen voor bochten, even stoppen per adres) plus 10% marge. De route naar het
+  volgende adres ligt als lichtgroene pijlenstrook op de weg (opnieuw berekend als je ervan af rijdt); elk adres
+  heeft een gouden lichtzuil met nummer en een cirkel waarin je stopt. Bewaakt door `tools/tests/minigames.test.mjs`.
 - **Mobiel (aanraakscherm)**: één vaste indeling zonder overlap (zie `styles.css`, blok MOBIEL): linksboven de
   Settings-knop en de minikaart (tik = grote kaart), midden boven meldingen, rechtsboven sterren en snelheid,
   linksonder claxon en sturen, rechtsonder (vliegen) drift, rem en gas. Alle instellingen staan in het
