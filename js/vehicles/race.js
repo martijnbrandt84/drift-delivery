@@ -68,9 +68,10 @@ const speedProfile = new Float32Array(N);
   for (let i = 0; i < N; i++) speedProfile[i] *= k;
 }
 
-// Start/finish: op de kustweg bij het North Beach Motel, een stukje voorbij de inrit (daar staat de raceauto)
+// Start/finish: op de kustweg bij het North Beach Motel, 40 m vóór de inrit (aan de andere kant ligt op 50 m een
+// kruising; hier is het ~90 m tot de dichtstbijzijnde kruising)
 const motelLot = ruralLots.find((l) => l.type === 'motel');
-const START_IDX = wrap(nearestIdx(motelLot ? motelLot.x : 0, motelLot ? motelLot.z : 0).idx + Math.round(40 / DS));
+const START_IDX = wrap(nearestIdx(motelLot ? motelLot.x : 0, motelLot ? motelLot.z : 0).idx - Math.round(40 / DS));
 const GRID_BACK = Math.round(9 / DS);
 const uOf = (i) => wrap(i) / N;
 

@@ -4,7 +4,7 @@ import { markDynamic } from '../core/static.js';
 
 // =========================================================
 // MINIGAME-PIJLEN: boven elk voertuig waarmee je een minigame start (raceauto, tractor, bezorgscooter) zweeft
-// een lichtgroene 3D-pijl die naar beneden wijst, langzaam draait en op en neer deint. Zit je er zelf in, dan
+// een lichtgroene 3D-pijl die naar beneden wijst en rustig op en neer beweegt ("hier staat iets"). Zit je er zelf in, dan
 // verdwijnt de pijl boven dat voertuig.
 // =========================================================
 const arrowMat = new THREE.MeshBasicMaterial({ color: 0x9cf06c });
@@ -34,7 +34,7 @@ export function updateMinigameMarkers(elapsed, playerVeh, hideAll = false) {
     m.g.visible = show;
     if (!show) continue;
     const p = m.veh.root.position;
-    m.g.position.set(p.x, p.y + m.lift + Math.sin(elapsed * 2.4 + m.phase) * 0.22, p.z);
-    m.g.rotation.y = elapsed * 1.2 + m.phase;
+    // rustig deinen: ~1,6 s per keer op en neer, 0,4 m hoog
+    m.g.position.set(p.x, p.y + m.lift + (0.5 - 0.5 * Math.cos(elapsed * 3.9 + m.phase)) * 0.4, p.z);
   }
 }

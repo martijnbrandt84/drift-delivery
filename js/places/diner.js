@@ -229,7 +229,7 @@ export function buildRoadsideDiner() {
   {
     const x0 = -24.0;
     const x1 = -14.7;
-    const z0 = -12.4;
+    const z0 = -12.0; // achterkant gelijk met de sokkel van het restaurant (sokkel z -12,0 .. -1,0)
     const z1 = 4.6; // tot de voorkant van de parkeervakken naast het restaurant
     const floor = createOutlinedMesh(new THREE.BoxGeometry(x1 - x0, 0.16, z1 - z0), makeToonMat(0xe2d6c2), 0.03, false, true);
     floor.position.set((x0 + x1) * 0.5, 0.08, (z0 + z1) * 0.5);
@@ -726,24 +726,13 @@ export function buildCoffeeStop() {
   [-10.35, -7.65].forEach((lx) => placePlanter(toWorld, yaw, surfaceY, lx, -0.3, 2.68)); // volle breedte van het terras (5,4 m)
   { const t = toWorld(-6.0, 0.6); createTrashBinAt(t.x, surfaceY, t.z); }
 
-  // Drive-thru: groen menubord met plaatjes (koffie, muffin, shake) voor het loket, pijlen op de rijstrook
+  // Drive-thru: groen menubord met plaatjes (koffie, muffin, shake) voor het loket (geen pijlen op de grond)
   const coffeeMenu = createDriveThruMenu(makeToonMat(0x1f6b45), ['coffee', 'muffin', 'shake']);
   coffeeMenu.scale.setScalar(1.3);
   coffeeMenu.position.set(6.3, 0, 2.2);
   coffeeMenu.rotation.y = -Math.PI * 0.5;
   g.add(coffeeMenu);
   collide(6.3, 2.2, 0.6);
-  {
-    const arrowGeo = new THREE.ConeGeometry(0.55, 1.2, 3);
-    arrowGeo.rotateX(-Math.PI / 2);
-    [4.6, -1.4].forEach((az) => {
-      const arrow = new THREE.Mesh(arrowGeo, storeLineMat);
-      arrow.scale.y = 0.05;
-      arrow.position.set(3.4, 0.06, az);
-      arrow.rotation.y = Math.PI;
-      g.add(arrow);
-    });
-  }
 
   // Drie parkeervakjes (standaardmaat) links aan de voorkant van het plein (x -8,8..-1,0; de inrit begint pas bij
   // x 0,2); je parkeert met de neus naar de weg
