@@ -189,6 +189,20 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   keukenschoorsteen, boeien en een reddingsboei; het bord laag in de punt, goed leesbaar), ervoor een terras met twee
   picknicktafels met parasols onder lichtslingers. Achter het plein loopt een pad met lantaarntjes over de kaap (~6 m)
   naar het strand; geen picknickplek op de kaap (dubbelde met het terras). Alles los omver te rijden.
+- **Pine Burger en Pine Coffee** (`places/diner.js`, kwaliteitsronde naar moderne ketens, gekozen A1 na drie rondes):
+  elk merk in zijn eigen kleur (Pine Burger rood, Pine Coffee groen) en met het bestaande logo. **Pine Burger** is een
+  park-paviljoen: lage doos van cederlatten en glas (begane grond 4,0 m) onder een rood zaagtanddak met glazen
+  lichtstroken, het logo op de cedergevel, een rode strook naast de deur; ernaast een terras onder een stalen pergola
+  met klimplanten en lichtslingers, lange houten picknicktafels; drive-thru om het gebouw heen. Geen reuzenburger op
+  het dak meer. **Pine Coffee** is een drive-thru van zwart gebrand hout met een glazen hoek, onder een plat dak met
+  een dikke groene rand dat ver over het loket steekt (vrije hoogte 4,5 m), de naam op de dakrand en het ronde logo
+  op de gevel; links een houten terras met groene parasols en plantenbakken over de volle breedte, inbouwlampjes onder het overstek.
+  Beide hebben een menubord bij de drive-thru in hun eigen kleur met getekende plaatjes van eten (geen tekst), Pine
+  Burger ook posters achter het glas. Borden aan de weg op de oude hoogte (goed zichtbaar), rand minstens 1,5 m van
+  het asfalt: Pine Burger een rood logobord van 4,6 x 2,3 m (niet breder) op één donkere stalen paal, Pine Coffee het
+  ronde logo op een paal van donker hout. Logo en naam staan direct op het bord of de dakrand (geen eigen
+  achtergrondkleur). Plantenbakken met alleen siergras (een fontein van gebogen sprieten in twee groenen met lichte pluimen; geen haag); bij het burgerterras sluiten ze de achterkant en
+  de zijkant langs de drive-thru over de hele lengte af; het terras loopt door tot de voorkant van de parkeervakken.
 - **Moose Lake Lodge** (`places/lodge.js`, gekozen ontwerp A1): klein hotel (~14 kamers, twee lagen), niet groter,
   zodat het niet misstaat. Veldsteen onderin, blokhout bovenin, groene schilddaken, in het midden een hoge A-gevel
   met glazen pui (lobby tot in de nok) en oprijdak met de naam en een elandgewei op de gevel; tegen de linker

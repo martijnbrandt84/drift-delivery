@@ -50,8 +50,18 @@ placePlane(p0.x + Math.sin(hd) * 30, p0.z + Math.cos(hd) * 30, hd + Math.PI / 2)
 let minD = 99;
 for (let i = 0; i < 600; i++) { step(1); minD = Math.min(minD, Math.hypot(tv.veh.root.position.x - f.x, tv.veh.root.position.z - f.z)); }
 check(minD > F.PLANE_BODY_R + tv.veh.radius - 0.3, `verkeer stopt voor een vliegtuig op de weg (kleinste afstand ${minD.toFixed(1)} m)`);
+// een geparkeerde auto met een vrije aanloop van 25 m (geen gebouw, paal of pergola tussen vliegtuig en auto)
+const D = await mod('demolition');
+const clearApproach = (p) => {
+  const q = p.root.position;
+  for (let d = 2; d <= 26; d += 1) {
+    const x = q.x - d, z = q.z;
+    if (D.hardColliders.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + F.PLANE_BODY_R + 1)) return false;
+  }
+  return true;
+};
 for (const [label, thr, expectCrash] of [['langzaam', 0.12, false], ['snel', 0.6, true]]) {
-  const pc = V.parkedCars.find((p) => groundAt(p.root.position.x, p.root.position.z) > R.WATER_LEVEL);
+  const pc = V.parkedCars.find((p) => groundAt(p.root.position.x, p.root.position.z) > R.WATER_LEVEL && clearApproach(p));
   const c0 = pc.root.position.clone();
   F.enterPlane();
   placePlane(c0.x - 25, c0.z, Math.PI / 2);
