@@ -887,7 +887,7 @@ const FARM_LAYOUTS = {
     pastures: [],
     ponds: [],
     trees: [],
-    coop: [-13, -15.5, Math.PI / 2], // naast de windmolen, deurtje naar het pad
+    coop: [-12, -3.5, Math.PI / 2], // voor de windmolen (aan de kant van de weg), deurtje naar het pad
     stand: [-12, 37.2],
     wagon: null,
     gravel: [[[-14, -19], [4, -21], [9, -38], [-14, -39.5]], [[8, -14], [21, -14], [21, -4], [10, -4]]],

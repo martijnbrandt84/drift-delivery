@@ -178,9 +178,11 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   de gevelkleur volgt het kavel (rood, blauw, geel). Boerderijhuizen: Pinewood Farm **A** (wit, groene luiken, rood
   dak, veranda over de hele voorkant, windvaan), Sunny Acres **C** (rood met witte lijsten, portiek, lage zomerkeuken
   met eigen schoorsteen). **Elk huis uniek** door een vast getal per kavel: spiegeling (zonder negatieve schaal),
-  dakkleur, deur- en luikkleur, luiken en bloembakken aan of uit, en twee dingen op het erf (houtstapel, bloemenvat,
-  bankje, kano; boerderij melkbussen of etensbel), omver te rijden. **Geen waslijn of schommel** als versiering.
+  dakkleur, deur- en luikkleur, luiken en bloembakken aan of uit, en **geen losse spullen op het erf** (geen
+  bankjes, houtstapels, bloemenvaten, kano's, melkbussen, etensbel, waslijn of schommel).
   Rond elk woonhuis 13 m geen bos (`nearHomeLot`).
+- **Waterlelies** (`world/lilies.js`): groepjes langs de oevers van het meer bij het dorp, Moose Lake, Fox Lake en de
+  vijver in de vallei, in het ondiepe water (niet bij de steiger, het eilandje of een weg).
 - **Lobster Shack** (`places/north-pier.js`, gekozen ontwerp VA; vervangt het viskraampje): een plek om naartoe te
   gaan, een visje te halen en uit te waaien. Aan de kustweg een grindplein met zes parkeervakken en een rode shack
   (planken met latten, puntgevel naar de weg met het bord LOBSTER SHACK, loket met blauw-witte luifel en vis op ijs,
@@ -277,7 +279,7 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 
 - **Aantallen naar voorkomen**: eekhoorn 24, eend 12, hert 12, kalkoen 12 (3 groepjes van 4), meeuwen ~44 in
   6 kolonies langs de kust, kip 8 (Pinewood Farm), wasbeer 5, vos 4, bever 3 (aan het water), zwaan 2 (een paar),
-  arend 2 (een paar), beer 2 en eland 2 (zeldzaam), koeien op Sunny Acres, reigers langs het meer. Niet op
+  arend 2 (een paar), beer 2 en eland 2 (zeldzaam), koeien op Sunny Acres (geen reigers meer). Niet op
   percelen waar ze niet horen.
 - **Elke soort reageert op eigen wijze bij aanrijden** (`KNOCK_STYLE` + gedrag): kalkoen/kip fladderen op,
   vos/wasbeer/bever/eekhoorn maken een koprol, hert valt om en springt weg, eland wordt boos en stampt, beer gaat
@@ -302,8 +304,8 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 - **Dieren merken het vliegtuig**: in de lucht kijken ze naar het vliegtuig (niet naar de geparkeerde auto), laag
   overvliegen laat ze schrikken, hoog niet (`threat` in `player/state.js`).
 - **Vogels** (`bird-kit.js`): ogen altijd met `onto` op de kopvorm; staarten uit het lijf zelf; geen losse donkere
-  vleugelpunten (ook niet bij arend en reiger); vleugels nooit spiegelen met negatieve schaal. Maten: kalkoen
-  ~1,3 m, kip ~0,7, zwaan ~1,5 m, reiger ~1,6 (kleiner dan het hert), zeearend spanwijdte ~3,4 m; eenden en
+  vleugelpunten (ook niet bij de arend); vleugels nooit spiegelen met negatieve schaal. Maten: kalkoen
+  ~1,3 m, kip ~0,7, zwaan ~1,5 m, zeearend spanwijdte ~3,4 m; eenden en
   zwanen half in het water.
 - Elk dier van drie kanten bekijken (opzij, schuin van voren, close-up) en naast de andere dieren op echte maat.
 

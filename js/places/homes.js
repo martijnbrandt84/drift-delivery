@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, outlineFor, addFrameOutline } from '../core/scene-setup.js';
-import { hardColliders, registerDestructible } from '../physics/demolition.js';
+import { hardColliders } from '../physics/demolition.js';
 import { houseWindows, warmWindowMat, stoneMat, trimWhiteMat, streetLampGlow, addRoofStringLights, chimneySmokes } from './town-kit.js';
 import { tagMap } from '../core/map-tags.js';
 import { declareScale, windowCenterY } from '../core/scale.js';
@@ -18,7 +18,7 @@ import { declareScale, windowCenterY } from '../core/scale.js';
 // Maten op woonhuismaat (core/scale.js, functie 'home'): verdieping 3,0 m, deur 2,2 x 1,05 m, ramen 1,35 m.
 // Lokaal: voorgevel naar +z (de weg), oorsprong midden onder het huis, y = 0 op het erf.
 // Elk huis is uniek door een vast getal per kavel (seed): kleuren, spiegeling (deur en schoorsteen links of
-// rechts, zonder negatieve schaal), luiken, bloembakken en twee dingen op het erf (geen waslijn of schommel).
+// rechts, zonder negatieve schaal), luiken en bloembakken; geen losse spullen op het erf.
 // =========================================================
 
 const HOME = { door: 2.2, doorW: 1.05, win: 1.35, base: 0.5, floor: 3.0 };
@@ -318,96 +318,12 @@ function rocker(p, x, y, z, rot = 0) {
   p.add(g);
 }
 
-// ---- losse spullen op het erf (omver te rijden) ----
-function yardWoodpile() {
-  const g = new THREE.Group();
-  const geos = [];
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 5 - r; k++) geos.push(new THREE.CylinderGeometry(0.17, 0.17, 0.9, 8).rotateX(Math.PI / 2).translate(-0.68 + r * 0.17 + k * 0.34, 0.17 + r * 0.3, 0));
-  merged(g, geos, logEndMat, 0.012);
-  return { obj: g, r: 0.9, label: 'Firewood' };
-}
-function yardBarrel() {
-  const g = new THREE.Group();
-  const tub = createOutlinedMesh(new THREE.CylinderGeometry(0.36, 0.32, 0.6, 12), logLightMat, 0.014, false);
-  tub.position.y = 0.3;
-  g.add(tub);
-  box(g, 0.74, 0.05, 0.05, logDarkMat, 0, 0.45, 0.33, false);
-  const leaf = [];
-  const blooms = [[], [], []];
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * Math.PI * 2;
-    leaf.push(new THREE.SphereGeometry(0.15, 6, 4).translate(Math.cos(a) * 0.18, 0.68, Math.sin(a) * 0.18));
-    blooms[k % 3].push(new THREE.SphereGeometry(0.08, 6, 4).translate(Math.cos(a) * 0.2, 0.8, Math.sin(a) * 0.2));
-  }
-  merged(g, leaf, leafMat, 0.01);
-  blooms.forEach((b, i) => merged(g, b, flowerMats[i], 0.008));
-  return { obj: g, r: 0.45, label: 'Flower box' };
-}
-function yardBench() {
-  const g = new THREE.Group();
-  box(g, 1.5, 0.08, 0.45, logLightMat, 0, 0.46, 0);
-  box(g, 1.5, 0.4, 0.07, logLightMat, 0, 0.75, -0.2);
-  [-0.6, 0.6].forEach((sx) => box(g, 0.1, 0.46, 0.4, logDarkMat, sx, 0.23, 0));
-  return { obj: g, r: 0.8, label: 'Bench' };
-}
-function yardCanoe() {
-  const g = new THREE.Group();
-  [-0.8, 0.8].forEach((sz) => {
-    box(g, 0.9, 0.08, 0.12, logDarkMat, 0, 0.5, sz);
-    [-0.35, 0.35].forEach((sx) => box(g, 0.07, 0.5, 0.07, logDarkMat, sx, 0.25, sz));
-  });
-  const hull = new THREE.SphereGeometry(1, 14, 8);
-  hull.scale(0.42, 0.26, 2.2);
-  const canoe = createOutlinedMesh(hull, mat(0xd94e3a), 0.016, false);
-  canoe.position.y = 0.72;
-  g.add(canoe);
-  g.rotation.y = Math.PI / 2;
-  const holder = new THREE.Group();
-  holder.add(g);
-  return { obj: holder, r: 1.1, label: 'Canoe' };
-}
-function yardMilkCans() {
-  const g = new THREE.Group();
-  [[-0.25, 0], [0.25, 0.08]].forEach(([x, z]) => {
-    const can = createOutlinedMesh(new THREE.CylinderGeometry(0.2, 0.22, 0.7, 10), mat(0xcfd5da), 0.012, false);
-    can.position.set(x, 0.35, z);
-    g.add(can);
-    const lid = createOutlinedMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.12, 10), mat(0xb5bcc2), 0.008, false);
-    lid.position.set(x, 0.76, z);
-    g.add(lid);
-  });
-  return { obj: g, r: 0.5, label: 'Milk can' };
-}
-function yardBell() {
-  const g = new THREE.Group();
-  box(g, 0.16, 2.4, 0.16, logDarkMat, 0, 1.2, 0);
-  box(g, 0.7, 0.12, 0.12, logDarkMat, 0.3, 2.35, 0);
-  const bell = createOutlinedMesh(new THREE.CylinderGeometry(0.1, 0.22, 0.3, 10), knobMat, 0.01, false);
-  bell.position.set(0.55, 2.12, 0);
-  g.add(bell);
-  return { obj: g, r: 0.4, label: 'Dinner bell' };
-}
-const YARD = { woodpile: yardWoodpile, barrel: yardBarrel, bench: yardBench, canoe: yardCanoe, milk: yardMilkCans, bell: yardBell };
-
-function finish(g, { floors, footprint, lights = null, smoke = [], yard = [] }) {
+function finish(g, { floors, footprint, lights = null, smoke = [] }) {
   g.userData.footprint = footprint; // [cx, cz, w, d] lokaal
   g.userData.lightSpecs = lights;
   g.userData.smokeTops = smoke;
-  g.userData.yard = yard; // [{ kind, lx, lz, rot }]
   return declareScale(tagMap(g, 'home'), { kind: 'home', floors, door: HOME.door, doorW: HOME.doorW, window: HOME.win, ground: HOME.floor, floor: HOME.floor });
 }
-// twee spullen op het erf, aan de kant zonder schoorsteen en naast het huis (nooit op de oprit, die loopt over lx 0)
-function pickYard(rnd, kinds, spots) {
-  const pool = [...kinds];
-  const out = [];
-  spots.forEach((s) => {
-    if (!pool.length) return;
-    const k = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
-    out.push({ kind: k, lx: s[0], lz: s[1], rot: s[2] ?? 0 });
-  });
-  return out;
-}
-
 // =========================================================
 // BLOKHUT A: knusse blokhut (9 x 7 m, anderhalve laag, puntgevel naar voren, nok 7,9 m)
 // =========================================================
@@ -437,8 +353,7 @@ export function createCabinA(seed = 0) {
   rocker(g, -3.7, B, D / 2 + 1.1, 0.3);
   rocker(g, 3.7, B, D / 2 + 1.1, -0.3);
   const smoke = [chimney(g, M * (W / 2 + 0.5), -0.6, -0.3, 8.2, 1.0, stoneMat, true)];
-  const yard = pickYard(rnd, ['woodpile', 'barrel', 'bench', 'canoe'], [[-M * 7.0, 0.5, M * Math.PI / 2], [-M * 6.2, 6.6, 0]]);
-  return finish(g, { floors: 1, footprint: [0, 1.2, 10.6, 9.8], lights: { width: 9.4, yPos: 3.0, zFront: D / 2 + 2.45 }, smoke: smoke, yard });
+  return finish(g, { floors: 1, footprint: [0, 1.2, 10.6, 9.8], lights: { width: 9.4, yPos: 3.0, zFront: D / 2 + 2.45 }, smoke: smoke });
 }
 
 // =========================================================
@@ -484,8 +399,7 @@ export function createCabinC(seed = 0) {
   box(g, 2.0, B + 0.4, 1.3, stoneMat, cx, (B - 0.4) / 2, D / 2 + 0.65);
   box(g, 1.6, 0.6, 0.35, stoneMat, cx, -0.05, D / 2 + 1.45);
   const smoke = [chimney(g, cx + M * 0.6, -0.3, 2.6, 7.3, 1.0, stoneMat, true)];
-  const yard = pickYard(rnd, ['bench', 'barrel', 'canoe'], [[cx - M * 2.6, D / 2 + 1.6, 0], [-M * 7.0, 2.0, M * Math.PI / 2]]);
-  return finish(g, { floors: 1, footprint: [0, 0.6, 11.6, 8.0], lights: { width: W, yPos: TOP - 0.2, zFront: D / 2 + 0.75, xOff: cx }, smoke: smoke, yard });
+  return finish(g, { floors: 1, footprint: [0, 0.6, 11.6, 8.0], lights: { width: W, yPos: TOP - 0.2, zFront: D / 2 + 0.75, xOff: cx }, smoke: smoke });
 }
 
 // =========================================================
@@ -557,8 +471,7 @@ export function createHouseA(paletteKey = 'sage', seed = 0) {
   });
   windowAt(g, M * W / 2, winY(0), 1.8, 1.1, HOME.win, { face: M > 0 ? 1 : 3 });
   const smoke = [chimney(g, M * 2.6, -1.2, TOP - 0.5, TOP + 3.3, 0.85, brickMat)];
-  const yard = pickYard(rnd, ['barrel', 'bench', 'woodpile'], [[M * 7.0, 0.5, -M * Math.PI / 2], [-M * 7.2, -1.0, M * Math.PI / 2]]);
-  return finish(g, { floors: 2, footprint: [0, 0.9, 10.6, 11.0], lights: { width: 5.4, yPos: 3.05, zFront: D / 2 + 2.45, xOff: M * 2.3 }, smoke, yard });
+  return finish(g, { floors: 2, footprint: [0, 0.9, 10.6, 11.0], lights: { width: 5.4, yPos: 3.05, zFront: D / 2 + 2.45, xOff: M * 2.3 }, smoke });
 }
 
 // =========================================================
@@ -622,8 +535,7 @@ export function createHouseC(paletteKey = 'blue', seed = 0) {
     [-2.2, 0.6, 3.0].forEach((x) => windowAt(g, M * x, winY(f), -D / 2, 1.1, HOME.win, { face: 2 }));
   });
   const smoke = [chimney(g, M * 3.9, -1.6, TOP - 0.5, TOP + 3.6, 0.8, brickMat)];
-  const yard = pickYard(rnd, ['barrel', 'bench', 'woodpile'], [[M * 7.0, 0.0, -M * Math.PI / 2], [-M * 7.4, -1.6, M * Math.PI / 2]]);
-  return finish(g, { floors: 2, footprint: [M * -0.2, 0.7, 10.6, 10.2], lights: { width: 2.9, yPos: 3.0, zFront: D / 2 + 1.85, xOff: (p0 + p1) / 2 }, smoke, yard });
+  return finish(g, { floors: 2, footprint: [M * -0.2, 0.7, 10.6, 10.2], lights: { width: 2.9, yPos: 3.0, zFront: D / 2 + 1.85, xOff: (p0 + p1) / 2 }, smoke });
 }
 
 // =========================================================
@@ -675,8 +587,7 @@ export function createFarmhouseA(seed = 0) {
   windowAt(g, lx + lw / 2, winY(0), lz, 1.1, HOME.win, { face: 1 });
   [lx - 1.4, lx + 1.4].forEach((x) => windowAt(g, x, winY(0), lz - ld / 2, 1.1, HOME.win, { face: 2 }));
   const smoke = [chimney(g, 3.4, -0.8, LTOP - 0.4, LTOP + 3.3, 0.75, brickMat)];
-  const yard = [];
-  return finish(g, { floors: 2, footprint: [-0.3, 1.2, 11.8, 9.8], lights: { width: 11.0, yPos: 2.95, zFront: D / 2 + 2.45, xOff: -0.3 }, smoke, yard });
+  return finish(g, { floors: 2, footprint: [-0.3, 1.2, 11.8, 9.8], lights: { width: 11.0, yPos: 2.95, zFront: D / 2 + 2.45, xOff: -0.3 }, smoke });
 }
 
 // =========================================================
@@ -714,13 +625,12 @@ export function createFarmhouseC(seed = 0) {
     [cx - 2.6, cx, cx + 2.6].forEach((x) => windowAt(g, x, winY(f), -D / 2, 1.1, HOME.win, { face: 2 }));
   });
   const smoke = [chimney(g, cx + 1.4, -0.9, TOP - 0.5, TOP + 3.0, 0.85, brickMat), chimney(g, kx + 0.9, kz - 0.8, KTOP - 0.3, KTOP + 2.2, 0.6, brickMat)];
-  const yard = pickYard(rnd, ['bell'], [[cx - W / 2 - 1.4, D / 2 + 1.2, 0]]);
-  return finish(g, { floors: 2, footprint: [0.0, 0.8, 12.6, 9.2], lights: { width: 3.4, yPos: 2.95, zFront: D / 2 + 1.85, xOff: cx }, smoke, yard });
+  return finish(g, { floors: 2, footprint: [0.0, 0.8, 12.6, 9.2], lights: { width: 3.4, yPos: 2.95, zFront: D / 2 + 1.85, xOff: cx }, smoke });
 }
 
 // =========================================================
-// Neerzetten: in de scène, botsranden langs het grondvlak, losse spullen op het erf (omver te rijden),
-// rook uit de schoorstenen en (winter) lampjes langs de veranda.
+// Neerzetten: in de scène, botsranden langs het grondvlak, rook uit de schoorstenen en (winter) lampjes langs de
+// veranda.
 // =========================================================
 export function placeHome(mesh, x, y, z, yaw, groundAt) {
   mesh.position.set(x, y, z);
@@ -739,16 +649,6 @@ export function placeHome(mesh, x, y, z, yaw, groundAt) {
     const p = fw >= fd ? toWorld(fx + t, fz) : toWorld(fx, fz + t);
     hardColliders.push({ x: p.x, z: p.z, r: r * 1.02 });
   }
-  // erf
-  mesh.userData.yard.forEach(({ kind, lx, lz, rot }) => {
-    const it = YARD[kind]();
-    const p = toWorld(lx, lz);
-    const py = groundAt ? groundAt(p.x, p.z) : y;
-    it.obj.position.set(p.x, py, p.z);
-    it.obj.rotation.y = yaw + rot;
-    scene.add(it.obj);
-    registerDestructible(it.obj, p.x, py, p.z, it.r, 'small', 6, it.label);
-  });
   mesh.updateMatrixWorld(true);
   const L = mesh.userData.lightSpecs;
   if (L) addRoofStringLights(mesh, L.width, L.yPos, L.zFront, L.xOff ?? 0);

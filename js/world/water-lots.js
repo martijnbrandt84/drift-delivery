@@ -253,10 +253,10 @@ export const ruralLots = [
     // Alleen het erf met de gebouwen wordt vlak gemaakt; de akkers ervoor volgen de natuurlijke glooiing
     terrainBox: { minLX: -40, maxLX: 40, minLZ: -40, maxLZ: 2 },
     flatBox: { minLX: -40, maxLX: 40, minLZ: -40, maxLZ: 36, blend: 15.0 },
-    farmPads: [[-4, -29, 11, 10.5], [15, -9, 6.5, 5.5], [30, -7, 8, 7], [-12.5, -12, 3.8, 6]],
+    farmPads: [[-4, -29, 11, 10.5], [15, -9, 6.5, 5.5], [30, -7, 8, 7], [-12, -6.5, 3.8, 5.5]],
     drivewayStopShort: 36,
     // tractor (oogst-minigame) bij de loods, met het maaibord naar de akker achter; kippen bij het kippenhok
-    farmSpots: { tractor: [13, -17.5, Math.PI], coop: [-10.5, -14.5] } // kippen scharrelen bij het hok naast de windmolen
+    farmSpots: { tractor: [13, -17.5, Math.PI], coop: [-10, -1.5] } // kippen scharrelen bij het hok voor de windmolen
   }
 ];
 

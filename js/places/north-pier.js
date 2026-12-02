@@ -404,37 +404,6 @@ function buildLobsterShack() {
   loose(barrel(), 3.6, -7.8, 0, 0.4, 'Barrel');
   loose(barrel(), 2.9, -8.3, 0, 0.4, 'Barrel');
 
-  // ---- Paal met visbord bij de oprit, goed zichtbaar vanaf de weg ----
-  {
-    const o = new THREE.Group();
-    const post = createOutlinedMesh(new THREE.CylinderGeometry(0.09, 0.1, 2.6, 6), woodDark, 0.012, false);
-    post.position.y = 1.3;
-    o.add(post);
-    const fishSign = new THREE.Group();
-    const fbody = createOutlinedMesh(new THREE.SphereGeometry(0.5, 10, 7), blueMat, 0.02, false);
-    fbody.scale.set(1.7, 0.75, 0.16);
-    bakeOutlineScale(fbody);
-    fishSign.add(fbody);
-    const tail = createOutlinedMesh(new THREE.ConeGeometry(0.4, 0.55, 3), blueMat, 0.02, false);
-    tail.rotation.z = Math.PI / 2;
-    tail.scale.z = 0.3;
-    tail.position.x = -1.0;
-    fishSign.add(tail);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), whiteMat);
-    eye.position.set(0.55, 0.1, 0.09);
-    fishSign.add(eye);
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.3), new THREE.MeshBasicMaterial({ map: signTexture('FISH', '#2f6fa8', '#ffffff', 294, 80, 64), ...SIGN_OPTS }));
-    label.position.set(-0.05, -0.05, 0.09);
-    fishSign.add(label);
-    const label2 = label.clone();
-    label2.rotation.y = Math.PI;
-    label2.position.z = -0.09;
-    fishSign.add(label2);
-    fishSign.position.y = 2.75;
-    o.add(fishSign);
-    loose(o, -5.2, 4.8, 0, 0.4, 'Road sign');
-  }
-
   // ---- Pad de kaap op, met lantaarntjes ----
   drapeLane(toWorld, PATH, 2.4, gravelMat, 0.07);
   const lantern = () => {

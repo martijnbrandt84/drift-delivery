@@ -18,7 +18,6 @@ import { buildWoodyWagonMesh, policePool, trafficVehicles, parkedCars, mergeVehi
 import './places/town.js';
 import { updateWildlife, animalAhead } from './wildlife/wildlife-ai.js';
 import { updateGulls } from './wildlife/gulls.js';
-import { updateHerons } from './wildlife/herons.js';
 import './world/scenery.js';
 import './core/minimap.js';
 import './core/ui-controls.js';
@@ -30,6 +29,7 @@ import './places/downtown-parks.js'; // het plein, Lake Park met pier en muziekk
 import './places/farm.js';
 import './world/island-scenery.js';
 import './world/vegetation.js';
+import './world/lilies.js'; // waterlelies langs de meren en vijvers
 import './seasons/autumn.js';
 import './places/village-extras.js';
 import './seasons/christmas.js';
@@ -132,7 +132,6 @@ function animate() {
   // 2. dieren: lopen, schrikken, oversteken
   updateWildlife(dt, elapsed, ax, az, speedForAnimals);
   updateGulls(dt, elapsed, ax, az, speedForAnimals);
-  updateHerons(dt, elapsed, ax, az, speedForAnimals);
 
   // 3. verkeer en politie
   updateTraffic(dt, px, pz, drive.totalSpeed);
