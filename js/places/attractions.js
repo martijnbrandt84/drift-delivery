@@ -14,7 +14,7 @@ import { createCarousel, createFerrisWheel, createBigTop, createFoodStand, updat
 import { createRoadSign } from '../world/scenery.js';
 import { buildPickupTruckMesh, parkedCars } from '../vehicles/vehicles.js';
 import { createPineFast, createDeciduousTreeFast, createShrubFast, plantNaturalGrove } from '../world/props.js';
-import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble, renderForestSpots } from '../world/island-scenery.js';
+import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble, renderForestSpots, nearHomeLot } from '../world/island-scenery.js';
 import { tagMap } from '../core/map-tags.js';
 import { createLogPile } from '../physics/log-piles.js';
 import { markDynamic } from '../core/static.js';
@@ -950,7 +950,8 @@ function buildFair(lot) {
     const [lx, lz] = lotLocal(lot, x, z);
     if (!inArea(lx, lz, 16)) return true;
     if (nearStuff(lx, lz, 1.6, 1.8, 3.2) || lowZone(lx, lz)) return true;
-    return ruralLots.some((o) => o !== lot && o.flatBox && lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, 6));
+    // andere kavels vrijhouden (woonhuizen via nearHomeLot, zoals het gewone bos)
+    return nearHomeLot(x, z) || ruralLots.some((o) => o !== lot && o.flatBox && lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, 6));
   };
   // dicht bos: plekken op ~3,8 m van elkaar (soms een groepje), vooral dennen
   const spots = [];

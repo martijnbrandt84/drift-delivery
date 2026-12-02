@@ -1,6 +1,6 @@
 import { XMAS_TREE_POS, bulbGeo, caneRedMat, caneWhiteMat, garlandMat, houseWindows, ribbonMat, sharedHouseRoofMat, stoneMat, streetPostMat, trimWhiteMat, warmWindowMat, xmasBulbMats } from './town-kit.js';
 
-// Gedeelde onderdelen van het dorp: het vrijstaande huis op de percelen, de grote kerstboom en de winkelsoorten
+// Gedeelde onderdelen van het dorp: de grote kerstboom en de winkelsoorten
 // (naambord en typisch detail) voor Downtown.
 import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, christmasGroup, pineSnowCapObjects, addOutline, addFrameOutline } from '../core/scene-setup.js';
@@ -14,68 +14,6 @@ import { fitText, signTexture } from '../core/sign-text.js';
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 
 export let giantStarMesh = null;
-
-// VRIJSTAAND HUIS (percelen buiten het dorp, zie rural-homes.js)
-// =========================================================
-export function createDetachedRuralHouse__build(sidingHex) {
-  const g = new THREE.Group();
-  const w = 6.4, h = 4.3, d = 5.4;
-
-  const plinth = createOutlinedMesh(new THREE.BoxGeometry(w + 0.2, 0.45, d + 0.2), stoneMat, 0.04, false);
-  plinth.position.y = 0.05;
-  g.add(plinth);
-
-  const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), makeToonMat(sidingHex), 0.058);
-  body.position.y = h * 0.5 + 0.18;
-  g.add(body);
-
-  const rShape = new THREE.Shape();
-  rShape.moveTo(-(w * 0.5 + 0.35), 0);
-  rShape.lineTo(0, 2.1);
-  rShape.lineTo(w * 0.5 + 0.35, 0);
-  rShape.closePath();
-  const rGeo = new THREE.ExtrudeGeometry(rShape, { depth: d + 0.6, bevelEnabled: false });
-  rGeo.translate(0, 0, -(d + 0.6) * 0.5);
-  const roof = createOutlinedMesh(rGeo, sharedHouseRoofMat, 0.06);
-  roof.position.y = h + 0.12;
-  g.add(roof);
-
-  const porch = createOutlinedMesh(new THREE.BoxGeometry(w * 0.92, 0.45, 1.8), stoneMat, 0.04, false);
-  porch.position.set(0, 0.12, d * 0.5 + 0.88);
-  g.add(porch);
-
-  const pRoof = createOutlinedMesh(new THREE.BoxGeometry(w * 0.96, 0.2, 2.05), sharedHouseRoofMat, 0.04, false);
-  pRoof.position.set(0, 2.6, d * 0.5 + 0.85);
-  pRoof.rotation.x = 0.18;
-  g.add(pRoof);
-
-  [-w * 0.38, w * 0.38].forEach((px) => {
-    const col = createOutlinedMesh(new THREE.BoxGeometry(0.22, 2.25, 0.22), trimWhiteMat, 0.03, false);
-    col.position.set(px, 1.4, d * 0.5 + 1.6);
-    g.add(col);
-  });
-
-  const door = createOutlinedMesh(new THREE.BoxGeometry(1.0, 2.0, 0.15), makeToonMat(0xbf4630), 0.03, false);
-  door.position.set(0, 1.35, d * 0.5 + 0.06);
-  g.add(door);
-
-  [-w * 0.28, w * 0.28].forEach((wx) => {
-    [1.65, h - 0.85].forEach((wy) => {
-      const glass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.84), warmWindowMat));
-      glass.position.set(wx, wy, d * 0.5 + 0.08);
-      g.add(glass);
-      houseWindows.push({ mesh: glass, timer: Math.random() * 10 });
-    });
-  });
-
-  const chim = createOutlinedMesh(new THREE.BoxGeometry(0.9, h + 1.4, 0.9), makeToonMat(0xa64632), 0.048, false);
-  chim.position.set(-w * 0.48, (h + 1.4) * 0.5 + 0.1, -0.4);
-  g.add(chim);
-
-  g.userData.chimneyTop = new THREE.Vector3(-w * 0.48, h + 1.6, -0.4);
-  g.userData.lightSpecs = { width: w * 0.9, yPos: 2.48, zFront: d * 0.5 + 1.82 };
-  return g;
-}
 
 export function buildChristmasTownCenterpiece(groundY = null) {
   // De grote dorpsspar staat op het groen tussen het stadje en het meer.
@@ -347,4 +285,3 @@ export function addShopDetail(g, type, width, height, front) {
 
 // =========================================================
 // Kaart: gebouwen krijgen hun soort mee (zie map-tags.js)
-export function createDetachedRuralHouse(...args) { return tagMap(createDetachedRuralHouse__build(...args), 'home'); }

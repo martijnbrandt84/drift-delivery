@@ -172,6 +172,23 @@ een bandbreedte per functie `home`/`work`/`hall`/`small`; afgesproken uitzonderi
 `tools/tests/scale.test.mjs` controleert de opgave tegen de maatstaf, `tools/audits/proportions.mjs` meet deuren, ramen en verdiepingen in
 het model. Zie CLAUDE.md, "Schaal" (ook de herstelronde voor bestaande gebouwen).
 
+**Een woonhuis** (`places/homes.js`): bouwfuncties per ontwerp (`createCabinA/C`, `createHouseA/C(palet, seed)`,
+`createFarmhouseA/C`) met gedeelde bouwstenen in hetzelfde bestand (dak als dikke V met lijst `gableRoof`, kopgevel
+`gablePrism`, naden `seams`, blokhoeken `logCorners`, `windowAt`, `doorAt`, `porch`, `chimney`). Spiegelen via een
+factor op de x-maten, nooit met een negatieve schaal. Elke functie geeft `userData.footprint` (botsrand),
+`lightSpecs` (lampjes in de winter, met `xOff`), `smokeTops` en `yard` (losse spullen) mee; `placeHome` zet het
+huis neer en regelt botsranden, erf (`registerDestructible`), rook en lampjes. Kavels in `rural-homes.js`, de
+boerderijen in `farm.js`. Bos blijft weg via `nearHomeLot` (`world/island-scenery.js`, ook in `plantForestPatch`).
+
+**Een boerderij** (`places/farm.js`): de indeling staat in `FARM_LAYOUTS` (akkers, weiden, erfjes van grind als
+veelhoek `drapePolygon`, paden als lijn `drapeLane`, gebouwen, boomgaard, moestuin, hooiland, vijvers). Het terrein
+(`world/terrain.js`): binnen het terrein van de boerderij glooit het land zoals het van nature doet, afgezwakt met
+`FARM_RELIEF` en voorin geleidelijk naar de weg (`farmTarget`); alleen onder de gebouwen een vlak erfje
+(`lot.farmPads` in `water-lots.js`: [lx, lz, halve breedte, halve diepte], overgang 6 m). Een gebouw zet je op
+`getTerrainHeight` midden op zijn erfje. De tractor en de kippen staan op `lot.farmSpots`.
+Lagen over het terrein (paden, erven, akkers, moestuinen) liggen op `getTerrainCoverHeight` (nooit onder het
+getekende terrein, ook niet tussen de rasterpunten) met punten om de meter; anders steekt het gras erdoorheen.
+
 **Een achtbaan** (`places/coaster.js`): `buildWoodenCoaster(groep, toWorld, { pts, lift, station })` met een gesloten
 lus van controlepunten `[x, z, hoogte]` in de lokale coördinaten van het perceel; baan, vakwerk en dwarsliggers
 zijn elk één samengevoegde geometrie met lijn, de wagentjes zijn `markDynamic` en rijden via `updateCoasters(dt)`

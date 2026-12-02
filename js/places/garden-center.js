@@ -715,11 +715,10 @@ function buildGardenCenter() {
   {
     const farm = ruralLots.find((o) => o.name === 'PINEWOOD FARM');
     const gardenBox = { ...lot.flatBox, minLZ: -24.5 };
-    // wat er op de boerderij staat (lokaal): akkers + erf + gebouwen, en het pompoenveld met wagen en balen
+    // wat er op de boerderij staat (lokaal); de hoek links achter (achter de tarwe, naast de schuur) laat het bos vollopen
     const farmUsed = farm ? [
       { minLX: farm.flatBox.minLX, maxLX: farm.flatBox.maxLX, minLZ: -22.0, maxLZ: farm.flatBox.maxLZ },
-      { minLX: -6.0, maxLX: 6.0, minLZ: -27.5, maxLZ: -22.0 }, // silo's
-      { minLX: 18.5, maxLX: 41.0, minLZ: -27.5, maxLZ: -15.0 } // pompoenveld
+      { minLX: -17.0, maxLX: farm.flatBox.maxLX, minLZ: farm.flatBox.minLZ, maxLZ: -22.0 }
     ] : [];
     const farmDist = (x, z) => (farm ? Math.min(...farmUsed.map((b) => lotBoxDist(farm, x, z, b))) : 99);
     const blocked = (x, z) => {

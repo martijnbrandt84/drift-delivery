@@ -229,7 +229,10 @@ export const ruralLots = [
     raiseYard: true,
     blendOuter: 30,
     terrainBox: { minLX: -40, maxLX: 40, minLZ: -42, maxLZ: 0 },
-    flatBox: { minLX: -40, maxLX: 40, minLZ: -42, maxLZ: 40, blend: 16 }
+    flatBox: { minLX: -40, maxLX: 40, minLZ: -42, maxLZ: 40, blend: 16 },
+    // het land glooit (terrain.js); alleen onder elk gebouwgroepje een vlak erfje: [lx, lz, halve breedte, halve diepte]
+    farmPads: [[9, -9.5, 16, 8.5], [34.5, -25, 5.5, 5.5], [-21, 2, 8, 7.5], [14, 6, 5.5, 4], [-34, -10, 2.5, 2.5]],
+    farmSpots: {}
   },
 
   // Grote Amerikaanse Boerderij op het brede, vlakke zuidwestelijke vallei-plateau (u=0.70, ver afgelegen van het dorp!).
@@ -248,7 +251,10 @@ export const ruralLots = [
     blendOuter: 36,
     // Alleen het erf met de gebouwen wordt vlak gemaakt; de akkers ervoor volgen de natuurlijke glooiing
     terrainBox: { minLX: -40, maxLX: 40, minLZ: -40, maxLZ: 2 },
-    flatBox: { minLX: -40, maxLX: 40, minLZ: -40, maxLZ: 36, blend: 15.0 }
+    flatBox: { minLX: -40, maxLX: 40, minLZ: -40, maxLZ: 36, blend: 15.0 },
+    farmPads: [[-4, -29, 11, 10.5], [15, -9, 6.5, 5.5], [30, -9, 8.5, 9], [-12, -9, 2.5, 2.5]],
+    // tractor (oogst-minigame) bij de loods, met het maaibord naar de akker achter; kippen bij het kippenhok
+    farmSpots: { tractor: [13, -17.5, Math.PI], coop: [26, -11] }
   }
 ];
 

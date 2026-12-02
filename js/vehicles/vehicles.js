@@ -9,6 +9,7 @@ import { setVehicleLights } from './vehicle-kit.js';
 import { scene } from '../core/scene-setup.js';
 import { lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, valleyCurve, getValleyBaseElev, getValleyBridgeAtU, ringCurve, getRingBaseElev, getRingBridgeAtU, timberTrail, connectorRoads, branchRoads } from '../world/roads.js';
 import { ruralLots } from '../world/water-lots.js';
+import { getTerrainHeight } from '../world/terrain.js';
 export * from './vehicle-kit.js';
 export * from './cars.js';
 export * from './trucks.js';
@@ -111,10 +112,11 @@ if (dinerLot) {
     const tractor = buildTractorMesh();
     const c = Math.cos(farmLot.yaw);
     const s = Math.sin(farmLot.yaw);
-    const lx = 9.0;
-    const lz = -4.0;
-    tractor.root.position.set(farmLot.x + lx * c + lz * s, farmLot.y + 0.08, farmLot.z - lx * s + lz * c);
-    tractor.root.rotation.y = farmLot.yaw; // met het maaibord richting de akkers en de weg
+    const [lx, lz, rot] = farmLot.farmSpots.tractor; // bij de loods (water-lots.js)
+    const tx = farmLot.x + lx * c + lz * s;
+    const tz = farmLot.z - lx * s + lz * c;
+    tractor.root.position.set(tx, getTerrainHeight(tx, tz) + 0.08, tz);
+    tractor.root.rotation.y = farmLot.yaw + rot; // met het maaibord naar de akker achter de loods
     tractor.harvestFarm = farmLot.name;
     scene.add(tractor.root);
     parkedCars.push(tractor);

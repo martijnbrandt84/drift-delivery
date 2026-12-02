@@ -239,7 +239,7 @@ while (placedTrees < 360 && attempts < 5400) {
     tz = (Math.random() - 0.5) * 440;
   }
 
-  if (isInsideTownFootprint(tx, tz, 4.5) || isNearAnyRuralLot(tx, tz, 9.5)) continue;
+  if (isInsideTownFootprint(tx, tz, 4.5) || isNearAnyRuralLot(tx, tz, 13)) continue; // ruim om de huizen (tot ~12 m breed met erf)
 
   const groveDensity = Math.sin(tx * 0.032) * Math.cos(tz * 0.032) + Math.sin((tx + tz) * 0.018) * 0.5;
   if (!isInDenseGrove(tx, tz) && groveDensity < -0.22 && Math.random() < 0.72) continue;
@@ -284,7 +284,7 @@ while (placedShrubs < 240 && shrubTries < 3600) {
   shrubTries++;
   const sx = (Math.random() - 0.5) * 425;
   const sz = (Math.random() - 0.5) * 425;
-  if (isInsideTownFootprint(sx, sz, 2.5) || isNearAnyRuralLot(sx, sz, 7.5) || isNearAnyDriveway(sx, sz, 1.8)) continue;
+  if (isInsideTownFootprint(sx, sz, 2.5) || isNearAnyRuralLot(sx, sz, 10) || isNearAnyDriveway(sx, sz, 1.8)) continue;
 
   const sy = getTerrainHeight(sx, sz);
   if (sy < 0.45 || sy > 13.5) continue;

@@ -81,11 +81,11 @@ export const bulbGeo = new THREE.SphereGeometry(0.14, 6, 6);
 // Hoofdstraat noordrand: z = 84.8 (lichte boog tot 85.45 in het midden van een blok)
 // Oak St: [107.9 .. 116.1]
 // =========================================================
-export function addRoofStringLights(targetWorldObj, width, yPos, zFront) {
+export function addRoofStringLights(targetWorldObj, width, yPos, zFront, xOff = 0) {
   targetWorldObj.updateMatrixWorld(true);
   const count = Math.max(5, Math.floor(width / 0.95));
   for (let i = 0; i <= count; i++) {
-    const lx = -width * 0.48 + (i / count) * (width * 0.96);
+    const lx = xOff - width * 0.48 + (i / count) * (width * 0.96);
     const sag = Math.sin((i / count) * Math.PI) * 0.1;
     const localPt = new THREE.Vector3(lx, yPos - sag, zFront).applyMatrix4(targetWorldObj.matrixWorld);
     const bulb = addOutline(new THREE.Mesh(bulbGeo, xmasBulbMats[i % xmasBulbMats.length]), 0.014);

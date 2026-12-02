@@ -1184,12 +1184,13 @@ function createChicken(brown) {
   if (farm) {
     const c = Math.cos(farm.yaw);
     const s = Math.sin(farm.yaw);
-    // erf: rond (-7, -1) lokaal, aan de kant van de schuur (de tractor staat aan de andere kant van de oprit)
-    const hx = farm.x - 7 * c + -1 * s;
-    const hz = farm.z + 7 * s + -1 * c;
+    // bij het kippenhok naast het woonhuis (farmSpots.coop in water-lots.js)
+    const [cx, cz] = farm.farmSpots.coop;
+    const hx = farm.x + cx * c + cz * s;
+    const hz = farm.z - cx * s + cz * c;
     for (let i = 0; i < 8; i++) {
-      const lx = -7 + (Math.random() - 0.5) * 5;
-      const lz = -1 + (Math.random() - 0.5) * 6;
+      const lx = cx + (Math.random() - 0.5) * 5;
+      const lz = cz + (Math.random() - 0.5) * 5;
       const x = farm.x + lx * c + lz * s;
       const z = farm.z - lx * s + lz * c;
       // een haan tussen de kippen

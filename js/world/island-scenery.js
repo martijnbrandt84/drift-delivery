@@ -31,6 +31,17 @@ const bakedCrownTint = createMergedToonProp(crownParts, crownTintMat, 0.05, true
 const PINE_COLORS = [0x2f5e41, 0x3d6e49, 0x4c7c46, 0x264d36, 0x2c5a4c, 0x56804a, 0x35664a].map((c) => new THREE.Color(c));
 const CROWN_COLORS = [0xe89f38, 0xdc6a35, 0xc94a38, 0x5d8f44, 0x889e42, 0xd9b83b].map((c) => new THREE.Color(c));
 
+// Woonhuizen (kavels zonder vlakke box, places/homes.js): 13 m rond het huis geen bos, ook niet uit een bosvlek
+// van een buurperceel (de huizen zijn tot ~12 m breed met erf).
+const HOME_LOT_CLEAR = 13;
+export function nearHomeLot(x, z) {
+  for (const lot of ruralLots) {
+    if (lot.flatBox || lot.type === 'villa') continue;
+    if ((x - lot.x) ** 2 + (z - lot.z) ** 2 < HOME_LOT_CLEAR * HOME_LOT_CLEAR) return true;
+  }
+  return false;
+}
+
 function isInsideSpecialLot(x, z) {
   for (const lot of ruralLots) {
     if (lot.flatBox) {
@@ -321,7 +332,7 @@ export function plantForestPatch({
     const ed = edgeDist(x, z);
     mask *= 0.3 + 0.7 * THREE.MathUtils.smoothstep(ed, 0, edgeWidth); // bosrand bij gebouwen: luchtiger
     if (mask < 0.05 || Math.random() > mask * 1.15) continue;
-    if (blocked(x, z)) continue;
+    if (blocked(x, z) || nearHomeLot(x, z)) continue;
     const y = getTerrainHeight(x, z);
     if (y < 0.75) continue;
     if (getLocalSlope(x, z) > maxSlope || getLocalSlope(x, z, 3) > maxSlope) continue;
@@ -341,7 +352,7 @@ export function plantForestPatch({
         const ed = 1.9 + Math.random() * 0.8;
         const ex = x + Math.cos(ea) * ed;
         const ez = z + Math.sin(ea) * ed;
-        if (blocked(ex, ez) || tooClose(ex, ez, 1.8)) continue;
+        if (blocked(ex, ez) || nearHomeLot(ex, ez) || tooClose(ex, ez, 1.8)) continue;
         const ey = getTerrainHeight(ex, ez);
         if (ey < 0.75 || getLocalSlope(ex, ez) > maxSlope || getClosestNetworkRoad(ex, ez).marginDist < 4.5) continue;
         addToGrid(ex, ez);

@@ -1,5 +1,5 @@
 import { mallExclusionZone } from './mall.js';
-import { createDetachedRuralHouse } from './town-center.js';
+import { createCabinA, createCabinC, createHouseA, createHouseC, placeHome } from './homes.js';
 import { addRoofStringLights, aframeRoofMat, cabinRoofMat, chimneySmokes, houseWindows, stoneMat, warmWindowMat } from './town-kit.js';
 import { buildVilla } from './villa.js';
 
@@ -100,7 +100,12 @@ export function createAFrameCabin__build() {
 }
 
 // =========================================================
-ruralLots.forEach((lot) => {
+// Blokhutten om en om A en C; vrijstaande huizen A, met twee keer het huis met torentje (C). Kleur volgt het
+// kaveltype (rood, blauw, geel); de rest (spiegeling, luiken, bloembakken, erf) volgt uit een vast getal per kavel.
+const HOUSE_C_AT = [1, 3];
+let cabinN = 0;
+let houseN = 0;
+ruralLots.forEach((lot, lotIdx) => {
   if (lot.type === 'farm' || lot.type === 'store' || lot.type === 'diner' || lot.type === 'motel' || lot.type === 'sawmill' || lot.type === 'fair' || lot.type === 'cinema' || lot.type === 'airfield' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'school' || lot.type === 'garden' || lot.type === 'fishstall' || lot.type === 'lodge') return;
   if (lot.type === 'villa') {
     buildVilla(lot);
@@ -113,29 +118,27 @@ ruralLots.forEach((lot) => {
     if (dx * dx + dz * dz < 25 * 25) return;
   }
 
+  const seed = lotIdx * 7 + 3;
+  if (lot.type === 'cabin' || lot.type.startsWith('house')) {
+    let mesh;
+    if (lot.type === 'cabin') mesh = (cabinN++ % 2 ? createCabinC : createCabinA)(seed);
+    else {
+      const pal = lot.type === 'house_red' ? 'red' : lot.type === 'house_blue' ? 'blue' : 'yellow';
+      mesh = (HOUSE_C_AT.includes(houseN++) ? createHouseC : createHouseA)(pal, seed);
+    }
+    placeHome(mesh, lot.x, getTerrainHeight(lot.x, lot.z), lot.z, lot.yaw, getTerrainHeight);
+    return;
+  }
+
   let mesh;
-  if (lot.type === 'cabin') mesh = createLogCabin();
-  else if (lot.type === 'aframe') mesh = createAFrameCabin();
-  else if (lot.type === 'house_blue') mesh = createDetachedRuralHouse(0x5b83a1);
-  else if (lot.type === 'house_red') mesh = createDetachedRuralHouse(0xb84a39);
-  else mesh = createDetachedRuralHouse(0xe3b857);
+  if (lot.type === 'aframe') mesh = createAFrameCabin();
+  else return;
 
   const exactPadY = getTerrainHeight(lot.x, lot.z);
   mesh.position.set(lot.x, exactPadY, lot.z);
   mesh.rotation.y = lot.yaw;
   scene.add(mesh);
   hardColliders.push({ x: lot.x, z: lot.z, r: 4.1 });
-
-  if (mesh.userData.lightSpecs) {
-    addRoofStringLights(mesh, mesh.userData.lightSpecs.width, mesh.userData.lightSpecs.yPos, mesh.userData.lightSpecs.zFront);
-  }
-  if (mesh.userData.chimneyTop) {
-    mesh.updateMatrixWorld(true);
-    chimneySmokes.push({
-      origin: mesh.userData.chimneyTop.clone().applyMatrix4(mesh.matrixWorld),
-      timer: Math.random() * 1.8
-    });
-  }
 });
 // Kaart: gebouwen krijgen hun soort mee (zie map-tags.js)
 export function createLogCabin(...args) { return tagMap(createLogCabin__build(...args), 'home'); }

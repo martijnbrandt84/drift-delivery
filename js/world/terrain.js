@@ -31,6 +31,27 @@ driveways.forEach((d) => {
   d.bbox = { minX: Math.min(d.x1, d.x2) - m, maxX: Math.max(d.x1, d.x2) + m, minZ: Math.min(d.z1, d.z2) - m, maxZ: Math.max(d.z1, d.z2) + m };
 });
 
+// Boerderijen: het land glooit zoals het van nature doet, iets afgezwakt rond het erfmidden (FARM_RELIEF), en loopt
+// voorin geleidelijk naar de weg. Alleen onder elk gebouwgroepje een klein vlak erfje (lot.farmPads). De akkers
+// liggen als een kleed op dit terrein.
+const FARM_RELIEF = 0.6;
+const FARM_PAD_BLEND = 6.0;
+function farmTarget(lot, lz, hNat) {
+  const tb = lot.terrainBox ?? lot.flatBox;
+  const soft = lot.y - 0.08 + (hNat - lot.natY0) * FARM_RELIEF;
+  const roadLZ = lot.dist - 5.0;
+  const f = THREE.MathUtils.clamp((lz - tb.maxLZ) / (roadLZ - tb.maxLZ), 0, 1);
+  return THREE.MathUtils.lerp(soft, lot.roadY - 0.22, f);
+}
+ruralLots.filter((l) => l.type === 'farm').forEach((lot) => {
+  lot.natY0 = getNaturalGroundBase(lot.x, lot.z);
+  const c = Math.cos(lot.yaw);
+  const s = Math.sin(lot.yaw);
+  lot.padsY = (lot.farmPads ?? []).map(([lx, lz, hw, hd]) => ({
+    lx, lz, hw, hd, y: farmTarget(lot, lz, getNaturalGroundBase(lot.x + lx * c + lz * s, lot.z - lx * s + lz * c))
+  }));
+});
+
 // Waar de zee echt begint, per richting vanuit het eilandcentrum: de plek waar het natuurlijke land onder het
 // waterpeil zakt (t.o.v. de kustlijn; in een baai ligt die binnen de kustlijn). Gebruikt voor ronde rivier-mondingen.
 const SHORE_BINS = 1440;
@@ -105,33 +126,23 @@ function getRawTerrainHeight(x, z) {
         specialFlatBlend = Math.min(specialFlatBlend, t);
       }
     } else if (lot.type === 'farm') {
-      const fb = lot.terrainBox ?? lot.flatBox;
-      const targetY = lot.raiseYard ? lot.y - 0.08 : Math.min(lot.y - 0.08, lot.roadY - 0.18);
-      // Akkers tussen erf en weg (terrainBox): een glooiing die van het erf geleidelijk naar de weg afloopt.
-      // Alleen bulten die hoger liggen dan die glooiing worden weggegraven; lager land (bijv. bij de rivier) blijft.
-      if (lot.terrainBox) {
-        const ffb = lot.flatBox;
-        const dField = getOrientedBoxDist(x, z, lot, ffb.minLX, ffb.maxLX, fb.maxLZ, ffb.maxLZ + 4);
-        const outerF = lot.blendOuter ?? 22.0;
-        if (dField < outerF) {
-          const c = Math.cos(lot.yaw);
-          const s = Math.sin(lot.yaw);
-          const lz = (x - lot.x) * s + (z - lot.z) * c;
-          const roadLZ = lot.dist - 5.0;
-          const f = THREE.MathUtils.clamp((lz - fb.maxLZ) / (roadLZ - fb.maxLZ), 0, 1);
-          const rampY = THREE.MathUtils.lerp(targetY, lot.roadY - 0.22, f);
-          const tF = THREE.MathUtils.smoothstep(dField, 0.0, outerF);
-          h = THREE.MathUtils.lerp(Math.min(h, rampY), h, tF);
-        }
-      }
-      const dBox = getOrientedBoxDist(x, z, lot, fb.minLX - 1, fb.maxLX + 1, fb.minLZ - 2, fb.maxLZ + 1.5);
-      // Afgraven (land hoger dan het erf): lange, flauwe helling. Ophogen (lager land): kort talud, zodat
-      // het erf geen grote aarden wal de omgeving (of een rivieroever) in duwt
-      const outer = h > targetY ? (lot.blendOuter ?? 22.0) : 14.0;
+      const fb = lot.flatBox;
+      const c = Math.cos(lot.yaw);
+      const s = Math.sin(lot.yaw);
+      const lx = (x - lot.x) * c - (z - lot.z) * s;
+      const lz = (x - lot.x) * s + (z - lot.z) * c;
+      const dBox = getOrientedBoxDist(x, z, lot, fb.minLX, fb.maxLX, fb.minLZ, fb.maxLZ);
+      const outer = lot.blendOuter ?? 22.0;
       if (dBox < outer) {
         // Terrein dat al bij een ander (vlak) perceel hoort, laat de boerderij met rust
         const t = Math.max(THREE.MathUtils.smoothstep(dBox, 0.0, outer), 1 - specialFlatBlend);
-        h = THREE.MathUtils.lerp(targetY, h, t);
+        h = THREE.MathUtils.lerp(farmTarget(lot, lz, h), h, t);
+        for (const p of lot.padsY) {
+          const ox = Math.max(0, Math.abs(lx - p.lx) - p.hw);
+          const oz = Math.max(0, Math.abs(lz - p.lz) - p.hd);
+          const d = Math.hypot(ox, oz);
+          if (d < FARM_PAD_BLEND) h = THREE.MathUtils.lerp(p.y, h, Math.max(THREE.MathUtils.smoothstep(d, 0.0, FARM_PAD_BLEND), t));
+        }
         specialFlatBlend = Math.min(specialFlatBlend, t);
       }
     } else {
@@ -467,6 +478,26 @@ export function getTerrainHeight(x, z) {
   const h0 = h00 + (h10 - h00) * fx;
   const h1 = h01 + (h11 - h01) * fx;
   return h0 + (h1 - h0) * fz;
+}
+
+// Hoogte die nooit onder het getekende terrein ligt, voor lagen die over het terrein liggen (paden, akkers, erven):
+// het hoogste van de twee mogelijke driehoeken van het rastervak (getTerrainHeight interpoleert bilineair en kan op
+// een bolling net onder het getekende vlak uitkomen). Samen met punten om de meter blijft zo'n laag altijd zichtbaar.
+export function getTerrainCoverHeight(x, z) {
+  const half = TERRAIN_SIZE * 0.5;
+  const gx = THREE.MathUtils.clamp(((x + half) / TERRAIN_SIZE) * TERRAIN_SEGMENTS, 0, TERRAIN_SEGMENTS - 0.001);
+  const gz = THREE.MathUtils.clamp(((z + half) / TERRAIN_SIZE) * TERRAIN_SEGMENTS, 0, TERRAIN_SEGMENTS - 0.001);
+  const ix = Math.floor(gx);
+  const iz = Math.floor(gz);
+  const fx = gx - ix;
+  const fz = gz - iz;
+  const h00 = heightGrid[iz * stride + ix];
+  const h10 = heightGrid[iz * stride + ix + 1];
+  const h01 = heightGrid[(iz + 1) * stride + ix];
+  const h11 = heightGrid[(iz + 1) * stride + ix + 1];
+  const dA = fx >= fz ? h00 + (h10 - h00) * fx + (h11 - h10) * fz : h00 + (h01 - h00) * fz + (h11 - h01) * fx;
+  const dB = fx + fz <= 1 ? h00 + (h10 - h00) * fx + (h01 - h00) * fz : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
+  return Math.max(dA, dB);
 }
 
 export function getLocalSlope(x, z, sampleDist = 1.2) {

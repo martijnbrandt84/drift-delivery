@@ -72,10 +72,9 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 - **Herstelronde schaal** (bestaande gebouwen; per stap: meten, aanpassen, test, voor/na-beeld met auto en
   referentiehuis; de uitzonderingen in de test gaan omlaag tot nul):
   1. *Fundament* (klaar): maatstaf, test en meting; alle Downtown-panden aangemeld.
-  2. *Woonhuizen* (open): gaan mee in de aparte kwaliteitsronde voor woonhuizen (niet los herschalen). Daar op de
-     maatstaf bouwen: het vrijstaande huis op de percelen (`createDetachedRuralHouse`, nu verdieping 1,8 m, ramen
-     0,84 m, deur 2,0 m), het boerderijhuis (1,95 / 0,95) en het A-framehuis (ramen, en een deur die nu ontbreekt).
-     De blokhut is geen maatstaf: die wordt in die ronde opnieuw ontworpen en groter.
+  2. *Woonhuizen* (klaar): opnieuw ontworpen in de kwaliteitsronde (zie Woonhuizen), op woonhuismaat: verdieping
+     3,0 m, deur 2,2 x 1,05 m, ramen 1,35 m. Het oude vrijstaande huis, het oude boerderijhuis en het blokhutje op de
+     kavels zijn vervangen (het A-framehuis staat op geen enkele kavel).
   3. *Motel en kleine gebouwen* (klaar): motelkamers ramen 0,9 -> 1,3 m (woonhuismaat), blokhutje deur 1,9 -> 2,1 m.
   4. *Publieke en grote gebouwen* (klaar): alle aangemeld en getoetst aan de norm per functie. Aangepast:
      supermarkt etalage 2,1 -> 2,3 m, winkelvleugel mall begane grond 3,6 -> 4,0 m, appartement Elm Court deur
@@ -149,6 +148,30 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   flappen, scheerlijnen en vlaggetjes; eetkraampjes met plat dak, loket met toonbank (1,05 m), gestreepte luifel met
   schulpjes en lampjes en een naambord op de dakrand (geen product op het dak: oogde vreemd). **Voorlopig geen poppetjes**: de achtbaan rijdt
   leeg, ook in de attracties zitten geen mensen. Picknicktafels, prullenbakken, hooibalen met pompoenen; alles los omver te rijden.
+- **Boerderijen** (`places/farm.js`, gekozen na de pitch: Pinewood Farm P3, Sunny Acres S1): elk een eigen karakter.
+  **Pinewood Farm** is de akkerbouwer (rood): vooraan rechts een groot maisveld, links een pompoenveld en een even
+  grote appelboomgaard (geen moestuin), een kraam aan de weg en een hooiwagen langs de oprit, de windmolen tussen het
+  pad en de tarwe; achter links groeit het bos van het tuincentrum door tot de boerderij. **Sunny Acres** is de melkveehouder (crème met groen): een lange melkstal (22 m) midden tussen de
+  weiden met twee blauwe silo's, het hooiland met een hooischuur achter de stal, snijmais, een vijvertje (rand met riet) tussen de stal en de voorste wei,
+  koeien vooraan langs de oprit. **Gebouwen verspreid** (geen groot vlak plein): in groepjes op een eigen erfje van
+  grind, verbonden door slingerende paden; het woonhuis apart. **Het land glooit** zoals het van nature doet (iets
+  afgezwakt), akkers volgen het terrein; alleen de erfjes zijn vlak. Alles past binnen het terrein van de boerderij. Paden, erven en akkers liggen altijd
+  zichtbaar op het terrein (`getTerrainCoverHeight`, punten om de meter).
+  Geen bomenrijen langs de zijkanten. **Oogst-minigame** (Pinewood Farm): de tractor staat bij de loods; alle mais-
+  en tarweakkers tellen mee (geen hek of boom ervoor), pompoenen en boomgaard niet.
+- **Woonhuizen** (`places/homes.js`, kwaliteitsronde, gekozen A en C per type na vier pitchrondes): knus, maar in
+  de stijl die het eiland al heeft (geen regiostijl en geen nieuwe vormtaal: geen bolle daken, boogdeuren, ronde
+  raampjes, gordijntjes of rookwolkjes in de tekening; afgewezen). Rechte zadeldaken met een crème lijst, hout en
+  steen, veranda of portiek met lantaarntje, luiken en bloembakken. Blokhutten om en om **A** (knusse blokhut:
+  anderhalve laag, punt naar voren, veranda met boomstampalen en schommelstoelen, stenen schoorsteen) en **C**
+  (lang en laag met een open houtschuur vol blokken en een afdakje boven de deur). Vrijstaande huizen **A**
+  (verandahuis: twee lagen, puntgevel met erker naar voren) en twee keer **C** (huis met rond torentje op de hoek);
+  de gevelkleur volgt het kavel (rood, blauw, geel). Boerderijhuizen: Pinewood Farm **A** (wit, groene luiken, rood
+  dak, veranda over de hele voorkant, windvaan), Sunny Acres **C** (rood met witte lijsten, portiek, lage zomerkeuken
+  met eigen schoorsteen). **Elk huis uniek** door een vast getal per kavel: spiegeling (zonder negatieve schaal),
+  dakkleur, deur- en luikkleur, luiken en bloembakken aan of uit, en twee dingen op het erf (houtstapel, bloemenvat,
+  bankje, kano; boerderij melkbussen of etensbel), omver te rijden. **Geen waslijn of schommel** als versiering.
+  Rond elk woonhuis 13 m geen bos (`nearHomeLot`).
 - **Moose Lake Lodge** (`places/lodge.js`, gekozen ontwerp A1): klein hotel (~14 kamers, twee lagen), niet groter,
   zodat het niet misstaat. Veldsteen onderin, blokhout bovenin, groene schilddaken, in het midden een hoge A-gevel
   met glazen pui (lobby tot in de nok) en oprijdak met de naam en een elandgewei op de gevel; tegen de linker
