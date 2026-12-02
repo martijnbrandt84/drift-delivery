@@ -591,6 +591,9 @@ html, body { touch-action: none; -webkit-touch-callout: none; overscroll-behavio
   transition: transform 0.05s, background 0.05s;
 }
 .tc-btn .ico { font-size: 1.35rem; line-height: 1; }
+.tc-btn .ico svg { display: block; }
+.kbd-hint.tc-icon { display: inline-flex; align-items: center; }
+#tc-fs-help { margin: 0.4rem 0 0; padding: 0.5rem 0.7rem; border: 2px solid var(--ink); border-radius: 10px; background: #fff7ea; font: 600 0.8rem/1.35 system-ui, sans-serif; color: var(--ink); }
 .tc-btn.small { width: var(--tc-small); height: var(--tc-small); border-radius: 12px; }
 .tc-btn.small .ico { font-size: 1.1rem; }
 .tc-btn small { font-size: 0.55rem; font-weight: 800; }

@@ -339,6 +339,11 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   linksonder claxon en sturen, rechtsonder (vliegen) drift, rem en gas. Alle instellingen staan in het
   Settings-paneel, niet als losse knoppen op het scherm. Alle aanraakknoppen hebben één stijl (`.tc-btn`: afgerond
   vierkant, inktrand, crème) in twee maten (`--tc-big`, `--tc-small`); alleen de pedalen hebben een kleur.
+  **Geen emoji of tekens die een telefoon als emoji toont** (⚙, ◀, ▶, ▲, ▼, ⛶): iconen zijn getekend (SVG met
+  inktlijn en crème, `ICONS` in `core/touch-controls.js`). **Volledig scherm**: op Android met de knop in Settings
+  (wordt "Exit fullscreen" als het aan staat); een iPhone kan dat vanuit de browser niet, daar legt de knop uit hoe je
+  het spel op het beginscherm zet; vanaf het beginscherm opent het altijd volledig scherm en liggend
+  (`manifest.webmanifest`, app-icoon in `icons/`).
 - **Verkeer rijdt soepel en volgens de regels**: rechts rijden; afslaan en keren altijd via een vloeiende bocht
   (nooit een sprong of een draai in één beeld); vóór een bocht op tijd afremmen (ook voor scherpe stukken weg);
   niet afslaan als er iets op het kruispunt staat. Bewaakt door `tools/tests/traffic-motion.test.mjs`.

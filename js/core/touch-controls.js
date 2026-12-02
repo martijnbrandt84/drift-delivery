@@ -88,6 +88,28 @@ function onUp(e) {
   refresh();
 }
 
+// ---------- Iconen: getekend (inktlijn, crème), geen tekens die een telefoon als emoji toont ----------
+const ICON_STROKE = 'stroke="#2a1810" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
+function gearPath() {
+  // tandwiel met acht tanden rond (12, 12)
+  let d = '';
+  for (let k = 0; k < 8; k++) {
+    const a0 = (k / 8) * Math.PI * 2 - 0.2;
+    const a1 = a0 + 0.4;
+    const pt = (a, r) => `${(12 + Math.cos(a) * r).toFixed(2)} ${(12 + Math.sin(a) * r).toFixed(2)}`;
+    d += `${k ? 'L' : 'M'}${pt(a0 - 0.18, 7.6)} L${pt(a0, 10.4)} L${pt(a1, 10.4)} L${pt(a1 + 0.18, 7.6)} `;
+  }
+  return d + 'Z';
+}
+export const ICONS = {
+  gear: `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="${gearPath()}" fill="#fff3df" ${ICON_STROKE}/><circle cx="12" cy="12" r="3.2" fill="#2a1810"/></svg>`,
+  left: `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M16 4 L6 12 L16 20 Z" fill="#fff3df" ${ICON_STROKE}/></svg>`,
+  right: `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 4 L18 12 L8 20 Z" fill="#fff3df" ${ICON_STROKE}/></svg>`,
+  up: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 16 L12 6 L20 16 Z" fill="#fff3df" ${ICON_STROKE}/></svg>`,
+  down: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8 L12 18 L20 8 Z" fill="#fff3df" ${ICON_STROKE}/></svg>`,
+  fullscreen: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15" fill="none" ${ICON_STROKE}/></svg>`
+};
+
 // ---------- Fullscreen + liggend ----------
 function toggleFullscreen() {
   const d = document;
@@ -99,16 +121,28 @@ function toggleFullscreen() {
   }
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!req) {
-    showHint('Fullscreen: use “Add to Home Screen” in your browser menu');
+    // iPhone (Safari): een webpagina kan zelf geen volledig scherm aanzetten; vanaf het beginscherm wel (manifest)
+    showHomeScreenHelp(true);
     return;
   }
+  let p;
   try {
-    Promise.resolve(req.call(el, { navigationUI: 'hide' }))
-      .then(() => screen.orientation?.lock?.('landscape'))
-      .catch(() => showHint('Fullscreen is blocked here — try “Add to Home Screen”'));
+    p = req.call(el, { navigationUI: 'hide' });
   } catch (err) {
-    showHint('Fullscreen is blocked here — try “Add to Home Screen”');
+    showHomeScreenHelp(true);
+    return;
   }
+  Promise.resolve(p)
+    .then(() => {
+      // liggend vastzetten lukt niet overal; dat is geen fout van het volledige scherm
+      try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch (e) { /* geen draaislot */ }
+    })
+    .catch(() => showHomeScreenHelp(true));
+}
+const isStandalone = () => window.matchMedia?.('(display-mode: fullscreen)').matches || window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+let fsHelpEl = null;
+function showHomeScreenHelp(show) {
+  if (fsHelpEl) fsHelpEl.hidden = !show;
 }
 
 let hintEl = null;
@@ -132,6 +166,7 @@ function setSettings(open) {
   const card = document.getElementById('menu-card');
   if (!card) return;
   card.classList.toggle('tc-open', open);
+  if (!open) showHomeScreenHelp(false);
   const bd = document.getElementById('tc-backdrop');
   if (bd) bd.hidden = !open;
   releaseAll();
@@ -148,7 +183,7 @@ if (isTouch) {
   const topLeft = document.createElement('div');
   topLeft.id = 'tc-topleft';
   document.body.appendChild(topLeft);
-  btn(topLeft, '⚙', '', null, 'small', { tap: true, action: () => setSettings(!settingsOpen()) });
+  btn(topLeft, ICONS.gear, '', null, 'small', { tap: true, action: () => setSettings(!settingsOpen()) });
   const mini = document.getElementById('minimap-card');
   if (mini) tapButtons.push({ el: mini, code: 'KeyK' });
 
@@ -160,8 +195,8 @@ if (isTouch) {
   const steer = document.createElement('div');
   steer.className = 'tc-row';
   left.appendChild(steer);
-  btn(steer, '◀', '', 'ArrowLeft', 'steer');
-  btn(steer, '▶', '', 'ArrowRight', 'steer');
+  btn(steer, ICONS.left, '', 'ArrowLeft', 'steer');
+  btn(steer, ICONS.right, '', 'ArrowRight', 'steer');
 
   // rechtsonder: (in het vliegtuig) stijgen en dalen, daaronder drift, rem en gas
   const right = document.createElement('div');
@@ -170,8 +205,8 @@ if (isTouch) {
   const flyRow = document.createElement('div');
   flyRow.className = 'tc-row tc-fly';
   right.appendChild(flyRow);
-  btn(flyRow, '▲', 'climb', 'ArrowUp', 'small fly');
-  btn(flyRow, '▼', 'dive', 'ArrowDown', 'small fly');
+  btn(flyRow, ICONS.up, 'climb', 'ArrowUp', 'small fly');
+  btn(flyRow, ICONS.down, 'dive', 'ArrowDown', 'small fly');
   const pedals = document.createElement('div');
   pedals.className = 'tc-row';
   right.appendChild(pedals);
@@ -202,13 +237,24 @@ if (isTouch) {
   document.body.appendChild(backdrop);
   const grids = card ? card.querySelectorAll('.control-grid') : [];
   const lastGrid = grids[grids.length - 1];
-  if (lastGrid) {
+  if (lastGrid && !isStandalone()) {
+    // vanaf het beginscherm geopend is het spel al volledig scherm: dan geen knop
     const fs = document.createElement('button');
     fs.className = 'ctrl-btn';
     fs.type = 'button';
-    fs.innerHTML = '<span>Fullscreen</span><span class="kbd-hint">⛶</span>';
+    const label = () => (document.fullscreenElement || document.webkitFullscreenElement ? 'Exit fullscreen' : 'Fullscreen');
+    const render = () => { fs.innerHTML = `<span>${label()}</span><span class="kbd-hint tc-icon">${ICONS.fullscreen}</span>`; };
+    render();
+    document.addEventListener('fullscreenchange', render);
+    document.addEventListener('webkitfullscreenchange', render);
     fs.addEventListener('click', toggleFullscreen);
     lastGrid.appendChild(fs);
+    // uitleg voor de iPhone (blijft staan tot je het paneel sluit)
+    fsHelpEl = document.createElement('p');
+    fsHelpEl.id = 'tc-fs-help';
+    fsHelpEl.hidden = true;
+    fsHelpEl.textContent = 'On iPhone, full screen works from your Home Screen: tap Share, then “Add to Home Screen”, and open Pinewood Island from there.';
+    lastGrid.after(fsHelpEl);
   }
   // "Back on Road" in het paneel sluit het paneel ook (je wilt meteen verder rijden)
   document.getElementById('reset-btn')?.addEventListener('click', () => setSettings(false));
