@@ -186,7 +186,8 @@ veelhoek `drapePolygon`, paden als lijn `drapeLane`, gebouwen, boomgaard, moestu
 `FARM_RELIEF` en voorin geleidelijk naar de weg (`farmTarget`); alleen onder de gebouwen een vlak erfje
 (`lot.farmPads` in `water-lots.js`: [lx, lz, halve breedte, halve diepte], overgang 6 m). Een gebouw zet je op
 `getTerrainHeight` midden op zijn erfje. De tractor en de kippen staan op `lot.farmSpots`.
-Lagen over het terrein (paden, erven, akkers, moestuinen) liggen op `getTerrainCoverHeight` (nooit onder het
+Paden en erven maak je met `drapeLane` en `drapePolygon` uit `world/ground-layers.js` (gedeeld door de boerderijen en
+de lobster shack). Lagen over het terrein (paden, erven, akkers, moestuinen) liggen op `getTerrainCoverHeight` (nooit onder het
 getekende terrein, ook niet tussen de rasterpunten) met punten om de meter; anders steekt het gras erdoorheen.
 Paden (`drapeLane`) lopen als vloeiende lijn (Catmull-Rom) door de punten; een zijpad begint met twee punten op de
 hartlijn van het hoofdpad en buigt dan af; de oprit van `water-lots.js` stopt bij een boerderij vlak na de weg (`drivewayStopShort`, eindhoogte de

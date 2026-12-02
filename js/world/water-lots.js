@@ -60,12 +60,12 @@ export const ruralLots = [
     drivewayStopShort: 14.6, flatElevOffset: -0.1,
     flatBox: { minLX: -34, maxLX: 36, minLZ: -29, maxLZ: 16, blend: 24 }
   },
-  // Viskraampje aan de kustweg (noordkust, oostkant): klein grindplateau met oprit en twee parkeervakken;
+  // Lobster shack aan de kustweg (noordkust, oostkant): grindplein met oprit en zes parkeervakken, een pad de kaap op;
   // de inrit ligt precies tegenover de aansluiting van de North Link (het wordt een kruispunt)
   {
-    netSamples: ringSamples, near: [111.85, -222.12], outward: true, dist: 15.5, type: 'fishstall', name: 'FISH STALL', yawOff: 0,
+    netSamples: ringSamples, near: [111.85, -222.12], outward: true, dist: 15.5, type: 'fishstall', name: 'LOBSTER SHACK', yawOff: 0,
     drivewayStopShort: 5.0, flatElevOffset: -0.1,
-    flatBox: { minLX: -13, maxLX: 13, minLZ: -8, maxLZ: 5.5, blend: 10 }
+    flatBox: { minLX: -17, maxLX: 14, minLZ: -9, maxLZ: 5.5, blend: 10 } // het plein; de weide ligt op de kaap erachter (north-pier.js)
   },
   // Pinewood School met basketbalveld, naast het politiebureau (aan de kant van het dorp)
   {

@@ -343,7 +343,7 @@ ruralLots.forEach((lot) => {
   if (lot.type === 'police') addLabel('Police station', lot.x, lot.z - 16);
   if (lot.type === 'school') addLabel('School', lot.x, lot.z - 16);
   if (lot.type === 'garden') addLabel('Garden Center', lot.x, lot.z - 18);
-  if (lot.type === 'fishstall') addLabel('Fish stall', lot.x, lot.z + 12);
+  if (lot.type === 'fishstall') addLabel('Lobster shack', lot.x, lot.z + 12);
   if (lot.type === 'lodge') addLabel('Moose Lake Lodge', lot.x, lot.z - 18);
 });
 addLabel('Beach', 0, 352, 'water');

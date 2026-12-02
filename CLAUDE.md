@@ -181,6 +181,12 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   dakkleur, deur- en luikkleur, luiken en bloembakken aan of uit, en twee dingen op het erf (houtstapel, bloemenvat,
   bankje, kano; boerderij melkbussen of etensbel), omver te rijden. **Geen waslijn of schommel** als versiering.
   Rond elk woonhuis 13 m geen bos (`nearHomeLot`).
+- **Lobster Shack** (`places/north-pier.js`, gekozen ontwerp VA; vervangt het viskraampje): een plek om naartoe te
+  gaan, een visje te halen en uit te waaien. Aan de kustweg een grindplein met zes parkeervakken en een rode shack
+  (planken met latten, puntgevel naar de weg met het bord LOBSTER SHACK, loket met blauw-witte luifel en vis op ijs,
+  keukenschoorsteen, boeien en een reddingsboei; het bord laag in de punt, goed leesbaar), ervoor een terras met twee
+  picknicktafels met parasols onder lichtslingers. Achter het plein loopt een pad met lantaarntjes over de kaap (~6 m)
+  naar het strand; geen picknickplek op de kaap (dubbelde met het terras). Alles los omver te rijden.
 - **Moose Lake Lodge** (`places/lodge.js`, gekozen ontwerp A1): klein hotel (~14 kamers, twee lagen), niet groter,
   zodat het niet misstaat. Veldsteen onderin, blokhout bovenin, groene schilddaken, in het midden een hoge A-gevel
   met glazen pui (lobby tot in de nok) en oprijdak met de naam en een elandgewei op de gevel; tegen de linker
