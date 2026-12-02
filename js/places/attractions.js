@@ -708,7 +708,7 @@ function buildFair(lot) {
   const PATHS = [MAIN, TO_CAROUSEL, TO_WHEEL, TO_STATION];
   const TENT = [0, -3, 8.0]; // midden van de tent = midden van de cirkel (tent 5,8 m + scheerlijnen)
   const CAROUSEL = [17, 1.5, 7.2];
-  const WHEEL = [19.6, 20, 6.3]; // de cirkel blijft binnen het hek (het wiel staat in de lengte)
+  const WHEEL = [18.4, 20, 6.3]; // binnen het hek met ~1,3 m ruimte (het wiel staat in de lengte)
   const CLEARINGS = [TENT, CAROUSEL, WHEEL];
   // paden en open plekken volgen het terrein, net boven het gras (de groep staat op groundY); de open plekken iets
   // lager dan de paden, zodat een pad er zonder flikkeren in uitloopt
@@ -780,7 +780,7 @@ function buildFair(lot) {
 
   // ---- eetkraampjes bij de ingang, naar het pad gekeerd ----
   // tussen de aftakkingen in, zodat ze geen pad blokkeren: links tussen het station en de tent, rechts voor en na het reuzenradpad
-  [[-5.4, 18, 'hotdog', Math.PI / 2], [-5.4, 11, 'candy', Math.PI / 2], [5.4, 26, 'popcorn', -Math.PI / 2], [5.4, 14, 'apples', -Math.PI / 2]].forEach(([lx, lz, kind, rot]) => {
+  [[-5.4, 15.5, 'hotdog', Math.PI / 2], [-5.4, 11, 'candy', Math.PI / 2], [5.4, 26, 'popcorn', -Math.PI / 2], [5.4, 14, 'apples', -Math.PI / 2]].forEach(([lx, lz, kind, rot]) => {
     const stand = createFoodStand(kind);
     stand.position.set(lx, 0.02, lz);
     stand.rotation.y = rot;
@@ -858,7 +858,7 @@ function buildFair(lot) {
 
   // ---- lantaarns langs de paden (omrijdbaar, 3,4 m: OBJECTS.pathLamp) ----
   const lamps = new Map();
-  const lampSpots = [[2.4, 27.5], [-2.4, 27.5], [2.4, 22.5], [-2.4, 22.5], [2.4, 15], [-2.4, 15], [2.4, 7], [-2.4, 7], [6.5, 9.4], [7.5, 22], [-7, 25.6], [-10.4, 15.6]];
+  const lampSpots = [[2.4, 27.5], [-2.4, 27.5], [2.4, 22.5], [-2.4, 22.5], [2.4, 15], [-2.4, 15], [2.4, 7], [-2.4, 7], [6.8, 9.9], [7.5, 22.4], [-7, 25.6], [-12, 18.2]]; // naast de paden, nooit erop
   lampSpots.forEach(([lx, lz]) => {
     const lamp = new THREE.Group();
     const post = createOutlinedMesh(new THREE.BoxGeometry(0.16, 3.0, 0.16), darkWoodMat, 0.015, false);
@@ -905,7 +905,7 @@ function buildFair(lot) {
     placeLoose(picnicTable(makeToonMat(0xd94e3a)), lx, lz, rot, 1.1, 10, 'Picnic table', -0.03);
   });
   const binMat = makeToonMat(0x3f6b4a);
-  [[-2.7, 14.3], [2.7, 18.5], [-5.5, -9]].forEach(([lx, lz]) => {
+  [[-2.7, 12.4], [2.7, 17.2], [-5.5, -9]].forEach(([lx, lz]) => {
     const bin = new THREE.Group();
     const body = createOutlinedMesh(new THREE.CylinderGeometry(0.33, 0.29, 0.8, 10), binMat, 0.025);
     body.position.y = 0.4;

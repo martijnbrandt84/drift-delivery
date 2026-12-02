@@ -147,7 +147,7 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   reuzenrad met dubbele velg en vakwerk, naaf met ster, lampjes langs de spaken, open bakjes met een dakje boven een
   instapvlonder, A-bokken met schoren; circustent met doorhangend dak, schulprand, ingang met luifel en opgebonden
   flappen, scheerlijnen en vlaggetjes; eetkraampjes met plat dak, loket met toonbank (1,05 m), gestreepte luifel met
-  schulpjes en lampjes, naambord en het product groot op het dak. **Voorlopig geen poppetjes**: de achtbaan rijdt
+  schulpjes en lampjes en een naambord op de dakrand (geen product op het dak: oogde vreemd). **Voorlopig geen poppetjes**: de achtbaan rijdt
   leeg, ook in de attracties zitten geen mensen. Picknicktafels, prullenbakken, hooibalen met pompoenen; alles los omver te rijden.
 - **Moose Lake Lodge** (`places/lodge.js`, gekozen ontwerp A1): klein hotel (~14 kamers, twee lagen), niet groter,
   zodat het niet misstaat. Veldsteen onderin, blokhout bovenin, groene schilddaken, in het midden een hoge A-gevel

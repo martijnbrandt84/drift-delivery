@@ -463,7 +463,7 @@ export function createBigTop() {
 
 // =========================================================
 // EETKRAAMPJE: houten kraam met plat dak, loket en toonbank, gestreepte luifel met schulpjes en lampjes,
-// naambord en een groot product op het dak (voorkant +z)
+// naambord op de dakrand (voorkant +z)
 // =========================================================
 const STANDS = {
   popcorn: { col: 0xd94e3a, wood: 0xf3e3c3, label: 'POPCORN' },
@@ -471,30 +471,6 @@ const STANDS = {
   hotdog: { col: 0xe0a030, wood: 0xf3e3c3, label: 'HOT DOGS' },
   apples: { col: 0x6cc04a, wood: 0xeef0dc, label: 'CANDY APPLES' }
 };
-function standProduct(kind) {
-  const p = new THREE.Group();
-  if (kind === 'popcorn') {
-    part(new THREE.CylinderGeometry(0.62, 0.45, 1.0, 12), RED, 1.2, p, 0, 0.5, 0);
-    for (let k = 0; k < 4; k++) part(new THREE.CylinderGeometry(0.635, 0.465, 1.0, 12, 1, true, (k / 4) * Math.PI * 2, 0.4), CREAM, 1.2, p, 0, 0.5, 0, false).children[0].material.side = THREE.DoubleSide;
-    [[0, 1.05, 0], [0.25, 1.0, 0.2], [-0.25, 1.0, 0.15], [0.1, 1.0, -0.25], [-0.15, 1.12, -0.1]].forEach(([x, y, z]) => part(new THREE.SphereGeometry(0.2, 7, 6), 0xfff3c8, 0.4, p, x, y, z));
-  } else if (kind === 'candy') {
-    part(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), CREAM, 0.8, p, 0, 0.4, 0, false);
-    const fluff = part(new THREE.SphereGeometry(0.62, 12, 10), 0xf7a6d8, 1.3, p, 0, 1.05, 0);
-    fluff.scale.set(1, 1.2, 1);
-  } else if (kind === 'apples') {
-    const apple = part(new THREE.SphereGeometry(0.6, 12, 10), 0xc8321f, 1.2, p, 0, 0.6, 0);
-    apple.scale.set(1, 0.92, 1);
-    part(new THREE.CylinderGeometry(0.05, 0.05, 0.7, 6), 0xd9b07a, 0.7, p, 0, 1.25, 0, false);
-    part(new THREE.BoxGeometry(0.28, 0.06, 0.16), 0x4a8a3a, 0.3, p, 0.15, 1.2, 0, false).rotation.z = 0.5;
-  } else {
-    const bun = part(new THREE.CapsuleGeometry(0.28, 1.2, 4, 8), 0xe0a04a, 1.4, p, 0, 0.35, 0);
-    bun.rotation.z = Math.PI / 2;
-    const sausage = part(new THREE.CapsuleGeometry(0.16, 1.5, 4, 8), 0xb8432f, 1.6, p, 0, 0.55, 0, false);
-    sausage.rotation.z = Math.PI / 2;
-    part(new THREE.BoxGeometry(1.1, 0.05, 0.1), 0xf4c430, 1.1, p, 0, 0.68, 0, false);
-  }
-  return p;
-}
 export function createFoodStand(kind) {
   const cfg = STANDS[kind] ?? STANDS.popcorn;
   const g = new THREE.Group();
@@ -533,9 +509,6 @@ export function createFoodStand(kind) {
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, 0.58), new THREE.MeshBasicMaterial({ map: signTex(cfg.label, '#fffaf0', '#b8243a', W - 0.4, 0.58), ...SIGN_MAT_OPTS }));
   sign.position.set(0, H + 0.55, D / 2 + 0.27);
   g.add(sign);
-  const prod = standProduct(kind);
-  prod.position.set(0, H + 0.95, -0.35); // boven het naambord uit
-  g.add(prod);
   return tagMap(g, 'leisure');
 }
 
