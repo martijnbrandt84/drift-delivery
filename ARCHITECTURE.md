@@ -90,6 +90,12 @@ bij overstappen).
   Bézier-kromme met snelheid naar de scherpste plek, `MAX_YAW_RATE`); het verkeer kijkt vooruit (`tv.plan`) en
   remt af voor kruispunten, het eind van de weg en scherpe stukken. Nooit `dir` of de rijbaan in één beeld
   omdraaien.
+- **Omlijning op hoeken.** De lijn is een opgeblazen kopie van de vorm (`buildInflatedOutlineGeo`). Hoekpunten
+  op dezelfde plek schuiven samen langs het gemiddelde van hun vlakrichtingen, zo lang dat elk vlak de volle dikte
+  opschuift (verstek); zo valt de lijn op blokhoeken en cilinderranden niet open. Scherpe punten (vlakken meer dan
+  60 graden uit het gemiddelde: kegeltop, grasspriet, vleugel) schuiven langs hun eigen normaal. Meten met
+  `node audits/outline-corners.mjs`, bewaakt door `tests/outline-corners.test.mjs`. Waar twee losse vormen in elkaar
+  steken komt geen lijn: dat hoort bij deze aanpak.
 - **Omlijning (lijndikte).** Huisregel: dikte ≈ 0,03 × maat^0,45 m (`outlineFor(maat)` in `core/scene-setup.js`),
   minimaal 0,006, hooguit ~0,055; dieren schalen mee via `outlineK`, ogen hebben bewust een dunne lijn.
   Een vorm eerst op maat maken (`geo.scale(...)`) en dán omlijnen (`createOutlinedMesh`), anders rekt de lijn

@@ -13,88 +13,7 @@ const seatMat = makeToonMat(0x3a2a24);
 const skinMat = makeToonMat(0xf1c7a0);
 const pantsMat = makeToonMat(0x34405a);
 const shoeMat = makeToonMat(0x2a2422);
-const eyeWhite = makeToonMat(0xffffff);
 const eyePupil = makeToonMat(0x1d1b19);
-
-// ledemaat als ronde staaf van punt a naar punt b
-function limb(parent, mat, a, b, r) {
-  const va = new THREE.Vector3(...a);
-  const vb = new THREE.Vector3(...b);
-  const len = va.distanceTo(vb);
-  const m = createOutlinedMesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len - r * 2), 3, 8), mat, 0.02);
-  m.position.copy(va).add(vb).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
-  parent.add(m);
-  return m;
-}
-
-// Bezorger: rood Pine Burger-shirt, donkere broek, rode helm met crème rand en klep, comic-ogen; handen aan het
-// stuur, voeten op de vloerplaat (op voertuigmaat, zoals de scooter)
-function addRider(body) {
-  const r = new THREE.Group();
-  body.add(r);
-  // benen: dij van heup naar knie, scheen naar de vloerplaat, schoen
-  [-1, 1].forEach((sd) => {
-    const hip = [sd * 0.13, 1.16, -0.48];
-    const knee = [sd * 0.17, 1.2, 0.06];
-    const foot = [sd * 0.16, 0.56, 0.16];
-    limb(r, pantsMat, hip, knee, 0.11);
-    limb(r, pantsMat, knee, foot, 0.095);
-    const shoe = createOutlinedMesh(new THREE.BoxGeometry(0.16, 0.12, 0.3), shoeMat, 0.015);
-    shoe.position.set(sd * 0.16, 0.54, 0.24);
-    r.add(shoe);
-  });
-  // romp iets voorovergebogen
-  const torso = createOutlinedMesh(new THREE.CapsuleGeometry(0.24, 0.42, 4, 10), red, 0.025);
-  torso.scale.set(1, 1, 0.72);
-  torso.position.set(0, 1.56, -0.36);
-  torso.rotation.x = 0.22;
-  r.add(torso);
-  pwBox(r, cream, 0.5, 0.06, 0.36, 0, 1.3, -0.42, 0.012); // crème band onderaan het shirt
-  // armen naar de handvatten
-  [-1, 1].forEach((sd) => {
-    const sh = [sd * 0.27, 1.86, -0.24];
-    const el = [sd * 0.36, 1.62, 0.22];
-    const hand = [sd * 0.4, 1.64, 0.68];
-    limb(r, red, sh, el, 0.08);
-    limb(r, skinMat, el, hand, 0.065);
-    const h = createOutlinedMesh(new THREE.SphereGeometry(0.075, 8, 6), skinMat, 0.012);
-    h.position.set(...hand);
-    r.add(h);
-  });
-  // hoofd met helm
-  const head = new THREE.Group();
-  head.position.set(0, 2.16, -0.2);
-  r.add(head);
-  const neck = createOutlinedMesh(new THREE.CylinderGeometry(0.08, 0.09, 0.16, 8), skinMat, 0.015);
-  neck.position.y = -0.2;
-  head.add(neck);
-  head.add(createOutlinedMesh(new THREE.SphereGeometry(0.2, 14, 10), skinMat, 0.025));
-  const helmet = createOutlinedMesh(new THREE.SphereGeometry(0.235, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), red, 0.025);
-  helmet.position.y = 0.02;
-  head.add(helmet);
-  const rim = createOutlinedMesh(new THREE.TorusGeometry(0.228, 0.025, 6, 20), cream, 0.01);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.01;
-  head.add(rim);
-  const peak = createOutlinedMesh(new THREE.BoxGeometry(0.3, 0.03, 0.14), pwDark, 0.012);
-  peak.position.set(0, 0.02, 0.24);
-  peak.rotation.x = 0.15;
-  head.add(peak);
-  // comic-ogen: witte oogbol met zwarte pupil, kijken vooruit
-  [-1, 1].forEach((sd) => {
-    const eye = createOutlinedMesh(new THREE.SphereGeometry(0.05, 10, 8), eyeWhite, 0.01);
-    eye.position.set(sd * 0.075, -0.04, 0.18);
-    head.add(eye);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), eyePupil);
-    pupil.position.set(sd * 0.075, -0.04, 0.226);
-    head.add(pupil);
-  });
-  const nose = createOutlinedMesh(new THREE.SphereGeometry(0.04, 8, 6), skinMat, 0.01);
-  nose.position.set(0, -0.1, 0.2);
-  head.add(nose);
-  return r;
-}
 
 // Getekende burger op de bezorgbox (zelfde vormtaal als de menuborden: platte vormen met inktlijn)
 let burgerTex = null;
@@ -118,6 +37,86 @@ function burgerBoxTexture() {
   burgerTex = new THREE.CanvasTexture(c);
   burgerTex.colorSpace = THREE.SRGBColorSpace;
   return burgerTex;
+}
+
+// ledemaat als ronde staaf van punt a naar punt b
+function limb(parent, mat, a, b, r) {
+  const va = new THREE.Vector3(...a);
+  const vb = new THREE.Vector3(...b);
+  const m = createOutlinedMesh(new THREE.CylinderGeometry(r, r, va.distanceTo(vb), 10), mat, 0.018);
+  m.position.copy(va).add(vb).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
+  parent.add(m);
+  return m;
+}
+function block(parent, mat, w, h, d, x, y, z, line = 0.018) {
+  const m = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), mat, line);
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+}
+
+// Bezorger als eenvoudig speelgoedpoppetje (bewust simpel, geen details): blokkige benen, een romp die naar boven
+// smaller wordt, ronde armen met bolletjes als handen, een cilinderhoofd met stipogen en een lach, en een rode
+// helm met klep. Rood Pine Burger-shirt met een crème band, donkere broek. Handen aan het stuur, voeten op de
+// vloerplaat (op voertuigmaat, zoals de scooter).
+function addRider(body) {
+  const r = new THREE.Group();
+  body.add(r);
+  // heupblok en benen (zittend): dij naar voren, scheen omlaag naar de vloerplaat, voet
+  block(r, pantsMat, 0.5, 0.16, 0.32, 0, 1.17, -0.46);
+  [-1, 1].forEach((sd) => {
+    block(r, pantsMat, 0.22, 0.18, 0.62, sd * 0.13, 1.17, -0.08);
+    block(r, pantsMat, 0.22, 0.56, 0.2, sd * 0.13, 0.86, 0.17);
+    block(r, shoeMat, 0.22, 0.1, 0.3, sd * 0.13, 0.54, 0.22, 0.012);
+  });
+  // romp: blok dat naar boven smaller wordt
+  const tg = new THREE.BoxGeometry(0.52, 0.56, 0.3);
+  const tp = tg.attributes.position;
+  for (let i = 0; i < tp.count; i++) if (tp.getY(i) > 0) tp.setX(i, tp.getX(i) * 0.76);
+  tg.computeVertexNormals();
+  const torso = createOutlinedMesh(tg, red, 0.022);
+  torso.position.set(0, 1.53, -0.42);
+  torso.rotation.x = 0.12;
+  r.add(torso);
+  block(r, cream, 0.54, 0.07, 0.32, 0, 1.28, -0.45, 0.012); // crème band onderaan het shirt
+  // armen van de schouder naar het stuur, bolletjes als handen
+  [-1, 1].forEach((sd) => {
+    const sh = [sd * 0.25, 1.74, -0.36];
+    const hand = [sd * 0.4, 1.64, 0.66];
+    limb(r, red, sh, [sd * 0.34, 1.6, 0.1], 0.075);
+    limb(r, red, [sd * 0.34, 1.6, 0.1], hand, 0.068);
+    const h = createOutlinedMesh(new THREE.SphereGeometry(0.085, 10, 8), skinMat, 0.012);
+    h.position.set(...hand);
+    r.add(h);
+  });
+  // hoofd: korte nek, cilinder, stipogen en een lach; helm met crème rand en klep
+  const head = new THREE.Group();
+  head.position.set(0, 2.0, -0.38);
+  r.add(head);
+  const neck = createOutlinedMesh(new THREE.CylinderGeometry(0.08, 0.08, 0.1, 10), skinMat, 0.012);
+  neck.position.y = -0.17;
+  head.add(neck);
+  head.add(createOutlinedMesh(new THREE.CylinderGeometry(0.17, 0.17, 0.27, 16), skinMat, 0.02));
+  [-1, 1].forEach((sd) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), eyePupil);
+    eye.scale.set(1, 1.2, 0.5);
+    eye.position.set(sd * 0.065, 0.01, 0.165);
+    head.add(eye);
+  });
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 4, 12, Math.PI), eyePupil);
+  smile.rotation.z = Math.PI;
+  smile.position.set(0, -0.045, 0.166);
+  head.add(smile);
+  const helmet = createOutlinedMesh(new THREE.SphereGeometry(0.2, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), red, 0.02);
+  helmet.position.y = 0.11;
+  head.add(helmet);
+  const rim = createOutlinedMesh(new THREE.CylinderGeometry(0.205, 0.205, 0.05, 16), cream, 0.01);
+  rim.position.y = 0.12;
+  head.add(rim);
+  const peak = block(head, red, 0.28, 0.03, 0.14, 0, 0.115, 0.24, 0.01);
+  peak.rotation.x = 0.12;
+  return r;
 }
 
 export function buildDeliveryScooterMesh() {

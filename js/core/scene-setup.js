@@ -98,19 +98,60 @@ function withSmoothNormals(geo) {
   return out;
 }
 
+// De lijn: een opgeblazen kopie van de vorm (alleen de achterkant zichtbaar). Hoekpunten die op dezelfde plek
+// liggen maar bij verschillende vlakken horen (hoek van een blok, rand van een kegel of cilinder) schuiven samen
+// langs één richting naar buiten: het gemiddelde van hun vlakrichtingen, zo lang gemaakt dat elk vlak de volle
+// dikte opschuift (1 / kleinste cosinus, hooguit 2x). Zo blijft de lijn op hoeken dicht in plaats van open te
+// vallen of te springen. Bij scherpe punten en randen (vlakken meer dan ~60 graden uit het gemiddelde: kegeltop, grasspriet,
+// dunne vleugel) schuift elk punt gewoon langs zijn eigen normaal, anders wordt de lijn daar te dun. Bewaakt door tools/tests/outline-corners.test.mjs.
+const CORNER_Q = 1e4;
 function buildInflatedOutlineGeo(geometry, thickness) {
   const outGeo = geometry.clone();
   const pos = outGeo.attributes.position;
   const norm = outGeo.attributes.normal;
-  if (pos && norm) {
-    for (let i = 0; i < pos.count; i++) {
-      pos.setXYZ(
-        i,
-        pos.getX(i) + norm.getX(i) * thickness,
-        pos.getY(i) + norm.getY(i) * thickness,
-        pos.getZ(i) + norm.getZ(i) * thickness
-      );
-    }
+  if (!pos || !norm) return outGeo;
+  const n = pos.count;
+  // hoekpunten op dezelfde plek groeperen
+  const groupOf = new Int32Array(n);
+  const keyToGroup = new Map();
+  let groups = 0;
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.round(pos.getX(i) * CORNER_Q)},${Math.round(pos.getY(i) * CORNER_Q)},${Math.round(pos.getZ(i) * CORNER_Q)}`;
+    let g = keyToGroup.get(k);
+    if (g === undefined) { g = groups++; keyToGroup.set(k, g); }
+    groupOf[i] = g;
+  }
+  // per groep de verschillende vlakrichtingen (gelijke richtingen tellen één keer)
+  const dirs = new Array(groups);
+  for (let i = 0; i < n; i++) {
+    const nx = norm.getX(i), ny = norm.getY(i), nz = norm.getZ(i);
+    const l = Math.hypot(nx, ny, nz);
+    if (!(l > 0)) continue;
+    const g = groupOf[i];
+    const list = dirs[g] || (dirs[g] = []);
+    if (!list.some((d) => d[0] * nx + d[1] * ny + d[2] * nz > 0.9995 * l)) list.push([nx / l, ny / l, nz / l]);
+  }
+  const off = new Float32Array(groups * 3);
+  const own = new Uint8Array(groups); // 1 = elk punt langs zijn eigen normaal
+  for (let g = 0; g < groups; g++) {
+    const list = dirs[g];
+    if (!list) { own[g] = 1; continue; }
+    if (list.length === 1) { off[g * 3] = list[0][0] * thickness; off[g * 3 + 1] = list[0][1] * thickness; off[g * 3 + 2] = list[0][2] * thickness; continue; }
+    let ax = 0, ay = 0, az = 0;
+    for (const d of list) { ax += d[0]; ay += d[1]; az += d[2]; }
+    const al = Math.hypot(ax, ay, az);
+    if (al < 0.35) { own[g] = 1; continue; } // vlakken bijna tegenover elkaar
+    ax /= al; ay /= al; az /= al;
+    let minDot = 1;
+    for (const d of list) minDot = Math.min(minDot, d[0] * ax + d[1] * ay + d[2] * az);
+    if (minDot < 0.5) { own[g] = 1; continue; } // scherpe punt of rand (kegeltop, grasspriet, vin): daar zou de lijn te dun worden
+    const f = thickness / minDot;
+    off[g * 3] = ax * f; off[g * 3 + 1] = ay * f; off[g * 3 + 2] = az * f;
+  }
+  for (let i = 0; i < n; i++) {
+    const g = groupOf[i];
+    if (own[g]) pos.setXYZ(i, pos.getX(i) + norm.getX(i) * thickness, pos.getY(i) + norm.getY(i) * thickness, pos.getZ(i) + norm.getZ(i) * thickness);
+    else pos.setXYZ(i, pos.getX(i) + off[g * 3], pos.getY(i) + off[g * 3 + 1], pos.getZ(i) + off[g * 3 + 2]);
   }
   return outGeo;
 }
