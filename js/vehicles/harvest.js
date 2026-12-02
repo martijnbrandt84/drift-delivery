@@ -2,7 +2,7 @@
 // OOGST-MINIGAME: stap in de tractor op Pinewood Farm en maai alle akkers van de boerderij leeg.
 // Alles binnen = geld. Na afloop groeien de gewassen weer aan als je weg bent, zodat je opnieuw kunt oogsten.
 // =========================================================
-import { harvestAround, getHarvestProgress, harvestRemaining, regrowFarm } from '../places/farm.js';
+import { harvestAround, getHarvestProgress, harvestRemaining, regrowFarm, showHarvestBorders } from '../places/farm.js';
 import { ruralLots } from '../world/water-lots.js';
 import { addCash } from '../core/wallet.js';
 import { showToast } from '../core/ui-controls.js';
@@ -45,6 +45,9 @@ export function updateHarvest(dt, playerVeh, carState) {
     }
   }
 
+  // gele randen om de percelen die nog gemaaid moeten worden, alleen zolang je in de tractor zit
+  showHarvestBorders(inTractor ? playerVeh.harvestFarm : null, inTractor && harvest.state !== 'done');
+
   if (!inTractor) {
     hud.hidden = true;
     return;
@@ -56,7 +59,7 @@ export function updateHarvest(dt, playerVeh, carState) {
     harvest.farm = farm;
     harvest.state = 'active';
     harvest.lastPct = -1;
-    showToast(`Harvest time! Mow every field of ${name} with the tractor — a full harvest pays $${REWARD}`);
+    showToast(`Harvest time! Mow every field inside the yellow lines — a full harvest pays $${REWARD}`);
   }
   hud.hidden = false;
 

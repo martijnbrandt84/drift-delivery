@@ -295,7 +295,8 @@ function valueNoise(x, z, seed) {
 }
 export function plantForestPatch({
   cx, cz, r, seed = 1, coverage = 0.55, noiseScale = 0.035, coreGap = 3.0, edgeGap = 5.2,
-  pineShare = 0.62, maxSlope = 0.6, blocked = () => false, edgeDist = () => 99, edgeWidth = 12
+  pineShare = 0.62, maxSlope = 0.6, blocked = () => false, edgeDist = () => 99, edgeWidth = 12,
+  minCharacter = 0 // ondergrens voor het bos-karakter van het gebied (een bewust dicht bosje in open land)
 }) {
   // bestaande bomen (ook die later zijn geplant), zodat het bos er niet doorheen groeit
   const grid = new Map();
@@ -324,7 +325,7 @@ export function plantForestPatch({
     const z = cz + Math.sin(ang) * rr;
     // bosvlekken uit ruis (twee lagen), naar de buitenrand van het vlak toe zachtjes minder
     const n = valueNoise(x * noiseScale, z * noiseScale, seed) * 0.68 + valueNoise(x * noiseScale * 2.3, z * noiseScale * 2.3, seed + 7) * 0.32;
-    const character = forestCharacter(x, z);
+    const character = Math.max(minCharacter, forestCharacter(x, z));
     const thr = 1 - THREE.MathUtils.clamp(coverage * character, 0.1, 0.85);
     // brede overgang: het bos wordt geleidelijk dichter en dunner, geen egale vlek met een scherpe rand
     let mask = THREE.MathUtils.smoothstep(n, thr - 0.24, thr + 0.22);

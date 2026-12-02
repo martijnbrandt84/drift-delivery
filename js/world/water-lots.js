@@ -231,8 +231,9 @@ export const ruralLots = [
     terrainBox: { minLX: -40, maxLX: 40, minLZ: -42, maxLZ: 0 },
     flatBox: { minLX: -40, maxLX: 40, minLZ: -42, maxLZ: 40, blend: 16 },
     // het land glooit (terrain.js); alleen onder elk gebouwgroepje een vlak erfje: [lx, lz, halve breedte, halve diepte]
-    farmPads: [[9, -9.5, 16, 8.5], [34.5, -25, 5.5, 5.5], [-21, 2, 8, 7.5], [14, 6, 5.5, 4], [-34, -10, 2.5, 2.5]],
-    farmSpots: {}
+    farmPads: [[9, -9.5, 16, 8.5], [34.5, -25, 5.5, 5.5], [-22, -6, 8, 7.5], [14, 6, 6, 4.5], [-34, -10, 2.5, 2.5]],
+    farmSpots: {},
+    drivewayStopShort: 44 // de oprit van de weg stopt hier; daarna het eigen pad van de boerderij (farm.js)
   },
 
   // Grote Amerikaanse Boerderij op het brede, vlakke zuidwestelijke vallei-plateau (u=0.70, ver afgelegen van het dorp!).
@@ -252,9 +253,10 @@ export const ruralLots = [
     // Alleen het erf met de gebouwen wordt vlak gemaakt; de akkers ervoor volgen de natuurlijke glooiing
     terrainBox: { minLX: -40, maxLX: 40, minLZ: -40, maxLZ: 2 },
     flatBox: { minLX: -40, maxLX: 40, minLZ: -40, maxLZ: 36, blend: 15.0 },
-    farmPads: [[-4, -29, 11, 10.5], [15, -9, 6.5, 5.5], [30, -9, 8.5, 9], [-12, -9, 2.5, 2.5]],
+    farmPads: [[-4, -29, 11, 10.5], [15, -9, 6.5, 5.5], [30, -7, 8, 7], [-12.5, -12, 3.8, 6]],
+    drivewayStopShort: 36,
     // tractor (oogst-minigame) bij de loods, met het maaibord naar de akker achter; kippen bij het kippenhok
-    farmSpots: { tractor: [13, -17.5, Math.PI], coop: [26, -11] }
+    farmSpots: { tractor: [13, -17.5, Math.PI], coop: [-10.5, -14.5] } // kippen scharrelen bij het hok naast de windmolen
   }
 ];
 
@@ -363,7 +365,7 @@ ruralLots.forEach((lot) => {
       y1: lot.roadY,
       z1: lot.roadZ + offZ,
       x2: rs.x + rs.nx * side * (lot.dist - (lot.drivewayStopShort ?? 0)) + offX,
-      y2: lot.y,
+      y2: lot.type === 'farm' ? lot.roadY : lot.y, // boerderij: de oprit stopt vlak na de weg
       z2: rs.z + rs.nz * side * (lot.dist - (lot.drivewayStopShort ?? 0)) + offZ,
       halfWidth: drivewayHalfWidth(lot.type),
       color: DRIVEWAY_COLOR[lot.type],

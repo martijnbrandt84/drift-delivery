@@ -150,15 +150,24 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   leeg, ook in de attracties zitten geen mensen. Picknicktafels, prullenbakken, hooibalen met pompoenen; alles los omver te rijden.
 - **Boerderijen** (`places/farm.js`, gekozen na de pitch: Pinewood Farm P3, Sunny Acres S1): elk een eigen karakter.
   **Pinewood Farm** is de akkerbouwer (rood): vooraan rechts een groot maisveld, links een pompoenveld en een even
-  grote appelboomgaard (geen moestuin), een kraam aan de weg en een hooiwagen langs de oprit, de windmolen tussen het
-  pad en de tarwe; achter links groeit het bos van het tuincentrum door tot de boerderij. **Sunny Acres** is de melkveehouder (crème met groen): een lange melkstal (22 m) midden tussen de
-  weiden met twee blauwe silo's, het hooiland met een hooischuur achter de stal, snijmais, een vijvertje (rand met riet) tussen de stal en de voorste wei,
+  grote appelboomgaard (geen moestuin; helemaal vol met rijen bomen die je omver rijdt, appelkisten en een ladder),
+  een kraam aan de weg, de windmolen tussen het pad en de tarwe met het kippenhok ernaast (geen hekjes, de kippen
+  scharrelen vrij); geen melkbussen en geen pompoenkar; achter links groeit het bos van het tuincentrum door tot de boerderij. **Sunny Acres** is de melkveehouder (crème met groen): een lange melkstal (22 m) midden tussen de
+  weiden met twee blauwe silo's, het hooiland met een hooischuur achter de stal, snijmais, een vijvertje in een natuurlijke vorm (modderige oever, donkere waterlijn, dieper midden, waterlelies met
+  een paar roze bloemen, een gewone hoeveelheid riet met lisdoddes langs achter en opzij, een paar keien; geen boom,
+  vlonder of bankje erbij) tussen de stal en de voorste wei, het
+  huis ruim achter de weiden (geen hek ervoor), en links achter (de oude wei) weer bos,
   koeien vooraan langs de oprit. **Gebouwen verspreid** (geen groot vlak plein): in groepjes op een eigen erfje van
-  grind, verbonden door slingerende paden; het woonhuis apart. **Het land glooit** zoals het van nature doet (iets
-  afgezwakt), akkers volgen het terrein; alleen de erfjes zijn vlak. Alles past binnen het terrein van de boerderij. Paden, erven en akkers liggen altijd
+  grind, verbonden door vloeiende paden (geen knikken); een zijpad loopt eerst een stuk mee met het hoofdpad en
+  buigt er dan geleidelijk vanaf (geen rondje op een splitsing); een pad loopt door tot op het erf; het pad loopt tot aan de
+  voordeur; de oprit van de weg stopt vlak na de weg en gaat over in het eigen pad. Het woonhuis apart. **Het land glooit** zoals het van nature doet (iets
+  afgezwakt), akkers volgen het terrein; alleen de erfjes zijn vlak. Voorin loopt het land op naar de weg ernaast, op de hoogte van de weg op die plek (geen steile berm met zaagtanden).
+  Alles past binnen het terrein van de boerderij. Paden, erven en akkers liggen altijd
   zichtbaar op het terrein (`getTerrainCoverHeight`, punten om de meter).
   Geen bomenrijen langs de zijkanten. **Oogst-minigame** (Pinewood Farm): de tractor staat bij de loods; alle mais-
-  en tarweakkers tellen mee (geen hek of boom ervoor), pompoenen en boomgaard niet.
+  en tarweakkers tellen mee (geen hek of boom ervoor), pompoenen en boomgaard niet. Zolang je in de tractor zit hebben de percelen die
+  nog gemaaid moeten worden een gele streepjesrand met donkere lijn (een klaar perceel niet meer); wat je maait
+  verdwijnt helemaal (geen stoppels), de laatste 3% van een perceel gaat vanzelf mee.
 - **Woonhuizen** (`places/homes.js`, kwaliteitsronde, gekozen A en C per type na vier pitchrondes): knus, maar in
   de stijl die het eiland al heeft (geen regiostijl en geen nieuwe vormtaal: geen bolle daken, boogdeuren, ronde
   raampjes, gordijntjes of rookwolkjes in de tekening; afgewezen). Rechte zadeldaken met een crème lijst, hout en

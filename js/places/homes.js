@@ -675,7 +675,7 @@ export function createFarmhouseA(seed = 0) {
   windowAt(g, lx + lw / 2, winY(0), lz, 1.1, HOME.win, { face: 1 });
   [lx - 1.4, lx + 1.4].forEach((x) => windowAt(g, x, winY(0), lz - ld / 2, 1.1, HOME.win, { face: 2 }));
   const smoke = [chimney(g, 3.4, -0.8, LTOP - 0.4, LTOP + 3.3, 0.75, brickMat)];
-  const yard = pickYard(rnd, ['milk'], [[6.6, D / 2 + 1.0, 0]]);
+  const yard = [];
   return finish(g, { floors: 2, footprint: [-0.3, 1.2, 11.8, 9.8], lights: { width: 11.0, yPos: 2.95, zFront: D / 2 + 2.45, xOff: -0.3 }, smoke, yard });
 }
 

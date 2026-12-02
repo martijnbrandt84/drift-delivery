@@ -188,6 +188,10 @@ veelhoek `drapePolygon`, paden als lijn `drapeLane`, gebouwen, boomgaard, moestu
 `getTerrainHeight` midden op zijn erfje. De tractor en de kippen staan op `lot.farmSpots`.
 Lagen over het terrein (paden, erven, akkers, moestuinen) liggen op `getTerrainCoverHeight` (nooit onder het
 getekende terrein, ook niet tussen de rasterpunten) met punten om de meter; anders steekt het gras erdoorheen.
+Paden (`drapeLane`) lopen als vloeiende lijn (Catmull-Rom) door de punten; een zijpad begint met twee punten op de
+hartlijn van het hoofdpad en buigt dan af; de oprit van `water-lots.js` stopt bij een boerderij vlak na de weg (`drivewayStopShort`, eindhoogte de
+weg). Voorin volgt `farmTarget` de hoogte van de dichtstbijzijnde weg op die plek (`getClosestNetworkRoad`), niet één
+vaste weghoogte. Een bewust dicht bosje in open land: `plantForestPatch({ ..., minCharacter })`.
 
 **Een achtbaan** (`places/coaster.js`): `buildWoodenCoaster(groep, toWorld, { pts, lift, station })` met een gesloten
 lus van controlepunten `[x, z, hoogte]` in de lokale coördinaten van het perceel; baan, vakwerk en dwarsliggers

@@ -328,7 +328,7 @@ export const cropFields = [];
 const cropDummy = new THREE.Object3D();
 const cropParticlePos = new THREE.Vector3();
 
-function registerCropField(plants, meshes, crop = 'corn', farm = '') {
+function registerCropField(plants, meshes, crop = 'corn', farm = '', border = null) {
   if (!plants.length) return;
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
   const grid = new Map();
@@ -344,8 +344,66 @@ function registerCropField(plants, meshes, crop = 'corn', farm = '') {
     flatTimer: new Float32Array(plants.length),
     harvested: new Uint8Array(plants.length),
     harvestedCount: 0,
-    flattened: []
+    flattened: [],
+    border // gele rand om het perceel, alleen zichtbaar tijdens het maaien (showHarvestBorders)
   });
+}
+
+// Oogst-minigame: de percelen die nog gemaaid moeten worden krijgen een gele streepjesrand; een klaar perceel niet
+// meer. farm = null: alle randen uit.
+export function showHarvestBorders(farm, on) {
+  for (const f of cropFields) {
+    if (!f.border) continue;
+    const vis = on && f.farm === farm && f.harvestedCount < f.plants.length;
+    if (f.border.visible !== vis) f.border.visible = vis;
+  }
+}
+const harvestBorderMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.DoubleSide, toneMapped: false });
+const harvestBorderEdgeMat = new THREE.MeshBasicMaterial({ color: 0x2a1810, side: THREE.DoubleSide });
+// Streepjesrand om een rechthoek (lokaal midden, breedte, diepte) die het terrein volgt: gele streepjes van 2 m met een
+// donkere rand (de lijn van het spel), om de 0,5 m op de dekhoogte van het terrein
+function buildHarvestBorder(baseX, baseZ, yaw, cx, cz, w, d) {
+  const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [-w / 2, -d / 2]];
+  const yellow = [];
+  const edge = [];
+  const strip = (pts, half, lift, out) => {
+    const pos = [];
+    const idx = [];
+    pts.forEach(([lx, lz, nx, nz], i) => {
+      [1, -1].forEach((sd) => {
+        const o = localToWorld(cx + lx + nx * half * sd, cz + lz + nz * half * sd, yaw);
+        const wx = baseX + o.x;
+        const wz = baseZ + o.z;
+        pos.push(wx, getTerrainCoverHeight(wx, wz) + lift, wz);
+      });
+      if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i, 2 * i - 1, 2 * i + 1);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    out.push(g);
+  };
+  for (let k = 0; k < 4; k++) {
+    const [ax, az] = corners[k];
+    const [bx, bz] = corners[k + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    const tx = (bx - ax) / len, tz = (bz - az) / len;
+    const nx = -tz, nz = tx;
+    for (let t0 = 0; t0 < len - 0.2; t0 += 3.0) {
+      const t1 = Math.min(len, t0 + 2.0);
+      const pts = [];
+      for (let t = t0; t <= t1 + 1e-6; t += 0.5) pts.push([ax + tx * Math.min(t, t1), az + tz * Math.min(t, t1), nx, nz]);
+      strip(pts, 0.42, 0.13, edge); // donkere rand iets breder en lager
+      strip(pts, 0.3, 0.16, yellow);
+    }
+  }
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(edge), harvestBorderEdgeMat)); // lijn-audit: platte markering op de grond, de donkere rand is de lijn
+  group.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(yellow), harvestBorderMat));
+  group.visible = false;
+  scene.add(group);
+  markDynamic(group); // wordt aan- en uitgezet (zie core/static.js)
+  return group;
 }
 
 function setPlantMatrix(field, i, flatYaw) {
@@ -353,9 +411,9 @@ function setPlantMatrix(field, i, flatYaw) {
   cropDummy.position.set(p.x, p.y, p.z);
   cropDummy.rotation.order = 'YXZ';
   if (flatYaw === 'stubble') {
-    // geoogst: alleen een kort stoppeltje blijft staan
+    // gemaaid: de plant verdwijnt helemaal (je ziet zo goed wat er nog moet)
     cropDummy.rotation.set(0, p.rot, 0);
-    cropDummy.scale.set(p.scale, p.scale * 0.09, p.scale);
+    cropDummy.scale.setScalar(0);
   } else if (flatYaw === null) {
     cropDummy.rotation.set(0, p.rot, 0);
     cropDummy.scale.setScalar(p.scale);
@@ -447,6 +505,15 @@ export function harvestAround(farm, x, z, r) {
           n++;
         }
       }
+    }
+    // de laatste losse plantjes van een perceel gaan vanzelf mee
+    if (field.harvestedCount < field.plants.length && field.harvestedCount >= field.plants.length * 0.97) {
+      for (let i = 0; i < field.plants.length; i++) {
+        if (field.harvested[i]) continue;
+        field.harvested[i] = 1;
+        setPlantMatrix(field, i, 'stubble');
+      }
+      field.harvestedCount = field.plants.length;
     }
   }
   if (n > 0 && Math.random() < 0.7) {
@@ -569,7 +636,8 @@ function buildCropField(baseX, baseY, baseZ, yaw, centerLX, centerLZ, width, dep
         addInstanced(bakedWheatStalks.mergedOut, outlineMat, matrices),
         addInstanced(bakedWheatHeads.mergedMain, wheatHeadMat, matrices)
       ];
-  registerCropField(plants, meshes.filter(Boolean), crop, farm);
+  const border = buildHarvestBorder(baseX, baseZ, yaw, centerLX, centerLZ, fieldWidth + 1.6, fieldDepth + 1.6);
+  registerCropField(plants, meshes.filter(Boolean), crop, farm, border);
 }
 
 // =========================================================
@@ -819,11 +887,15 @@ const FARM_LAYOUTS = {
     pastures: [],
     ponds: [],
     trees: [],
-    coop: [26, -15],
+    coop: [-13, -15.5, Math.PI / 2], // naast de windmolen, deurtje naar het pad
     stand: [-12, 37.2],
-    wagon: [-5.4, 28],
+    wagon: null,
     gravel: [[[-14, -19], [4, -21], [9, -38], [-14, -39.5]], [[8, -14], [21, -14], [21, -4], [10, -4]]],
-    lanes: [[[[0, 1], [-4, -8], [-6, -19]], 5.0], [[[0, 3], [10, -4], [13, -13]], 4.0], [[[0, 2], [12, 2.5], [24, 2.5]], 3.2]],
+    // paden (vloeiend, Catmull-Rom): het hoofdpad sluit aan op de oprit bij de weg; splitsingen met een rond grindvlak
+    // zijpaden lopen eerst een stuk mee met het hoofdpad en buigen er dan geleidelijk vanaf (geen rondje, geen knik)
+    lanes: [[[[0, 37], [0, 20], [0, 3], [-3, -6], [-5, -13], [-6, -20]], 5.2],
+      [[[0, 11], [0, 6], [3, 0.5], [8, -4.5], [12, -8.5], [13, -13.5]], 4.0],
+      [[[0, 12], [0, 7], [4, 3.2], [11, 2.3], [19, 1.9], [26, 1.2], [32.2, 0.4]], 3.2]], // tot aan het trapje van de veranda
     picket: [],
     noDriveFence: [],
     scarecrows: [[23, 21], [-29, -9]],
@@ -831,7 +903,7 @@ const FARM_LAYOUTS = {
   },
   wheat: {
     pal: PAL_DAIRY,
-    house: ['C', -21, 2, 0],
+    house: ['C', -22, -6, 0],
     barn: { kind: 'dairy', at: [8, -10, 0] },
     silos: [[22, -13, 2.5, 11.0], [24, -7.2, 2.0, 9.0]],
     sheds: [[34.5, -25, -Math.PI / 2, 8, 6, 'hay']],
@@ -843,17 +915,17 @@ const FARM_LAYOUTS = {
     hayMeadow: [-4, 28, -40, -21],
     pastures: [
       { rect: [-38, -4.5, 14, 38], cows: 6, trough: [-21, 17] },
-      { rect: [4.5, 38, 14, 38], cows: 6, trough: [21, 17] },
-      { rect: [-38, -10, -40, -20], cows: 5, trough: [-24, -23] }
+      { rect: [4.5, 38, 14, 38], cows: 6, trough: [21, 17] }
     ],
     ponds: [[14, 6, 4.5, 2.8]],
-    trees: [[-7, -27]],
+    trees: [],
     coop: null,
     stand: null,
     wagon: null,
     gravel: [[[-6, -2], [22, -3], [25, -17], [-4, -17]], [[30, -30], [39, -30], [39, -20], [30, -20]]],
-    lanes: [[[[0, 1], [6, -3]], 5.0], [[[0, 10], [-8, 8.5], [-14, 6]], 3.2], [[[-5, -15], [-11, -19.5]], 3.0]],
-    picket: [[-30, 10], [-12, 10]],
+    lanes: [[[[0, 45], [0, 25], [0, 8], [3, 1], [6, -3], [8, -8]], 5.2], // tot ver op het erf (geen hoekje open)
+      [[[0, 16], [0, 11], [-4, 6.5], [-11, 3.4], [-19, 1.8], [-23.8, 0.6]], 3.2]], // tot aan het trapje van het portiek
+    picket: [],
     noDriveFence: [-1, 1], // de weiden grenzen zelf aan de oprit
     scarecrows: [[33.5, 3]],
     hay: [[31, -27.5, 0], [32.6, -27.5, 0], [31.8, -27.5, 1.18]]
@@ -872,6 +944,11 @@ const trunkMat = makeToonMat(0x6b3f28);
 const pondMat = new THREE.MeshBasicMaterial({ color: 0x5ec2d9 });
 const pondRimMat = registerSeasonalMat(0x8a7a52, 0xe8eff6);
 const reedMat = registerSeasonalMat(0x7a8f3a, 0xdfe8ee);
+const cattailMat = makeToonMat(0x6b3f28);
+const lilyMat = registerSeasonalMat(0x4f8a3c, 0xdfe8ee);
+const pondEdgeMat = makeToonMat(0x2a1810);
+const pondDeepMat = new THREE.MeshBasicMaterial({ color: 0x3e9bb5 });
+const lilyFlowerMat = makeToonMat(0xf29ac0);
 const vegLeafMats = [registerSeasonalMat(0x5f9a3e, 0xe8eff4), registerSeasonalMat(0x9ccc5a, 0xe8eff4), registerSeasonalMat(0x3f7a3a, 0xe8eff4)];
 const hayGrassMat = registerSeasonalMat(0xa9c45a, 0xeef4fa);
 const hayRowMat = registerSeasonalMat(0xc9c86a, 0xe4ecf4);
@@ -1061,14 +1138,10 @@ function drapePolygon(toWorld, pts, mat, lift = 0.06) {
 }
 // Grindpad langs een lijn (punten lokaal), om de meter over het terrein gelegd
 function drapeLane(toWorld, pts, width, mat, lift = 0.07) {
-  const samples = [];
-  for (let k = 0; k < pts.length - 1; k++) {
-    const [ax, az] = pts[k];
-    const [bx, bz] = pts[k + 1];
-    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
-    for (let i = 0; i < n; i++) samples.push([ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n]);
-  }
-  samples.push(pts[pts.length - 1]);
+  // vloeiende lijn door de punten (geen knikken), om de 0,8 m
+  const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+  const n = Math.max(2, Math.ceil(curve.getLength() / 0.8));
+  const samples = curve.getSpacedPoints(n).map((v) => [v.x, v.z]);
   const pos = [];
   const idx = [];
   samples.forEach(([x, z], i) => {
@@ -1146,6 +1219,12 @@ function buildFarm(farmLot) {
   // 1. Erfjes van grind (alleen onder de gebouwen) en de paden ertussen
   L.gravel.forEach((pts) => drapePolygon(toWorld, pts, yardGravelMat));
   L.lanes.forEach(([pts, w]) => drapeLane(toWorld, pts, w, yardGravelMat, 0.075));
+  // splitsing: rond grindvlak, zodat de paden er vloeiend op aansluiten
+  (L.junctions || []).forEach(([jx, jz, jr]) => {
+    const ring = [];
+    for (let k = 0; k < 24; k++) ring.push([jx + Math.cos((k / 24) * Math.PI * 2) * jr, jz + Math.sin((k / 24) * Math.PI * 2) * jr]);
+    drapePolygon(toWorld, ring, yardGravelMat, 0.074);
+  });
 
   // 2. Gebouwen: schuur of melkstal, silo's, woonhuis, loodsen, windmolen
   {
@@ -1188,22 +1267,16 @@ function buildFarm(farmLot) {
     hardColliders.push({ x: p.x, z: p.z, r: 1.5 });
   }
   if (L.coop) {
-    const [cx, cz] = L.coop;
-    const p = place(createCoop(pal), cx, cz, 0);
+    // kippenhok op een eigen plekje onder de appelbomen, zonder hekjes: de kippen scharrelen vrij rond
+    const [cx, cz, cr = 0] = L.coop;
+    const p = place(createCoop(pal), cx, cz, cr);
     hardColliders.push({ x: p.x, z: p.z, r: 1.9 });
-    // loopje van gaas voor het hok (losse hekjes, omver te rijden)
-    [[cx - 1.8, cz + 3.0, Math.PI / 2, 3.2], [cx + 1.8, cz + 3.0, Math.PI / 2, 3.2], [cx, cz + 4.6, 0, 3.6]].forEach(([fx, fz, rot, len]) => {
-      const f = new THREE.Group();
-      [-len / 2, 0, len / 2].forEach((ox) => {
-        const post = createOutlinedMesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), fenceWoodMat, 0.008, false);
-        post.position.set(ox, 0.45, 0);
-        f.add(post);
-      });
-      const mesh = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(len, 0.75), new THREE.MeshBasicMaterial({ color: 0xc9d2d6, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })));
-      mesh.position.y = 0.45;
-      f.add(mesh);
-      loose(f, fx, fz, rot, len / 2, 'Fence', 4);
-    });
+    const straw = [];
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      straw.push([cx + Math.cos(a) * (2.6 + 0.3 * Math.sin(k * 2.3)), cz + Math.sin(a) * (2.3 + 0.3 * Math.cos(k * 1.7))]);
+    }
+    drapePolygon(toWorld, straw, yardGravelMat, 0.06); // kaal gescharreld plekje rond het hok
   }
   if (L.stand) {
     const [sx, sz] = L.stand;
@@ -1217,29 +1290,129 @@ function buildFarm(farmLot) {
     hardColliders.push({ x: p.x, z: p.z, r: 0.5 });
   });
   if (L.orchard) {
+    // boomgaard: rijen appelbomen om en om verspringend, vol tot aan de rand; de bomen rijd je omver (zoals jonge bomen)
     const [ox0, ox1, oz0, oz1] = L.orchard;
-    for (let ox = ox0 + 2.5; ox < ox1 - 1; ox += 5.0) {
-      for (let oz = oz0 + 2.5; oz < oz1 - 1; oz += 5.0) {
-        const p = place(createAppleTree(), ox, oz, Math.random() * 6);
-        hardColliders.push({ x: p.x, z: p.z, r: 0.35 });
+    const coop = L.coop;
+    let row = 0;
+    for (let oz = oz0 + 2.2; oz < oz1 - 1; oz += 4.2, row++) {
+      for (let ox = ox0 + 2.0 + (row % 2) * 2.0; ox < ox1 - 1; ox += 4.0) {
+        if (coop && Math.hypot(ox - coop[0], oz - coop[1]) < 3.8) continue;
+        const t = createAppleTree();
+        t.scale.setScalar(0.85 + Math.random() * 0.2);
+        loose(t, ox + (Math.random() - 0.5) * 0.6, oz + (Math.random() - 0.5) * 0.6, Math.random() * 6, 0.9, 'Apple tree', 10);
       }
     }
-  }
-  // vijvers: water in een ondiepe kom met een rand van riet
-  L.ponds.forEach(([px, pz, rx, rz]) => {
-    const y = groundAt(px, pz);
-    const rim = createOutlinedMesh(new THREE.CylinderGeometry(1, 1, 0.2, 28).scale(rx + 0.6, 1, rz + 0.6), pondRimMat, 0.02, false, true);
-    place(rim, px, pz, 0, y - 0.04);
-    const water = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.1, 28).scale(rx, 1, rz), pondMat);
-    place(water, px, pz, 0, y + 0.03);
-    const reeds = [];
-    for (let k = 0; k < 14; k++) {
-      const a = (k / 14) * Math.PI * 2 + 0.3;
-      if (Math.sin(a) > 0.5) continue; // de kant naar de weg open
-      const rr = 1 + 0.08 * Math.sin(k * 3.1);
-      reeds.push(new THREE.CylinderGeometry(0.03, 0.04, 1.0 + (k % 3) * 0.25, 4).translate(Math.cos(a) * (rx + 0.25) * rr, 0.5, Math.sin(a) * (rz + 0.25) * rr));
+    // appelkisten en een ladder tegen een boom
+    [[ox0 + 6, oz0 + 0.8, 0.2], [ox0 + 7.2, oz0 + 0.9, -0.3], [ox0 + 14, oz1 - 0.8, 0.1]].forEach(([kx, kz, kr]) => {
+      const crate = new THREE.Group();
+      const box = createOutlinedMesh(new THREE.BoxGeometry(0.8, 0.45, 0.55), standWoodMat, 0.012, false);
+      box.position.y = 0.23;
+      crate.add(box);
+      const ap = [];
+      for (let k = 0; k < 6; k++) ap.push(new THREE.SphereGeometry(0.1, 6, 5).translate(-0.25 + (k % 3) * 0.25, 0.48, -0.12 + Math.floor(k / 3) * 0.24));
+      crate.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(ap), appleMat, 0.008, false));
+      loose(crate, kx, kz, kr, 0.5, 'Apple crate', 4);
+    });
+    const ladder = new THREE.Group();
+    [-0.25, 0.25].forEach((sx) => {
+      const rail = createOutlinedMesh(new THREE.BoxGeometry(0.07, 2.6, 0.07), standWoodMat, 0.008, false);
+      rail.position.set(sx, 1.3, 0);
+      ladder.add(rail);
+    });
+    for (let k = 0; k < 6; k++) {
+      const rung = createOutlinedMesh(new THREE.BoxGeometry(0.5, 0.05, 0.05), standWoodMat, 0.006, false);
+      rung.position.set(0, 0.3 + k * 0.42, 0);
+      ladder.add(rung);
     }
-    place(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(reeds), reedMat, 0.008, false), px, pz, 0, y);
+    ladder.rotation.x = -0.32;
+    const lh = new THREE.Group();
+    lh.add(ladder);
+    loose(lh, ox0 + 2.0 + 4.0, oz0 + 2.2 + 0.9, 0, 0.5, 'Ladder', 4);
+  }
+  // vijvers: een natuurlijke vorm (geen ovaal), een modderige oever met een donkere waterlijn, pollen riet met
+  // lisdoddes aan de achterkant en opzij (de kant naar de weg open), een paar keien en waterlelies
+  L.ponds.forEach(([px, pz, rx, rz], pi) => {
+    const y = groundAt(px, pz);
+    const shore = (grow, sc = 1) => {
+      const pts = [];
+      for (let k = 0; k < 40; k++) {
+        const a = (k / 40) * Math.PI * 2;
+        const r = 1 + 0.12 * Math.sin(3 * a + 1.3 + pi) + 0.07 * Math.sin(5 * a + 0.4) + 0.04 * Math.sin(9 * a);
+        pts.push(new THREE.Vector2(Math.cos(a) * (rx * r * sc + grow), -Math.sin(a) * (rz * r * sc + grow)));
+      }
+      return pts;
+    };
+    const flat = (shape, mat, dy) => {
+      const geo = new THREE.ShapeGeometry(shape, 1);
+      geo.rotateX(-Math.PI / 2); // plat met de bovenkant omhoog (y van de vorm wordt -z, daarom -sin in shore)
+      const m = new THREE.Mesh(geo, mat);
+      m.receiveShadow = true;
+      place(m, px, pz, 0, y + dy);
+      return m;
+    };
+    const bank = new THREE.Shape(shore(1.0));
+    bank.holes.push(new THREE.Path(shore(0.12)));
+    flat(bank, pondRimMat, 0.09);
+    const lineShape = new THREE.Shape(shore(0.12));
+    lineShape.holes.push(new THREE.Path(shore(0)));
+    flat(lineShape, pondEdgeMat, 0.085); // lijn-audit: de waterlijn is zelf de donkere rand
+    flat(new THREE.Shape(shore(0.05)), pondMat, 0.05);
+    flat(new THREE.Shape(shore(0, 0.55)), pondDeepMat, 0.055); // dieper (donkerder) in het midden
+    // waterlelies, twee met een roze bloem
+    for (let k = 0; k < 6; k++) {
+      const a = k * 1.13 + 0.6;
+      const d = 0.45 + (k % 3) * 0.12;
+      const lx = px + Math.cos(a) * rx * d;
+      const lz = pz - Math.sin(a) * rz * d;
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.34 + (k % 2) * 0.08, 12, 0.4, Math.PI * 1.75).rotateX(-Math.PI / 2), lilyMat);
+      place(pad, lx, lz, a, y + 0.07); // lijn-audit: plat blad op het water
+      if (k % 3 === 0) {
+        const fl = createOutlinedMesh(new THREE.SphereGeometry(0.12, 8, 6).scale(1, 0.7, 1), lilyFlowerMat, 0.008, false);
+        place(fl, lx + 0.05, lz, 0, y + 0.13);
+      }
+    }
+    // rietpollen: groepjes sprieten met lisdoddes, op onregelmatige afstand, niet aan de kant van de weg (+z)
+    const blades = [];
+    const heads = [];
+    const rr = (k) => ((Math.sin(k * 12.9898 + pi * 7.1) * 43758.5453) % 1 + 1) % 1;
+    // rietkraag langs de achterkant en de zijkanten: veel pollen op onregelmatige afstand
+    const spots = [];
+    for (let k = 0; k < 10; k++) spots.push(0.4 + k * 0.27 + rr(k + 40) * 0.15);
+    spots.forEach((a, ci) => {
+      const r = 1 + 0.12 * Math.sin(3 * a + 1.3 + pi) + 0.07 * Math.sin(5 * a + 0.4);
+      const cx = Math.cos(a) * (rx * r + 0.35);
+      const cz = -Math.sin(a) * (rz * r + 0.35);
+      if (cz > rz * 0.55) return;
+      const n = 5 + Math.floor(rr(ci) * 3);
+      for (let k = 0; k < n; k++) {
+        const h = 0.8 + rr(ci * 9 + k) * 0.9;
+        const ox = (rr(ci * 5 + k * 3) - 0.5) * 0.7;
+        const oz = (rr(ci * 7 + k * 2) - 0.5) * 0.7;
+        const tilt = (rr(ci * 3 + k) - 0.5) * 0.5;
+        const b = new THREE.ConeGeometry(0.05, h, 4);
+        b.translate(0, h / 2, 0);
+        b.rotateZ(tilt);
+        b.rotateY(rr(ci + k * 11) * Math.PI);
+        b.translate(cx + ox, 0, cz + oz);
+        blades.push(b);
+        if (k % 3 === 0) {
+          const s = new THREE.CylinderGeometry(0.06, 0.06, 0.28, 6);
+          s.translate(0, h * 0.82, 0);
+          s.rotateZ(tilt);
+          s.rotateY(rr(ci + k * 11) * Math.PI);
+          s.translate(cx + ox, 0, cz + oz);
+          heads.push(s);
+        }
+      }
+    });
+    if (blades.length) place(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(blades), reedMat, 0.006, false), px, pz, 0, y + 0.05);
+    if (heads.length) place(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(heads), cattailMat, 0.008, false), px, pz, 0, y + 0.05);
+    // een paar keien op de oever
+    [[0.9, 0.0, 0.42], [2.3, 0.15, 0.3], [-2.0, -0.1, 0.36]].forEach(([a, , s], k) => {
+      const r = 1 + 0.12 * Math.sin(3 * a + 1.3 + pi) + 0.07 * Math.sin(5 * a + 0.4);
+      const st = createOutlinedMesh(new THREE.IcosahedronGeometry(s, 0).scale(1.2, 0.6, 1), stoneFoundMat, 0.012, false);
+      place(st, px + Math.cos(a) * (rx * r + 0.55), pz - Math.sin(a) * (rz * r + 0.55), k, y + 0.12);
+    });
   });
 
   // 3. Moestuin: omgeploegde bedden met rijen kool, sla en peen (instanced)
@@ -1482,19 +1655,26 @@ cows.forEach(alignCow);
 {
   const farm = ruralLots.find((l) => l.name === 'SUNNY ACRES');
   if (farm) {
+    // de hoek links achter (de oude wei) wordt weer bos, tot een grillige rand bij het hooiland, de windmolen en het huis
+    const backCorner = { minLX: -farm.flatBox.maxLX - 20, maxLX: -9.0, minLZ: farm.flatBox.minLZ - 20, maxLZ: -19.0 };
     const blocked = (x, z) => {
-      if (lotBoxDist(farm, x, z, farm.flatBox) < edgeWobble(x, z, 4)) return true;
+      const inCorner = lotBoxDist(farm, x, z, backCorner) === 0 && lotBoxDist(farm, x, z, { minLX: -60, maxLX: backCorner.maxLX - edgeWobble(x, z, 1.5, 4), minLZ: -70, maxLZ: backCorner.maxLZ - edgeWobble(x, z, 1.5, 4) }) === 0;
+      if (!inCorner && lotBoxDist(farm, x, z, farm.flatBox) < edgeWobble(x, z, 4)) return true;
       const [, lz] = lotLocal(farm, x, z);
       if (lz > farm.flatBox.maxLZ - 2) return true; // de wegkant open
       return ruralLots.some((o) => o !== farm && (o.flatBox ? lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, 6) : Math.hypot(o.x - x, o.z - z) < 14));
     };
-    const edgeDist = (x, z) => lotBoxDist(farm, x, z);
-    [[0, -78, 46, 41, 0.6], [-70, -20, 36, 42, 0.5], [72, -24, 36, 43, 0.55]].forEach(([lx, lz, r, seed, coverage]) => {
+    const edgeDist = (x, z) => {
+      if (lotBoxDist(farm, x, z, backCorner) > 0) return lotBoxDist(farm, x, z);
+      const [lx, lz] = lotLocal(farm, x, z);
+      return Math.max(0, Math.min(backCorner.maxLX - lx, backCorner.maxLZ - lz)); // in de hoek: dicht bos, dunner naar de rand
+    };
+    [[0, -78, 46, 41, 0.6, 14, 0], [-70, -20, 36, 42, 0.5, 14, 0], [72, -24, 36, 43, 0.55, 14, 0], [-26, -34, 28, 44, 1.0, 5, 1.0, 2.3]].forEach(([lx, lz, r, seed, coverage, edgeWidth, minCharacter, coreGap = 3.0]) => {
       const c = Math.cos(farm.yaw);
       const s = Math.sin(farm.yaw);
       plantForestPatch({
         cx: farm.x + lx * c + lz * s, cz: farm.z - lx * s + lz * c, r, seed, coverage,
-        coreGap: 3.0, edgeGap: 5.2, blocked, edgeDist, edgeWidth: 14
+        coreGap, edgeGap: 5.2, blocked, edgeDist, edgeWidth, minCharacter
       });
     });
   }

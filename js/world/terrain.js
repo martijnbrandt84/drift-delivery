@@ -36,20 +36,27 @@ driveways.forEach((d) => {
 // liggen als een kleed op dit terrein.
 const FARM_RELIEF = 0.6;
 const FARM_PAD_BLEND = 6.0;
-function farmTarget(lot, lz, hNat) {
+// Voorin loopt het land op naar de weg ernaast, op de hoogte van de weg op die plek (de weg kan langs de boerderij
+// stijgen of dalen; naar één vaste weghoogte geeft dat naast de weg een steile berm met zaagtanden).
+function farmTarget(lot, x, z, lz, hNat) {
   const tb = lot.terrainBox ?? lot.flatBox;
   const soft = lot.y - 0.08 + (hNat - lot.natY0) * FARM_RELIEF;
-  const roadLZ = lot.dist - 5.0;
-  const f = THREE.MathUtils.clamp((lz - tb.maxLZ) / (roadLZ - tb.maxLZ), 0, 1);
-  return THREE.MathUtils.lerp(soft, lot.roadY - 0.22, f);
+  if (lz <= tb.maxLZ) return soft;
+  const road = getClosestNetworkRoad(x, z);
+  if (!road.sample) return soft;
+  const into = lz - tb.maxLZ;
+  const f = THREE.MathUtils.clamp(into / (into + Math.max(0, road.marginDist)), 0, 1);
+  return THREE.MathUtils.lerp(soft, road.sample.y - 0.22, THREE.MathUtils.smoothstep(f, 0, 1));
 }
 ruralLots.filter((l) => l.type === 'farm').forEach((lot) => {
   lot.natY0 = getNaturalGroundBase(lot.x, lot.z);
   const c = Math.cos(lot.yaw);
   const s = Math.sin(lot.yaw);
-  lot.padsY = (lot.farmPads ?? []).map(([lx, lz, hw, hd]) => ({
-    lx, lz, hw, hd, y: farmTarget(lot, lz, getNaturalGroundBase(lot.x + lx * c + lz * s, lot.z - lx * s + lz * c))
-  }));
+  lot.padsY = (lot.farmPads ?? []).map(([lx, lz, hw, hd]) => {
+    const px = lot.x + lx * c + lz * s;
+    const pz = lot.z - lx * s + lz * c;
+    return { lx, lz, hw, hd, y: farmTarget(lot, px, pz, lz, getNaturalGroundBase(px, pz)) };
+  });
 });
 
 // Waar de zee echt begint, per richting vanuit het eilandcentrum: de plek waar het natuurlijke land onder het
@@ -136,7 +143,7 @@ function getRawTerrainHeight(x, z) {
       if (dBox < outer) {
         // Terrein dat al bij een ander (vlak) perceel hoort, laat de boerderij met rust
         const t = Math.max(THREE.MathUtils.smoothstep(dBox, 0.0, outer), 1 - specialFlatBlend);
-        h = THREE.MathUtils.lerp(farmTarget(lot, lz, h), h, t);
+        h = THREE.MathUtils.lerp(farmTarget(lot, x, z, lz, h), h, t);
         for (const p of lot.padsY) {
           const ox = Math.max(0, Math.abs(lx - p.lx) - p.hw);
           const oz = Math.max(0, Math.abs(lz - p.lz) - p.hd);
