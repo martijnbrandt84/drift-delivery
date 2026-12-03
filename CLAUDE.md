@@ -351,7 +351,7 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 - **Minigames** zijn herkenbaar aan een zwevende lichtgroene 3D-pijl boven het voertuig waarin je overstapt, die rustig op en neer
   beweegt ("hier staat iets", niet draaien; `vehicles/minigame-markers.js`): de raceauto bij het motel, de tractor op Pinewood Farm en de bezorgscooter bij
   Pine Burger. **Race** (Pinewood Loop): raceauto in een vak bij het North Beach Motel, start en finish op de kustweg
-  bij het motel, 40 m vóór de inrit en ruim van een kruising (~90 m). **Bezorgen** (`vehicles/delivery.js`, scooter met een bezorger erop in `vehicles/scooter.js`): drie adressen op de stoep,
+  bij het motel, 40 m vóór de inrit en ruim van een kruising (~90 m). **Bezorgen** (`vehicles/delivery.js`, scooter met een bezorger erop in `vehicles/scooter.js`: eenvoudig speelgoedpoppetje, alles rond en vloeiend, rond hoofd met cartoonogen zoals de dieren en een pet): drie adressen op de stoep,
   verspreid over Downtown (minstens 55 m uit elkaar); de tijd is de kortste route over het wegennet (beste
   volgorde) op normaal tempo (afremmen voor bochten, even stoppen per adres) plus 10% marge. De route naar het
   volgende adres ligt als lichtgroene pijlenstrook op de weg (opnieuw berekend als je ervan af rijdt); elk adres
