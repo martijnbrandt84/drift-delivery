@@ -63,9 +63,16 @@ function blob(parent, mat, r, sx, sy, sz, x, y, z, line = 0.014) {
 // uiteinden, een romp als afgeplatte capsule, een rond hoofd). Cartoonogen zoals bij de dieren (witte oogbol met
 // zwarte pupil, `addEyes`), een lachje en een rode pet met klep. Rood Pine Burger-shirt met een crème band, donkere
 // broek. Handen aan het stuur, voeten op de vloerplaat (op voertuigmaat, zoals de scooter).
+// De bezorger ben jij: hij is er alleen als je zelf op de scooter rijdt (`syncScooterRiders`).
+const riders = [];
+export function syncScooterRiders(playerVeh) {
+  for (const it of riders) it.rider.visible = !!playerVeh && playerVeh.body === it.body;
+}
 function addRider(body) {
   const r = new THREE.Group();
+  r.visible = false;
   body.add(r);
+  riders.push({ body, rider: r });
   // heupen en benen (zittend): dij naar voren, scheen omlaag naar de vloerplaat, ronde schoen
   blob(r, pantsMat, 0.25, 1.0, 0.42, 0.62, 0, 1.19, -0.42, 0.018);
   [-1, 1].forEach((sd) => {

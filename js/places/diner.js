@@ -1,6 +1,6 @@
 import { rotateLocal } from './mall.js';
 import { getShopSignTexture } from './town-center.js';
-import { PARK_BAY_D, PARK_BAY_W, addRoofStringLights, createTrashBinAt, houseWindows, markBay, sidewalkMat, storeAsphaltMat, storeLineMat, streetPostMat, warmWindowMat, wheelStopMat } from './town-kit.js';
+import { PARK_BAY_D, PARK_BAY_W, addRoofStringLights, nightLampHalos, createTrashBinAt, houseWindows, markBay, sidewalkMat, storeAsphaltMat, storeLineMat, streetPostMat, warmWindowMat, wheelStopMat } from './town-kit.js';
 
 // Fastfood-diner langs de strandboulevard en de koffiestop.
 import * as THREE from 'three';
@@ -10,7 +10,7 @@ import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible } from '../physics/demolition.js';
 import { tagMap } from '../core/map-tags.js';
 import { fitText, signTexture } from '../core/sign-text.js';
-import { logoSignTexture } from '../core/logos.js';
+import { logoSignTexture } from '../core/logos.js';
 import { declareScale } from '../core/scale.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
@@ -565,6 +565,8 @@ export function createBurgerRestaurant__build() {
 
 // PINE COFFEE A1: een drive-thru van zwart gebrand hout met een glazen hoek, onder een plat dak met een dikke
 // groene rand dat ver over het loket uitsteekt (vrije hoogte 4,55 m) op twee stalen staanders.
+const spotBeamMat = new THREE.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
+const spotPoolMat = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 export const COFFEE_ROOF_REACH = 4.4; // hoe ver het dak voorbij de loketgevel steekt
 export function createCoffeeKiosk__build() {
   const g = new THREE.Group();
@@ -582,9 +584,10 @@ export function createCoffeeKiosk__build() {
   addBattens(g, darkLine, { dir: 'z', from: -zf, to: zf, y0: 0, y1: h, at: xr });
   addBattens(g, darkLine, { dir: 'z', from: -zf, to: -0.4, y0: 0, y1: h, at: -xr, side: -1 });
   // glazen hoek linksvoor (voorgevel en linker zijgevel) met de deur
-  glassPane(g, 2.3, 2.6, -2.3, 1.6, zf + 0.04);
-  glassPane(g, 1.1, 2.5, -0.55, 1.25, zf + 0.04);
-  glassPane(g, 2.8, 2.6, -xr - 0.04, 1.6, 1.4, -Math.PI / 2);
+  // ramen en deur even hoog (bovenkant 2,5 m, zoals de deur), met een gesloten stuk gevel tussen raam en deur
+  glassPane(g, 2.0, 2.2, -2.45, 1.4, zf + 0.04);
+  glassPane(g, 1.1, 2.5, -0.35, 1.25, zf + 0.04);
+  glassPane(g, 2.8, 2.2, -xr - 0.04, 1.4, 1.4, -Math.PI / 2);
   // drive-thru loket in de rechter zijgevel
   glassPane(g, 1.6, 1.1, xr + 0.04, 1.6, -0.6, Math.PI / 2);
   // rond logo op de donkere gevel
@@ -616,12 +619,28 @@ export function createCoffeeKiosk__build() {
     post.position.set(x1 - 0.35, (h + 0.55) * 0.5, pz);
     g.add(post);
   });
-  // inbouwlampjes onder het overstek boven de drive-thru; gaan 's avonds aan met de ramen
+  // inbouwspots onder het overstek boven de drive-thru: donkere ring met een lamp; 's avonds aan met de ramen,
+  // met een lichtbundel die zo breed begint als de lamp en een lichtvlek op de baan (licht komt uit de bron)
+  const spotY = h + 0.54;
   [z0 + 1.2, (z0 + z1) * 0.5, z1 - 1.2].forEach((lz) => {
+    const lx = xr + COFFEE_ROOF_REACH * 0.5;
+    const ring = createOutlinedMesh(new THREE.CylinderGeometry(0.3, 0.3, 0.06, 16), steel, 0.012, false);
+    ring.position.set(lx, spotY - 0.02, lz);
+    g.add(ring);
     const lamp = addFrameOutline(new THREE.Mesh(new THREE.CircleGeometry(0.22, 12), warmWindowMat));
     lamp.rotation.x = Math.PI / 2;
-    lamp.position.set(xr + COFFEE_ROOF_REACH * 0.5, h + 0.54, lz);
+    lamp.position.set(lx, spotY - 0.055, lz);
     g.add(lamp);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 1.25, spotY - 0.1, 16, 1, true), spotBeamMat);
+    beam.position.set(lx, (spotY - 0.06) * 0.5 + 0.02, lz);
+    beam.visible = false;
+    g.add(beam);
+    nightLampHalos.push(beam);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(1.35, 20).rotateX(-Math.PI / 2), spotPoolMat);
+    pool.position.set(lx, 0.06, lz);
+    pool.visible = false;
+    g.add(pool);
+    nightLampHalos.push(pool);
   });
   g.userData.roofPosts = [[x1 - 0.35, z0 + 0.3], [x1 - 0.35, z1 - 0.3]];
   return g;
@@ -765,18 +784,13 @@ export function buildCoffeeStop() {
 
   const lane = toWorld(-2 + 3.5 + COFFEE_ROOF_REACH * 0.5, -4);
   const laneGlow = new THREE.PointLight(0xffd89a, 0, 14, 1.8);
-  laneGlow.position.set(lane.x, surfaceY + 4.2, lane.z);
+  laneGlow.position.set(lane.x, surfaceY + 1.6, lane.z); // laag boven de baan: verlicht de baan, niet de onderkant van het dak
   scene.add(laneGlow);
   dinerNightLights.push(laneGlow);
-  const p = toWorld(-2, 0);
-  const glow = new THREE.PointLight(0x7fe0a0, 0, 26, 1.6);
-  glow.position.set(p.x, surfaceY + 4.5, p.z);
-  scene.add(glow);
-  dinerNightLights.push(glow);
 }
 buildCoffeeStop();
 
 // =========================================================
 // Kaart: gebouwen krijgen hun soort mee (zie map-tags.js)
 export function createBurgerRestaurant(...args) { return declareScale(tagMap(createBurgerRestaurant__build(...args), 'shop'), { kind: 'work', door: 2.5, doorW: 1.2, etalage: 2.4 }); }
-export function createCoffeeKiosk(...args) { return declareScale(tagMap(createCoffeeKiosk__build(...args), 'shop'), { kind: 'work', door: 2.5, doorW: 1.1, etalage: 2.6 }); }
+export function createCoffeeKiosk(...args) { return declareScale(tagMap(createCoffeeKiosk__build(...args), 'shop'), { kind: 'work', door: 2.5, doorW: 1.1, etalage: 2.2 }); }

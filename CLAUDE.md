@@ -160,7 +160,7 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   koeien vooraan langs de oprit. **Gebouwen verspreid** (geen groot vlak plein): in groepjes op een eigen erfje van
   grind, verbonden door vloeiende paden (geen knikken); een zijpad loopt eerst een stuk mee met het hoofdpad en
   buigt er dan geleidelijk vanaf (geen rondje op een splitsing); een pad loopt door tot op het erf; het pad loopt tot aan de
-  voordeur; de oprit van de weg stopt vlak na de weg en gaat over in het eigen pad. Het woonhuis apart. **Het land glooit** zoals het van nature doet (iets
+  voordeur; de oprit van de weg stopt vlak na de weg en gaat over in het eigen pad; het hoofdpad tot bij de schuren is even breed als de oprit (5,0 m, woonhuismaat), zodat ze naadloos aansluiten; aftakkingen zijn smaller (geen brede rechthoek bij de weg; een pad dat onderweg smaller wordt is afgewezen). Het woonhuis apart. **Het land glooit** zoals het van nature doet (iets
   afgezwakt), akkers volgen het terrein; alleen de erfjes zijn vlak. Voorin loopt het land op naar de weg ernaast, op de hoogte van de weg op die plek (geen steile berm met zaagtanden).
   Alles past binnen het terrein van de boerderij. Paden, erven en akkers liggen altijd
   zichtbaar op het terrein (`getTerrainCoverHeight`, punten om de meter).
@@ -182,7 +182,8 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   bankjes, houtstapels, bloemenvaten, kano's, melkbussen, etensbel, waslijn of schommel).
   Rond elk woonhuis 13 m geen bos (`nearHomeLot`).
 - **Waterlelies** (`world/lilies.js`): groepjes langs de oevers van het meer bij het dorp, Moose Lake, Fox Lake en de
-  vijver in de vallei, in het ondiepe water (niet bij de steiger, het eilandje of een weg).
+  vijver in de vallei, in het ondiepe water (niet bij de steiger, het eilandje of een weg). Bladeren 0,5-0,8 m doorsnee
+  (iets groter dan echt, niet groter), 12-20 per groepje, met een inktrand als lijn.
 - **Lobster Shack** (`places/north-pier.js`, gekozen ontwerp VA; vervangt het viskraampje): een plek om naartoe te
   gaan, een visje te halen en uit te waaien. Aan de kustweg een grindplein met zes parkeervakken en een rode shack
   (planken met latten, puntgevel naar de weg met het bord LOBSTER SHACK, loket met blauw-witte luifel en vis op ijs,
@@ -196,7 +197,7 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   met klimplanten en lichtslingers, lange houten picknicktafels; drive-thru om het gebouw heen. Geen reuzenburger op
   het dak meer. **Pine Coffee** is een drive-thru van zwart gebrand hout met een glazen hoek, onder een plat dak met
   een dikke groene rand dat ver over het loket steekt (vrije hoogte 4,5 m), de naam op de dakrand en het ronde logo
-  op de gevel; geen pijlen op de drive-thru-baan; links een houten terras met groene parasols en plantenbakken over de volle breedte, inbouwlampjes onder het overstek.
+  op de gevel; geen pijlen op de drive-thru-baan; links een houten terras met groene parasols en plantenbakken over de volle breedte, inbouwspots onder het overstek (donkere ring; 's avonds een lichtbundel die zo breed begint als de lamp en een lichtvlek op de baan); raam en deur even hoog met een stuk gevel ertussen.
   Beide hebben een menubord bij de drive-thru in hun eigen kleur met getekende plaatjes van eten (geen tekst), Pine
   Burger ook posters achter het glas. Borden aan de weg op de oude hoogte (goed zichtbaar), rand minstens 1,5 m van
   het asfalt: Pine Burger een rood logobord van 4,6 x 2,3 m (niet breder) op één donkere stalen paal, Pine Coffee het
@@ -336,7 +337,7 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 ## Inritten
 
 - **Vaste breedtes, geen uitzonderingen** (`drivewayHalfWidth` in `world/water-lots.js`): 5,0 m woonhuizen,
-  blokhutten en de villa; 6,8 m alle publieke bestemmingen en boerderijen; 8,8 m alleen mall en zagerij.
+  blokhutten, de villa en boerderijen (ook een woonhuis); 6,8 m alle publieke bestemmingen; 8,8 m alleen mall en zagerij.
 - **Vrij van objecten**: de inrit komt uit op het plein/erf zonder iets te raken; verschuif zo nodig met
   `drivewayLX` en verplaats spullen.
 - **Naadloos**: monding tussen berm en asfalt, nooit gras erdoor, symmetrische trechter; grindopritten in de kleur
@@ -351,7 +352,7 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 - **Minigames** zijn herkenbaar aan een zwevende lichtgroene 3D-pijl boven het voertuig waarin je overstapt, die rustig op en neer
   beweegt ("hier staat iets", niet draaien; `vehicles/minigame-markers.js`): de raceauto bij het motel, de tractor op Pinewood Farm en de bezorgscooter bij
   Pine Burger. **Race** (Pinewood Loop): raceauto in een vak bij het North Beach Motel, start en finish op de kustweg
-  bij het motel, 40 m vóór de inrit en ruim van een kruising (~90 m). **Bezorgen** (`vehicles/delivery.js`, scooter met een bezorger erop in `vehicles/scooter.js`: eenvoudig speelgoedpoppetje, alles rond en vloeiend, rond hoofd met cartoonogen zoals de dieren en een pet): drie adressen op de stoep,
+  bij het motel, 40 m vóór de inrit en ruim van een kruising (~90 m). **Bezorgen** (`vehicles/delivery.js`, scooter met een bezorger erop in `vehicles/scooter.js`: eenvoudig speelgoedpoppetje, alles rond en vloeiend, rond hoofd met cartoonogen zoals de dieren en een pet; de bezorger ben jij: hij zit er alleen op als je zelf op de scooter rijdt): drie adressen op de stoep,
   verspreid over Downtown (minstens 55 m uit elkaar); de tijd is de kortste route over het wegennet (beste
   volgorde) op normaal tempo (afremmen voor bochten, even stoppen per adres) plus 10% marge. De route naar het
   volgende adres ligt als lichtgroene pijlenstrook op de weg (opnieuw berekend als je ervan af rijdt); elk adres

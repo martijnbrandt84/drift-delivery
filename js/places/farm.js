@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, createMergedToonProp, outlineMat, addOutline, addFrameOutline } from '../core/scene-setup.js';
-import { ruralLots } from '../world/water-lots.js';
+import { ruralLots, drivewayHalfWidth } from '../world/water-lots.js';
+import { lilyRimMat } from '../world/lilies.js';
+// hoofdpad van de weg tot bij de schuren: even breed als de oprit (woonhuismaat, 5,0 m), zodat ze naadloos aansluiten; aftakkingen smaller
+const FARM_ENTRY_LANE = drivewayHalfWidth('farm') * 2;
 import { hardColliders, registerDestructible } from '../physics/demolition.js';
 import { getTerrainHeight, getTerrainCoverHeight } from '../world/terrain.js';
 import { drapePolygon, drapeLane } from '../world/ground-layers.js';
@@ -893,7 +896,7 @@ const FARM_LAYOUTS = {
     gravel: [[[-14, -19], [4, -21], [9, -38], [-14, -39.5]], [[8, -14], [21, -14], [21, -4], [10, -4]]],
     // paden (vloeiend, Catmull-Rom): het hoofdpad sluit aan op de oprit bij de weg; splitsingen met een rond grindvlak
     // zijpaden lopen eerst een stuk mee met het hoofdpad en buigen er dan geleidelijk vanaf (geen rondje, geen knik)
-    lanes: [[[[0, 37], [0, 20], [0, 3], [-3, -6], [-5, -13], [-6, -20]], 5.2],
+    lanes: [[[[0, 37], [0, 20], [0, 3], [-3, -6], [-5, -13], [-6, -20]], FARM_ENTRY_LANE],
       [[[0, 11], [0, 6], [3, 0.5], [8, -4.5], [12, -8.5], [13, -13.5]], 4.0],
       [[[0, 12], [0, 7], [4, 3.2], [11, 2.3], [19, 1.9], [26, 1.2], [32.2, 0.4]], 3.2]], // tot aan het trapje van de veranda
     picket: [],
@@ -923,7 +926,7 @@ const FARM_LAYOUTS = {
     stand: null,
     wagon: null,
     gravel: [[[-6, -2], [22, -3], [25, -17], [-4, -17]], [[30, -30], [39, -30], [39, -20], [30, -20]]],
-    lanes: [[[[0, 45], [0, 25], [0, 8], [3, 1], [6, -3], [8, -8]], 5.2], // tot ver op het erf (geen hoekje open)
+    lanes: [[[[0, 45], [0, 25], [0, 8], [3, 1], [6, -3], [8, -8]], FARM_ENTRY_LANE], // tot ver op het erf (geen hoekje open)
       [[[0, 16], [0, 11], [-4, 6.5], [-11, 3.4], [-19, 1.8], [-23.8, 0.6]], 3.2]], // tot aan het trapje van het portiek
     picket: [],
     noDriveFence: [-1, 1], // de weiden grenzen zelf aan de oprit
@@ -1302,7 +1305,9 @@ function buildFarm(farmLot) {
       const lx = px + Math.cos(a) * rx * d;
       const lz = pz - Math.sin(a) * rz * d;
       const pad = new THREE.Mesh(new THREE.CircleGeometry(0.34 + (k % 2) * 0.08, 12, 0.4, Math.PI * 1.75).rotateX(-Math.PI / 2), lilyMat);
-      place(pad, lx, lz, a, y + 0.07); // lijn-audit: plat blad op het water
+      place(pad, lx, lz, a, y + 0.07); // plat blad op het water; de inktrand eronder is de lijn
+      const rim = new THREE.Mesh(new THREE.CircleGeometry(0.38 + (k % 2) * 0.08, 12, 0.4, Math.PI * 1.75).rotateX(-Math.PI / 2), lilyRimMat);
+      place(rim, lx, lz, a, y + 0.04);
       if (k % 3 === 0) {
         const fl = createOutlinedMesh(new THREE.SphereGeometry(0.12, 8, 6).scale(1, 0.7, 1), lilyFlowerMat, 0.008, false);
         place(fl, lx + 0.05, lz, 0, y + 0.13);
@@ -1394,6 +1399,7 @@ function buildFarm(farmLot) {
     const leafMat = registerSeasonalMat(0x4f8a3c, 0xe4ecf4);
     const leafGeo = new THREE.SphereGeometry(0.45, 7, 5);
     leafGeo.scale(1.3, 0.35, 1.0);
+    const leafBaked = createMergedToonProp([{ geo: leafGeo, matrix: new THREE.Matrix4() }], leafMat, 0.02, false, 'outline');
     const leaves = [];
     for (let rz = pz0 + 1.0; rz <= pz1 - 0.8; rz += 2.1) {
       pumpkinRows.push([px0, px1, rz]);
@@ -1408,7 +1414,8 @@ function buildFarm(farmLot) {
         leaves.push(m);
       }
     }
-    addInstanced(leafGeo, leafMat, leaves);
+    addInstanced(leafBaked.mergedMain, leafMat, leaves);
+    addInstanced(leafBaked.mergedOut, outlineMat, leaves);
   }
   // Hooiwagen langs de oprit met pompoenen erop (pompoenen alleen in de herfst, via autumn.js)
   const pumpkinExtras = [];

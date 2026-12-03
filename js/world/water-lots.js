@@ -267,7 +267,7 @@ export const ruralLots = [
 //  - 8,8 m  groot verkeer: mall en zagerij (vrachtwagens)
 // Een perceel kan de inrit opzij schuiven met drivewayLX (lokaal, langs de weg), bv. naar het midden van een parkeerplein.
 const DRIVEWAY_WIDE = ['store', 'sawmill'];
-const DRIVEWAY_PUBLIC = ['cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall', 'airfield', 'fair', 'farm', 'lodge'];
+const DRIVEWAY_PUBLIC = ['cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall', 'airfield', 'fair', 'lodge']; // boerderijen niet: die hebben ook een woonhuis (woonhuismaat)
 // Grindopritten krijgen de kleur van het erf/plein waar ze op uitkomen (geen naad tussen oprit en erf)
 const DRIVEWAY_COLOR = { farm: 0xb8a386, sawmill: 0xc2ab88, fair: 0xc2ab88, airfield: 0xb8b4ac, fishstall: 0xcdb894, lodge: 0xc2ab88 };
 export function drivewayHalfWidth(type) {
