@@ -303,6 +303,64 @@ export function createOutfitters__build(w = 13, d = 18) {
   return g;
 }
 
+// Achterkant van een pand: betonnen strook, roldeuren voor de bevoorrading (met stootblokken), stalen dienstdeuren
+// met een lampje en afvalcontainers (los, omver te duwen). Het pand ligt op z < back; de achtergevel kijkt naar -z.
+const serviceDoorMat = makeToonMat(0x6b7178);
+const rollupMat = makeToonMat(0xb9bdc0);
+const dumpsterMat = makeToonMat(0x3f6e4a);
+const dumpsterLidMat = makeToonMat(0x2f3638);
+const bumperMat = makeToonMat(0x2b2b2b);
+const rearLampMat = new THREE.MeshBasicMaterial({ color: 0xffe2a8 });
+const REAR_WALK = 3.4;
+function rearService(cg, toWorld, yaw, surfaceY, cx, back, w, { rollups = [], doors = [], bins = [] } = {}) {
+  const z = back - 0.02;
+  // stoep achter het pand (3,4 m, top 0,17), loopt door in die van de buren (zie buildGeneralStore)
+  const apron = createOutlinedMesh(new THREE.BoxGeometry(w, 3.2, REAR_WALK), sidewalkMat, 0.03, false, true);
+  apron.position.set(cx, 0.17 - 1.6, back - REAR_WALK / 2); // dik: aan de rivierkant loopt de oever af
+  cg.add(apron);
+  rollups.forEach((dx) => {
+    const x = cx + dx;
+    box(cg, 3.9, 4.0, 0.12, bronzeMat, x, 0.16 + 2.0, z - 0.04);
+    box(cg, 3.5, 3.7, 0.08, rollupMat, x, 0.16 + 1.85, z - 0.12);
+    const ribs = [];
+    for (let y = 0.5; y < 3.6; y += 0.42) ribs.push(new THREE.BoxGeometry(3.5, 0.05, 0.04).translate(x, 0.16 + y, z - 0.18));
+    cg.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(ribs), serviceDoorMat));
+    [-1.55, 1.55].forEach((bx) => box(cg, 0.3, 0.5, 0.25, bumperMat, x + bx, 0.6, z - 0.2, 0.01));
+    box(cg, 0.3, 0.2, 0.25, trimWhiteMat, x, 0.16 + 4.35, z - 0.12, 0.01);
+  });
+  doors.forEach((dx) => {
+    const x = cx + dx;
+    box(cg, 1.2, 2.45, 0.1, bronzeMat, x, 0.16 + 1.22, z - 0.03);
+    box(cg, 1.0, 2.3, 0.06, serviceDoorMat, x, 0.16 + 1.15, z - 0.1);
+    box(cg, 0.4, 0.06, 0.06, bumperMat, x + 0.3, 0.16 + 1.05, z - 0.15, 0.005);
+    box(cg, 0.24, 0.24, 0.16, trimWhiteMat, x, 0.16 + 2.75, z - 0.1, 0.01);
+    box(cg, 0.14, 0.1, 0.04, rearLampMat, x, 0.16 + 2.68, z - 0.19);
+  });
+  bins.forEach((dx, i) => {
+    const lx = cx + dx;
+    const lz = back - 1.6;
+    const bin = new THREE.Group();
+    const body = createOutlinedMesh(new THREE.BoxGeometry(1.9, 1.15, 1.15), dumpsterMat, 0.02, false);
+    body.position.y = 0.2 + 0.58;
+    bin.add(body);
+    const lid = createOutlinedMesh(new THREE.BoxGeometry(1.95, 0.08, 1.25), dumpsterLidMat, 0.012, false);
+    lid.position.set(0, 1.4, 0.05);
+    lid.rotation.x = 0.12;
+    bin.add(lid);
+    [-0.75, 0.75].forEach((wx) => [-0.4, 0.4].forEach((wz) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 8), bumperMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(wx, 0.1, wz);
+      bin.add(wheel);
+    }));
+    const wp = toWorld(lx, lz);
+    bin.position.set(wp.x, surfaceY + 0.16, wp.z);
+    bin.rotation.y = yaw + Math.PI + (i % 2 ? 0.06 : -0.05);
+    scene.add(bin);
+    registerDestructible(bin, wp.x, surfaceY + 0.16, wp.z, 1.0, 'small', 40, 'Dumpster');
+  });
+}
+
 export function buildGeneralStore() {
   const lot = ruralLots.find((l) => l.type === 'store');
   if (!lot) return;
@@ -331,12 +389,13 @@ export function buildGeneralStore() {
   // parkeerterrein tot 19,9 en een groene strook met de zuil tot aan de weg.
   const X0 = -28, X1 = 41.3, FRONT = -12, WALK = -9.6, PZ1 = 19.9;
   const BUILDINGS = [
-    { make: createMarket, x0: -28, x1: -9, d: 26 },
-    { make: createMallCenter, x0: -9, x1: 13, d: 24 },
-    { make: createShopRow, x0: 13, x1: 27, d: 14 },
-    { make: createOutfitters, x0: 27, x1: 40, d: 18 }
+    // rear: laaddeuren (roldeuren), dienstdeuren en containers, x ten opzichte van het midden van het pand
+    { make: createMarket, x0: -28, x1: -9, d: 26, rear: { rollups: [-5.5, -1.3], doors: [3.6], bins: [6.0, 7.8] } },
+    { make: createMallCenter, x0: -9, x1: 13, d: 24, rear: { rollups: [], doors: [-6.5, 6.5], bins: [-8.6, 8.6] } },
+    { make: createShopRow, x0: 13, x1: 27, d: 14, rear: { rollups: [], doors: [-1.6, 5.4], bins: [-3.4, 3.6] } },
+    { make: createOutfitters, x0: 27, x1: 40, d: 18, rear: { rollups: [-2.6], doors: [3.2], bins: [4.9] } }
   ];
-  BUILDINGS.forEach(({ make, x0, x1, d }) => {
+  BUILDINGS.forEach(({ make, x0, x1, d, rear }) => {
     const b = make(x1 - x0, d);
     b.position.set((x0 + x1) / 2, 0.16, FRONT);
     cg.add(b);
@@ -344,7 +403,28 @@ export function buildGeneralStore() {
     plinth.position.set((x0 + x1) / 2, -slabH / 2 + 0.16, FRONT - d / 2);
     cg.add(plinth);
     collideRect(x0, x1, FRONT - d, FRONT);
+    rearService(cg, toWorld, yaw, surfaceY, (x0 + x1) / 2, FRONT - d, x1 - x0, rear);
   });
+
+  // Stoep achter en naast de winkels: de stroken achter de panden lopen in elkaar over (langs de zijgevel van het
+  // diepere pand) en rechts langs de zijgevel van Outfitters naar de stoep aan de voorkant (een pad, geen weg); links
+  // niet: daar loopt de oever van de rivier vlak achter de supermarkt af
+  const SIDE_WALK = 1.8;
+  const walkSlab = (x0, x1, z0, z1) => {
+    const s = createOutlinedMesh(new THREE.BoxGeometry(x1 - x0, 3.2, z1 - z0), sidewalkMat, 0.03, false, true);
+    s.position.set((x0 + x1) / 2, 0.17 - 1.6, (z0 + z1) / 2);
+    cg.add(s);
+  };
+  for (let i = 0; i + 1 < BUILDINGS.length; i++) {
+    const a = BUILDINGS[i], b = BUILDINGS[i + 1];
+    const deep = a.d >= b.d ? a : b, shallow = deep === a ? b : a;
+    const zTop = FRONT - shallow.d - REAR_WALK, zBot = FRONT - deep.d - REAR_WALK;
+    if (zTop - zBot < 0.05) continue;
+    if (deep === a) walkSlab(a.x1, a.x1 + SIDE_WALK, zBot, zTop + 0.01);
+    else walkSlab(b.x0 - SIDE_WALK, b.x0, zBot, zTop + 0.01);
+  }
+  { const last = BUILDINGS[BUILDINGS.length - 1];
+    walkSlab(last.x1, last.x1 + SIDE_WALK, FRONT - last.d - REAR_WALK, FRONT); }
 
   // Ondergrond: asfalt, stoep langs de gevels
   const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(X1 - X0, slabH, PZ1 - WALK), storeAsphaltMat), 'paved');
@@ -401,20 +481,15 @@ export function buildGeneralStore() {
       const grass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, 0.06, b - a - 0.24), islandMat);
       grass.position.set(px + w / 2, 0.28, (a + b) / 2);
       cg.add(grass);
-      const spots = end === 0 ? [px + 2.3, px + w - 2.3] : [px + 2.3];
-      spots.forEach((tx) => {
+      [px + 2.3, px + w - 2.3].forEach((tx) => {
         const wp = toWorld(tx, (a + b) / 2);
         const tree = createParkTree();
         tree.position.set(wp.x, surfaceY + 0.3, wp.z);
-        tree.scale.setScalar(end === 0 ? 1.0 : 0.9);
+        tree.scale.setScalar(end === 0 ? 1.0 : 0.85);
         scene.add(tree);
         registerDestructible(tree, wp.x, surfaceY + 0.3, wp.z, 0.7, 'tree', 15, 'Parking lot tree');
         markLastPlanted();
       });
-      if (end === 1) {
-        const wp = toWorld(px + w - 2.3, (a + b) / 2);
-        createSmashableStreetLampAt(wp.x, surfaceY + 0.3, wp.z);
-      }
     });
   });
   // karrenstallingen in een vak aan het eind van een rij
@@ -449,12 +524,28 @@ export function buildGeneralStore() {
     const hedgeMat = registerSeasonalMat(0x3f6e3c, 0xe8eff4);
     const DL = (lot.drivewayLX ?? 0) - 4.4;
     const DR = (lot.drivewayLX ?? 0) + 4.4;
-    const HZ = PZ1 + 0.5;
-    const runs = [[X0 - 0.5, WALK, X0 - 0.5, HZ], [X1 + 0.5, WALK, X1 + 0.5, HZ], [X0 - 0.5, HZ, DL, HZ], [DR, HZ, X1 + 0.5, HZ]];
+    // de haag staat binnen de rechthoek van winkels en parkeerterrein (op het asfalt langs de rand); de rijbanen
+    // langs de randen blijven ~5,7 m breed
+    const HZ = PZ1 - 0.4, HL = X0 + 0.4, HR = X1 - 0.4;
+    const runs = [[HL, WALK, HL, HZ], [HR, WALK, HR, HZ], [HL, HZ, DL, HZ], [DR, HZ, HR, HZ]];
     runs.forEach(([x0, z0, x1, z1]) => createHedgeRun({
       toWorld, yaw, x0, z0, x1, z1, height: 0.6, thick: 0.8, mat: hedgeMat,
-      baseY: (x, z) => Math.max(surfaceY - 0.2, getTerrainHeight(x, z))
+      baseY: () => surfaceY
     }));
+  }
+
+  // Parkeerlampen langs de randen van het parkeerterrein (net buiten de haag), niet in het midden
+  {
+    const HZ = PZ1 + 0.9;
+    const edgeLamps = [
+      [X0 - 0.9, -6.0], [X0 - 0.9, 4.5], [X0 - 0.9, 15.0],
+      [X1 + 0.9, -6.0], [X1 + 0.9, 4.5], [X1 + 0.9, 15.0],
+      [-20.0, HZ], [-8.5, HZ], [20.0, HZ], [32.0, HZ]
+    ];
+    edgeLamps.forEach(([lx, lz]) => {
+      const wp = toWorld(lx, lz);
+      createSmashableStreetLampAt(wp.x, Math.max(surfaceY, getTerrainHeight(wp.x, wp.z)), wp.z);
+    });
   }
 
   // Stoep: lantaarns tussen de entrees, bankjes, prullenbakken, siergras bij de mall, groente voor de supermarkt

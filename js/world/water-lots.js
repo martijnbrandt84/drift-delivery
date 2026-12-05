@@ -155,6 +155,22 @@ export const ruralLots = [
     flatElevOffset: -0.1,
     flatBox: { minLX: -13, maxLX: 12, minLZ: -11, maxLZ: 11, blend: 12 }
   },
+  // Tweede PINE COFFEE aan de Pine River Road (op weg naar het motel), aan de bosrand tegenover de rivier: zelfde
+  // kiosk en huisstijl, eigen indeling (variant 'river', places/diner.js)
+  {
+    netSamples: outerRoadDefs.find((d) => d.id === 'pine_river_road').samples,
+    near: [-26, -160],
+    outward: true,
+    dist: 17.0,
+    type: 'coffee',
+    variant: 'river',
+    name: 'PINE COFFEE',
+    yawOff: 0,
+    drivewayStopShort: 7.4,
+    drivewayLX: 3.6,
+    flatElevOffset: -0.1,
+    flatBox: { minLX: -18, maxLX: 12, minLZ: -11, maxLZ: 11, blend: 12 }
+  },
 
   // Klein vliegveld met startbaan naar het westen, aan de zuidelijke verbindingsweg
   {

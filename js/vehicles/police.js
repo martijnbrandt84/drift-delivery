@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat, setAlignedTransform, addFrameOutline, addOutline } from '../core/scene-setup.js';
+import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, setAlignedTransform, addFrameOutline, addOutline } from '../core/scene-setup.js';
 import {
   valleyCurve, getValleyBaseElev, getValleyBridgeAtU, lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU,
   ringCurve, getRingBaseElev, getRingBridgeAtU
@@ -186,6 +186,16 @@ function buildStation() {
   const SX = 17.55, SW = 7.9, SZ = -8.5, SD = 9, SH = 5.6;
   texturedBlock(station, 'brick', BLOCK, SW, SH, SD, SX, Y0, SZ, ['front', 'right', 'back']);
   box(station, SW + 0.3, 0.4, SD + 0.3, makeToonMat(0x6d655d), SX, Y0 + SH + 0.2, SZ);
+  // platte daken: donkere dakbedekking binnen de stenen dakrand, in de winter wit (sneeuw)
+  {
+    const roofTopMat = registerSeasonalMat(0x4d4f52, 0xf2f6fb);
+    [[OW + 0.4, OD + 0.4, OX, OZ, Y0 + 7.4 + 0.5], [PW + 0.4, PZ1 - PZ0 + 0.4, PX, (PZ0 + PZ1) / 2, Y0 + PH + 0.4],
+      [CW + 0.3, CD + 0.3, CX, CZ, Y0 + CH + 0.4], [SW + 0.3, SD + 0.3, SX, SZ, Y0 + SH + 0.4]].forEach(([w, d, x, z, y]) => {
+      const top = new THREE.Mesh(new THREE.BoxGeometry(w - 0.5, 0.04, d - 0.5), roofTopMat);
+      top.position.set(x, y + 0.02, z);
+      station.add(top);
+    });
+  }
   const sz = SZ + SD / 2;
   box(station, 4.6, 3.85, 0.12, makeToonMat(0x6d655d), SX, Y0 + 1.9, sz + 0.02, 0.015);
   box(station, 4.2, 3.6, 0.1, makeToonMat(0xa7adb3), SX, Y0 + 1.8, sz + 0.08, 0.015);

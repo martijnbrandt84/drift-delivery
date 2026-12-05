@@ -691,12 +691,11 @@ branchRoads.forEach((road) => {
 });
 
 // Groen rond Pine Coffee: het kioskje ligt aan de rand van het bos, met een luchtige bosrand achter en opzij
-{
-  const lot = ruralLots.find((l) => l.type === 'coffee');
-  if (lot) {
+ruralLots.filter((l) => l.type === 'coffee').forEach((lot, i) => {
+  {
     const c0 = { x: lot.x + -14 * Math.sin(lot.yaw), z: lot.z - 14 * Math.cos(lot.yaw) };
     plantForestPatch({
-      cx: c0.x, cz: c0.z, r: 50, seed: 17, coverage: 0.72, coreGap: 2.8, edgeGap: 3.6,
+      cx: c0.x, cz: c0.z, r: 50, seed: 17 + i * 31, coverage: 0.72, coreGap: 2.8, edgeGap: 3.6,
       blocked: (x, z) => {
         if (lotBoxDist(lot, x, z, lot.flatBox) < edgeWobble(x, z, 0.8)) return true;
         const [lx, lz] = lotLocal(lot, x, z);
@@ -705,6 +704,24 @@ branchRoads.forEach((road) => {
       },
       edgeDist: (x, z) => lotBoxDist(lot, x, z),
       edgeWidth: 3
+    });
+  }
+});
+
+// Grasstrook tussen de weg en het parkeerterrein van de mall: losse bomen en struiken in groepjes (geen rij langs de
+// weg), buiten de haag en de lantaarns, vrij van de zuil en de inrit (plantForestPatch houdt de weg zelf vrij)
+{
+  const lot = ruralLots.find((l) => l.type === 'store');
+  if (lot) {
+    const c = Math.cos(lot.yaw), sn = Math.sin(lot.yaw);
+    const cx = lot.x + 6 * c + 25 * sn, cz = lot.z - 6 * sn + 25 * c;
+    plantForestPatch({
+      cx, cz, r: 50, seed: 53, coverage: 0.62, coreGap: 3.6, edgeGap: 5.0, pineShare: 0.45, minCharacter: 0.75,
+      blocked: (x, z) => {
+        const [lx, lz] = lotLocal(lot, x, z);
+        if (lz < 22.6 + edgeWobble(x, z, 0, 1.2) || lx < -31 || lx > 44.5) return true;
+        return Math.hypot(lx + 1.4, lz - 23.8) < 4.2; // de zuil blijft vrij te zien
+      }
     });
   }
 }

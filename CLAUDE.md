@@ -202,6 +202,10 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   het dak meer. **Pine Coffee** is een drive-thru van zwart gebrand hout met een glazen hoek, onder een plat dak met
   een dikke groene rand dat ver over het loket steekt (vrije hoogte 4,5 m), de naam op de dakrand en het ronde logo
   op de gevel; geen pijlen op de drive-thru-baan; links een houten terras met groene parasols en plantenbakken over de volle breedte, inbouwspots onder het overstek (donkere ring; 's avonds een lichtbundel die zo breed begint als de lamp en een lichtvlek op de baan); raam en deur even hoog met een stuk gevel ertussen.
+  Er zijn **twee Pine Coffees**: de eerste aan de Prairie Road bij Moose Lake (zwart gebrand hout), de tweede aan de Pine
+  River Road op weg naar het motel, aan de bosrand tegenover de rivier: dezelfde kiosk in de huisstijl (zwart hout,
+  groene rand), maar een eigen indeling (variant `river`): het terras aan de voorkant naar de weg met plantenbakken
+  langs de wegkant, de parkeervakken links op het plein met de neus naar het bos.
   Beide hebben een menubord bij de drive-thru in hun eigen kleur met getekende plaatjes van eten (geen tekst), Pine
   Burger ook posters achter het glas. Borden aan de weg op de oude hoogte (goed zichtbaar), rand minstens 1,5 m van
   het asfalt: Pine Burger een rood logobord van 4,6 x 2,3 m (niet breder) op één donkere stalen paal, Pine Coffee het
@@ -260,10 +264,13 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 - **Pinewood Garden Center** (`places/garden-center.js`, gekozen U1): een echt tuincentrum, dichter bij de weg. Een
   venlo-kas (rij glazen zadeldakjes, aluminium stijlen, open luchtramen) op een veldstenen voet, in het midden een
   entreepaviljoen van ceder op veldsteen met een donkere luifel met spots en PINEWOOD GARDEN CENTER op de gevel;
-  rechts café THE POTTING SHED als glazen kop (zonder dakruiter) met ervoor een terras met parasols en bakken siergras;
+  rechts café THE POTTING SHED als glazen kop (zonder dakruiter; binnen een houten vloer, toonbank met
+  espressomachine en vitrine, schappenwand, tafeltjes, groene hanglampen en veel planten) met ervoor een terras met parasols en bakken siergras;
   links een schaduwhal (palen met donker schaduwdoek) boven de buitenplantjes. Geen lichtslinger (afgewezen). De
   parkeerrijen, de boomkwekerij TREE NURSERY, het seizoensplein (pompoenen, kerstmarkt), de wegwijzer en het bos naar
-  Pinewood Farm blijven.
+  Pinewood Farm blijven. Kwekerij, parkeerplaats en seizoensplein vullen samen de rechthoek van het terrein (één
+  voorrand; het seizoensplein houdt rechts op in lijn met het caféterras); geen bloembakken aan de weg; het bord aan de weg staat op een veldstenen voet; het bos komt tot dicht
+  op de randen.
 - **Pinewood Mall** (`places/mall.js`, gekozen X3 met de indeling uit de laatste pitch): van links naar rechts de
   supermarkt PINEWOOD MARKET (19 m), de overdekte mall (22 m, stenen entreepaviljoen met glazen pui, bronzen luifel met
   PINEWOOD MALL, lichtstraat; blijft zoals hij is), twee winkeltjes BAKERY en DINER onder een galerij op cederpalen
@@ -274,8 +281,14 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   bomen aan de uiteinden, achter de vakken een rijbaan waar de inrit (8,8 m, op het rijpad voor de mall) op uitkomt,
   links een gewone rijbaan langs de rand; karrenstallingen in een vak. **Geen** pijlen, zebrapaden, groene middenstrook,
   weg achter of naast de winkels, of rij bomen langs de weg. Rondom het parkeerterrein een lage haag (open bij de inrit
-  en langs de stoep), naar de weg gras met de stenen zuil naast de inrit. Ruim afstand tot de rivier (~8 m) en de
-  zijweg (~4 m).
+  en langs de stoep), **binnen** de rechthoek van winkels en parkeerterrein (op de rand van het asfalt; de rijbanen
+  langs de rand blijven ~6 m); naar de weg gras met de stenen zuil naast de inrit en losse bomen en struiken in
+  groepjes (geen rij), de zuil blijft vrij. Ruim afstand tot de rivier (~8 m) en de
+  zijweg (~4 m). Parkeerlampen alleen langs de randen (net buiten de haag), op de eilanden bomen. De zuil is ~10 m
+  hoog met een groot logopaneel. Achterkant: een stoep achter alle panden (loopt over in die van de buren, langs de
+  zijgevel waar een pand dieper is) en rechts langs Outfitters naar de stoep aan de voorkant (links niet: daar loopt de
+  oever van de rivier vlak achter de supermarkt af); roldeuren voor de bevoorrading, dienstdeuren met lampje en
+  afvalcontainers (omver te duwen). Geen weg achter de winkels.
 - **Logo's van bedrijven**: eenvoudige vlakke vormen met inktlijn, zoals de eerste logoronde (de verfijndere
   variant met schaduwtinten en boogtekst is afgewezen). De naam staat altijd helemaal op één ondergrond: niet half
   over de rand van een vlak, niet buiten het logo en niet achter een vorm. Lichte tekst op een kleurvlak krijgt een

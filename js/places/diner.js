@@ -1,6 +1,6 @@
 import { rotateLocal } from './mall.js';
 import { getShopSignTexture } from './town-center.js';
-import { PARK_BAY_D, PARK_BAY_W, addRoofStringLights, nightLampHalos, createTrashBinAt, houseWindows, markBay, sidewalkMat, storeAsphaltMat, storeLineMat, streetPostMat, warmWindowMat, wheelStopMat } from './town-kit.js';
+import { PARK_BAY_D, PARK_BAY_W, addRoofStringLights, nightLampHalos, createTrashBinAt, houseWindows, markBay, bayMarkers, sidewalkMat, storeAsphaltMat, storeLineMat, streetPostMat, warmWindowMat, wheelStopMat } from './town-kit.js';
 
 // Fastfood-diner langs de strandboulevard en de koffiestop.
 import * as THREE from 'three';
@@ -568,21 +568,24 @@ export function createBurgerRestaurant__build() {
 const spotBeamMat = new THREE.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
 const spotPoolMat = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 export const COFFEE_ROOF_REACH = 4.4; // hoe ver het dak voorbij de loketgevel steekt
-export function createCoffeeKiosk__build() {
+// facade: 'burnt' (zwart gebrand hout, Moose Lake) of 'cedar' (warme ceder, Pine River Road)
+const COFFEE_FACADES = { burnt: [0x3b3330, 0x24201e], cedar: [0x9a6b45, 0x5e3f28] };
+export function createCoffeeKiosk__build({ facade = 'burnt' } = {}) {
   const g = new THREE.Group();
   const w = 7.0, h = 4.0, d = 6.0;
   const greenMat = makeToonMat(0x1f6b45);
-  const darkWood = makeToonMat(0x3b3330);
+  const darkWood = makeToonMat(COFFEE_FACADES[facade][0]);
+  const battenMat = makeToonMat(COFFEE_FACADES[facade][1]);
   const darkLine = makeToonMat(0x24201e);
   const steel = makeToonMat(0x2f3438);
   const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), darkWood, 0.045);
   body.position.y = h * 0.5;
   g.add(body);
   const xr = w * 0.5, zf = d * 0.5;
-  addBattens(g, darkLine, { dir: 'x', from: 0.0, to: xr, y0: 0, y1: h, at: zf });
-  addBattens(g, darkLine, { dir: 'x', from: -xr, to: xr, y0: 0, y1: h, at: -zf, side: -1 });
-  addBattens(g, darkLine, { dir: 'z', from: -zf, to: zf, y0: 0, y1: h, at: xr });
-  addBattens(g, darkLine, { dir: 'z', from: -zf, to: -0.4, y0: 0, y1: h, at: -xr, side: -1 });
+  addBattens(g, battenMat, { dir: 'x', from: 0.0, to: xr, y0: 0, y1: h, at: zf });
+  addBattens(g, battenMat, { dir: 'x', from: -xr, to: xr, y0: 0, y1: h, at: -zf, side: -1 });
+  addBattens(g, battenMat, { dir: 'z', from: -zf, to: zf, y0: 0, y1: h, at: xr });
+  addBattens(g, battenMat, { dir: 'z', from: -zf, to: -0.4, y0: 0, y1: h, at: -xr, side: -1 });
   // glazen hoek linksvoor (voorgevel en linker zijgevel) met de deur
   // ramen en deur even hoog (bovenkant 2,5 m, zoals de deur), met een gesloten stuk gevel tussen raam en deur
   glassPane(g, 2.0, 2.2, -2.45, 1.4, zf + 0.04);
@@ -669,10 +672,11 @@ export function createCoffeePylon() {
 export const dinerNightLights = [];
 buildRoadsideDiner();
 
-// PINE COFFEE: losse drive-thru koffiekiosk aan de Prairie Road bij Moose Lake
-export function buildCoffeeStop() {
-  const lot = ruralLots.find((l) => l.type === 'coffee');
-  if (!lot) return;
+// PINE COFFEE: losse drive-thru koffiekiosk aan de Prairie Road bij Moose Lake, en een tweede aan de Pine River Road
+// (variant 'river': zelfde kiosk en huisstijl, andere indeling: het terras aan de voorkant naar de weg, de
+// parkeervakken links op het plein met de neus naar het bos)
+export function buildCoffeeStop(lot) {
+  const alt = lot.variant === 'river';
   const { x: baseX, z: baseZ, yaw } = lot;
   const surfaceY = lot.roadY - 0.02;
   const g = new THREE.Group();
@@ -695,8 +699,9 @@ export function buildCoffeeStop() {
   const padDepth = padFrontLZ - padMinLZ;
   // plein x -9..7: helemaal rechts komt de inrit binnen (lx 3,6), links aan de voorkant liggen de parkeervakken
   // plein x -12..7: links het terras, helemaal rechts komt de inrit binnen (lx 3,6), voor links de parkeervakken
-  const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(19, slabH, padDepth), storeAsphaltMat), 'paved');
-  pad.position.set(-2.5, -slabH * 0.5, padMinLZ + padDepth * 0.5);
+  const padX0 = alt ? -16 : -12, padX1 = 7;
+  const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(padX1 - padX0, slabH, padDepth), storeAsphaltMat), 'paved');
+  pad.position.set((padX0 + padX1) / 2, -slabH * 0.5, padMinLZ + padDepth * 0.5);
   pad.receiveShadow = true;
   g.add(pad);
 
@@ -707,8 +712,9 @@ export function buildCoffeeStop() {
   kiosk.userData.roofPosts.forEach(([px, pz]) => collide(-2 + px, -4 + pz, 0.3));
 
   // Houten terras links van de zaak met picknicktafels onder groene parasols en een plantenbak (alles omrijdbaar)
-  const deck = createOutlinedMesh(new THREE.BoxGeometry(5.4, 0.12, 6.6), makeToonMat(0x8a5a32), 0.025, false, true);
-  deck.position.set(-9.0, 0.06, -4.0);
+  const deck = createOutlinedMesh(alt ? new THREE.BoxGeometry(9.0, 0.12, 4.4) : new THREE.BoxGeometry(5.4, 0.12, 6.6), makeToonMat(0x8a5a32), 0.025, false, true);
+  if (alt) deck.position.set(-7.5, 0.06, 5.0); // voor de kiosk, tussen de rijstrook en de weg
+  else deck.position.set(-9.0, 0.06, -4.0);
   g.add(deck);
   const woodMat = makeToonMat(0xb07a48);
   const woodDark = makeToonMat(0x7a5232);
@@ -741,9 +747,15 @@ export function buildCoffeeStop() {
     scene.add(o);
     registerDestructible(o, w.x, surfaceY + 0.12, w.z, 1.0, 'small', 8, 'Picnic table');
   };
-  [[-10.4, -5.8], [-7.6, -5.8], [-10.4, -2.4], [-7.6, -2.4]].forEach(([lx, lz]) => placeTable(lx, lz));
-  [-10.35, -7.65].forEach((lx) => placePlanter(toWorld, yaw, surfaceY, lx, -0.3, 2.68)); // volle breedte van het terras (5,4 m)
-  { const t = toWorld(-6.0, 0.6); createTrashBinAt(t.x, surfaceY, t.z); }
+  if (alt) {
+    [[-10.3, 3.9], [-7.5, 3.9], [-4.7, 3.9], [-8.9, 6.2], [-6.1, 6.2]].forEach(([lx, lz]) => placeTable(lx, lz));
+    [-10.5, -7.5, -4.5].forEach((lx) => placePlanter(toWorld, yaw, surfaceY, lx, 7.6, 2.95)); // langs de wegkant, volle breedte
+    const t = toWorld(-2.4, 2.4); createTrashBinAt(t.x, surfaceY, t.z);
+  } else {
+    [[-10.4, -5.8], [-7.6, -5.8], [-10.4, -2.4], [-7.6, -2.4]].forEach(([lx, lz]) => placeTable(lx, lz));
+    [-10.35, -7.65].forEach((lx) => placePlanter(toWorld, yaw, surfaceY, lx, -0.3, 2.68)); // volle breedte van het terras (5,4 m)
+    const t = toWorld(-6.0, 0.6); createTrashBinAt(t.x, surfaceY, t.z);
+  }
 
   // Drive-thru: groen menubord met plaatjes (koffie, muffin, shake) voor het loket (geen pijlen op de grond)
   const coffeeMenu = createDriveThruMenu(makeToonMat(0x1f6b45), ['coffee', 'muffin', 'shake']);
@@ -760,7 +772,29 @@ export function buildCoffeeStop() {
   const stripeGeo = new THREE.PlaneGeometry(0.16, PARK_BAY_D);
   const BAYS = 3;
   const BAY_X0 = -8.8;
-  for (let k = 0; k <= BAYS; k++) {
+  if (alt) {
+    // links op het plein drie vakken met de neus naar het bos (x -16..-11,4, z -7,9..-0,1), rijstrook ervoor
+    const sideStripe = new THREE.PlaneGeometry(PARK_BAY_D, 0.16);
+    const bx0 = padX0, bz0 = -7.9;
+    for (let k = 0; k <= BAYS; k++) {
+      const stripe = new THREE.Mesh(sideStripe, storeLineMat);
+      stripe.rotation.x = -Math.PI * 0.5;
+      stripe.position.set(bx0 + PARK_BAY_D * 0.5, 0.02, bz0 + k * PARK_BAY_W);
+      g.add(stripe);
+      if (k < BAYS) {
+        const cz = bz0 + (k + 0.5) * PARK_BAY_W;
+        const stop = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 1.55), wheelStopMat);
+        stop.position.set(bx0 + 0.45, 0.05, cz);
+        g.add(stop);
+        const m = new THREE.Object3D();
+        m.position.set(bx0 + PARK_BAY_D * 0.5, 0, cz);
+        m.rotation.y = -Math.PI / 2; // neus naar de stootrand (-x)
+        g.add(m);
+        bayMarkers.push(m);
+      }
+    }
+  }
+  for (let k = 0; !alt && k <= BAYS; k++) {
     const stripe = new THREE.Mesh(stripeGeo, storeLineMat);
     stripe.rotation.x = -Math.PI * 0.5;
     stripe.position.set(BAY_X0 + k * PARK_BAY_W, 0.02, BAY_Z);
@@ -775,10 +809,11 @@ export function buildCoffeeStop() {
 
   // Ronde koffiezuil aan de weg
   const coffeePylon = createCoffeePylon();
-  coffeePylon.position.set(-11, 0, roadEdgeLZ - 3.0); // links aan de weg, ver van de inrit
+  const pylonX = alt ? -14.5 : -11;
+  coffeePylon.position.set(pylonX, 0, roadEdgeLZ - 3.0); // links aan de weg, ver van de inrit
   coffeePylon.rotation.y = Math.PI * 0.5;
   g.add(coffeePylon);
-  collide(-11, roadEdgeLZ - 3.0, 0.5);
+  collide(pylonX, roadEdgeLZ - 3.0, 0.5);
 
 
 
@@ -788,7 +823,7 @@ export function buildCoffeeStop() {
   scene.add(laneGlow);
   dinerNightLights.push(laneGlow);
 }
-buildCoffeeStop();
+ruralLots.filter((l) => l.type === 'coffee').forEach(buildCoffeeStop);
 
 // =========================================================
 // Kaart: gebouwen krijgen hun soort mee (zie map-tags.js)

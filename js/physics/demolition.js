@@ -79,7 +79,7 @@ export const OBJECT_MASS = {
   'Road sign': 30, 'Pasture fence': 35, 'Flower table': 40, Bench: 45, 'Farm gate': 45, 'Flower box': 45,
   'Nursery tree': 45, 'Potted tree': 50, 'Box planter': 60, Snowman: 60, 'Picnic table': 60, Log: 90,
   'Fire hydrant': 90, 'Potting soil': 120, 'Tree stump': 120, 'Street lamp': 140, 'Ice machine': 150,
-  'Market display': 180, Wagon: 40, Canoe: 30, 'Milk can': 20, 'Apple tree': 45, 'Apple crate': 20, Ladder: 15, Telescope: 40, 'Dinner bell': 25, 'Hay bale': 220, 'Vending machine': 250
+  'Market display': 180, Wagon: 40, Canoe: 30, 'Milk can': 20, 'Apple tree': 45, 'Apple crate': 20, Ladder: 15, Telescope: 40, 'Dinner bell': 25, 'Hay bale': 220, 'Vending machine': 250, Dumpster: 300
 };
 function massFor(label, r) {
   const m = OBJECT_MASS[label];

@@ -84,7 +84,7 @@ function buildGardenCenter() {
   slab(-16, 17, -8, -3.8, paveMat);
   slab(16.5, 31.8, -7.6, -2.2, paveMat); // terras voor het café
   slab(-31, -16, -21, -4, gravelMat);
-  slab(14, 34, -1, 14, gravelMat);
+  slab(13.4, 31.8, -1.6, 14.6, gravelMat); // seizoensplein: tot de voorrand van het terrein, rechts in lijn met het caféterras
   slab(-16.5, 26.6, -22, -7.6, paveMat, null, 0.08); // sokkel onder kas en café
 
   const stoneHex = 0x9c9182;
@@ -269,20 +269,79 @@ function buildGardenCenter() {
     const door = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.5), warmWindowMat));
     door.position.set(0, 0.7 + 1.25, CD / 2 + 0.1);
     cafe.add(door);
-    const glow = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(7.6, 2.0), warmWindowMat));
-    glow.position.set(0, 1.9, CD / 2 - 0.4);
-    cafe.add(glow);
-    houseWindows.push({ mesh: glow, timer: Math.random() * 10 });
-    const counter = createOutlinedMesh(new THREE.BoxGeometry(4.0, 1.1, 0.9), woodMat, 0.025, false);
-    counter.position.set(0, 0.55, -CD / 2 + 2.0);
-    cafe.add(counter);
-    [[-2.5, 1.0], [2.5, 1.0], [-2.5, -1.8], [2.5, -1.8]].forEach(([tx, tz]) => {
-      const top = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 10), trimMat), 0.02);
-      top.position.set(tx, 0.82, tz);
-      cafe.add(top);
-      const leg = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), tableMat), 0.014);
-      leg.position.set(tx, 0.4, tz);
-      cafe.add(leg);
+    // ---- Binnen (vloer op de stenen voet, 0,7 m): houten vloer, toonbank met espressomachine en vitrine, een
+    // wand met schappen, tafeltjes met stoelen, hanglampen en veel planten (het is een tuincafé) ----
+    const F = 0.7;
+    box(cafe, CW - 0.3, 0.04, CD - 0.3, makeToonMat(0xc49a6c), 0, F + 0.02, 0, 0.005);
+    // toonbank achterin: cederen front, crème blad
+    const BZ = -CD / 2 + 2.3;
+    box(cafe, 5.0, 1.0, 0.8, cedarMat, 0, F + 0.5, BZ, 0.02);
+    box(cafe, 5.2, 0.07, 0.95, trimMat, 0, F + 1.04, BZ, 0.012);
+    box(cafe, 0.7, 0.5, 0.5, makeToonMat(0x9aa3ad), -1.4, F + 1.33, BZ - 0.1, 0.012); // espressomachine
+    box(cafe, 0.5, 0.08, 0.3, trimGreenMat, -1.4, F + 1.62, BZ - 0.1, 0.008);
+    box(cafe, 1.4, 0.45, 0.6, glassMat, 1.3, F + 1.3, BZ, 0.012); // vitrine met gebak
+    [0.85, 1.3, 1.75].forEach((x, k) => box(cafe, 0.3, 0.12, 0.3, k === 1 ? makeToonMat(0x8a5230) : makeToonMat(0xe9c98f), x, F + 1.16, BZ, 0.006));
+    // wand met schappen tegen de achtergevel: potjes, bekers en hangplantjes
+    const SZ = -CD / 2 + 0.45;
+    box(cafe, 6.0, 2.6, 0.12, cedarDarkMat, 0, F + 1.3 + 0.2, SZ - 0.1, 0.015);
+    [1.3, 2.0, 2.7].forEach((y) => {
+      box(cafe, 5.6, 0.06, 0.4, woodMat, 0, F + y, SZ + 0.12, 0.008);
+      for (let k = 0; k < 7; k++) {
+        const x = -2.4 + k * 0.8;
+        if ((k + Math.round(y * 10)) % 3 === 0) {
+          cyl(cafe, 0.16, 0.12, 0.22, 8, potMat, x, F + y + 0.14, SZ + 0.12, 0.008);
+          const leaf = createOutlinedMesh(new THREE.SphereGeometry(0.22, 7, 5), plantMats[k % 3], 0.012, false);
+          leaf.position.set(x, F + y + 0.36, SZ + 0.12);
+          cafe.add(leaf);
+        } else {
+          cyl(cafe, 0.09, 0.08, 0.2, 8, k % 2 ? trimMat : trimGreenMat, x, F + y + 0.13, SZ + 0.12, 0.006);
+          cyl(cafe, 0.09, 0.08, 0.2, 8, k % 2 ? trimGreenMat : trimMat, x + 0.25, F + y + 0.13, SZ + 0.12, 0.006);
+        }
+      }
+    });
+    // tafeltjes met twee stoelen
+    const chairMat = makeToonMat(0x2f5e3f);
+    [[-2.6, 2.6], [1.0, 2.6], [-2.6, -0.4], [1.0, -0.4], [3.2, 1.1]].forEach(([tx, tz], i) => {
+      cyl(cafe, 0.5, 0.5, 0.06, 12, trimMat, tx, F + 0.75, tz, 0.015);
+      cyl(cafe, 0.05, 0.05, 0.72, 6, tableMat, tx, F + 0.37, tz, 0.01);
+      cyl(cafe, 0.28, 0.28, 0.04, 8, tableMat, tx, F + 0.02, tz, 0.008);
+      [-1, 1].forEach((sd) => {
+        const cx = tx + sd * 0.82;
+        box(cafe, 0.45, 0.05, 0.45, chairMat, cx, F + 0.46, tz, 0.008);
+        box(cafe, 0.05, 0.5, 0.42, chairMat, cx + sd * 0.21, F + 0.72, tz, 0.006);
+        [-0.18, 0.18].forEach((lz) => box(cafe, 0.04, 0.44, 0.04, tableMat, cx, F + 0.22, tz + lz, 0.004));
+      });
+      cyl(cafe, 0.07, 0.06, 0.14, 8, potMat, tx, F + 0.85, tz, 0.006); // bloempotje op tafel
+      const fl = createOutlinedMesh(new THREE.SphereGeometry(0.1, 6, 4), plantMats[i % 3], 0.006, false);
+      fl.position.set(tx, F + 0.98, tz);
+      cafe.add(fl);
+    });
+    // grote kuipplanten in de hoeken en een vijgenboompje bij de deur
+    [[-3.7, -4.6, 0.55], [3.7, -4.6, 0.55], [-3.7, 4.6, 0.7], [3.6, 4.5, 0.5]].forEach(([px, pz, r], i) => {
+      cyl(cafe, 0.32, 0.25, 0.5, 10, potMat, px, F + 0.25, pz, 0.012);
+      const bush = createOutlinedMesh(new THREE.SphereGeometry(r, 8, 6), plantMats[(i + 1) % 3], 0.018, false);
+      bush.position.set(px, F + 0.5 + r * 0.85 + (i === 2 ? 0.6 : 0), pz);
+      cafe.add(bush);
+      if (i === 2) cyl(cafe, 0.05, 0.06, 0.8, 6, woodMat, px, F + 0.85, pz, 0.008);
+    });
+    // hanglampen (groene kap, warm lampje: 's avonds aan) en hangplanten aan de nok
+    [[0, BZ + 0.1], [-1.5, BZ + 0.1], [1.5, BZ + 0.1], [-2.6, 2.6], [1.0, 2.6], [-2.6, -0.4], [1.0, -0.4]].forEach(([lx, lz]) => {
+      const yTop = CE + 0.8;
+      const yLamp = F + 2.6;
+      cyl(cafe, 0.012, 0.012, yTop - yLamp, 4, tableMat, lx, (yTop + yLamp) / 2, lz, 0.002);
+      cyl(cafe, 0.08, 0.3, 0.26, 10, trimGreenMat, lx, yLamp, lz, 0.01);
+      const bulb = addFrameOutline(new THREE.Mesh(new THREE.CircleGeometry(0.16, 10), warmWindowMat));
+      bulb.rotation.x = Math.PI / 2;
+      bulb.position.set(lx, yLamp - 0.135, lz);
+      cafe.add(bulb);
+    });
+    [[-3.0, -2.2], [3.0, -2.2], [-3.0, 3.6], [3.0, 3.6]].forEach(([hx, hz], i) => {
+      const yTop = CE + 0.4;
+      cyl(cafe, 0.012, 0.012, 1.1, 4, tableMat, hx, yTop - 0.55, hz, 0.002);
+      cyl(cafe, 0.2, 0.15, 0.24, 8, potMat, hx, yTop - 1.2, hz, 0.008);
+      const trail = createOutlinedMesh(new THREE.SphereGeometry(0.3, 7, 5).scale(1, 1.3, 1), plantMats[i % 3], 0.012, false);
+      trail.position.set(hx, yTop - 1.45, hz);
+      cafe.add(trail);
     });
     [-17.0, -13.3, -9.6].forEach((z) => [19.3, 23.7].forEach((x) => collide(x, z, 2.3)));
   }
@@ -487,7 +546,7 @@ function buildGardenCenter() {
     registerDestructible(cart, p.x, surfaceY, p.z, 0.7, 'small', 4, 'Plant cart');
   }
 
-  // ---- Seizoensplein (rechts van de parkeerplaats; lokaal x 14..34, z -1..14) ----
+  // ---- Seizoensplein (rechts van de parkeerplaats; lokaal x 13,4..31,8, z -1,6..14,6) ----
   // Het hele jaar staat hier dezelfde marktopstelling: een getrapte houten uitstalling, een houten wagen, een
   // marktkraam en hoge palen voor lichtjes. In de herfst liggen er pompoenen op, in de winter kerstbomen.
   const crateMat = makeToonMat(0x9a6a3e);
@@ -530,7 +589,7 @@ function buildGardenCenter() {
     registerDestructible(part, p.x, surfaceY, p.z, 1.6, 'small', 4, 'Market display');
   });
   // houten wagen
-  const WAGON = { x: 30.2, z: 3.4, rot: -0.25 };
+  const WAGON = { x: 29.0, z: 3.4, rot: -0.25 };
   {
     const wagon = new THREE.Group();
     const bed = createOutlinedMesh(new THREE.BoxGeometry(2.8, 0.16, 1.6), crateMat, 0.02, false);
@@ -560,7 +619,7 @@ function buildGardenCenter() {
     return [WAGON.x + ox * c2 + oz * s2, WAGON.z - ox * s2 + oz * c2];
   };
   // marktkraam rechtsvoor (toonbank, palen en een schuin dakje)
-  const KRAAM = { x: 31.0, z: 11.2 };
+  const KRAAM = { x: 28.8, z: 11.6 };
   {
     const kraam = new THREE.Group();
     const counter = createOutlinedMesh(new THREE.BoxGeometry(3.4, 0.95, 1.0), crateMat, 0.02);
@@ -581,7 +640,7 @@ function buildGardenCenter() {
     collide(KRAAM.x, KRAAM.z - 0.4, 1.6);
   }
   // hoge palen rond het plein (voor de lichtjes in de winter)
-  const LIGHT_RING = [[14.6, -0.4], [24.0, -0.4], [33.4, -0.4], [33.4, 5.5], [33.4, 9.6], [24.0, 12.6], [14.6, 12.6], [14.6, 6.0], [14.6, -0.4]];
+  const LIGHT_RING = [[14.6, -0.4], [23.0, -0.4], [31.2, -0.4], [31.2, 5.5], [31.2, 9.0], [23.0, 13.6], [14.6, 13.6], [14.6, 6.0], [14.6, -0.4]];
   LIGHT_RING.slice(0, -1).forEach(([px, pz]) => {
     const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.2, 0.14), woodDarkMat), 0.02);
     post.position.set(px, 1.6, pz);
@@ -644,7 +703,7 @@ function buildGardenCenter() {
   {
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xffb030 });
     const jackMat = makeToonMat(0xe8741c);
-    [[18.0, 2.2, 0.75], [23.8, 2.2, 0.75], [29.6, 9.4, 0]].forEach(([jx, jz, jy]) => {
+    [[18.0, 2.2, 0.75], [23.8, 2.2, 0.75], [30.0, 8.4, 0]].forEach(([jx, jz, jy]) => {
       const jack = new THREE.Group();
       const body = createOutlinedMesh(new THREE.SphereGeometry(0.38, 10, 7), jackMat, 0.02, false);
       body.scale.y = 0.8;
@@ -799,20 +858,20 @@ function buildGardenCenter() {
     const farmDist = (x, z) => (farm ? Math.min(...farmUsed.map((b) => lotBoxDist(farm, x, z, b))) : 99);
     const blocked = (x, z) => {
       const [glx, glz] = lotLocal(lot, x, z);
-      if (lotBoxDist(lot, x, z, gardenBox) < edgeWobble(x, z, 1.5)) return true;
-      if (glz > 11 && glx > -52 && glx < 54) return true; // zicht vanaf de weg op het tuincentrum
+      if (lotBoxDist(lot, x, z, gardenBox) < edgeWobble(x, z, 0.6, 1.6)) return true;
+      if (glz > 11 && glx > -38 && glx < 40) return true; // zicht vanaf de weg op het tuincentrum
       if (farmDist(x, z) < edgeWobble(x, z, 1.0, 5.0)) return true; // grillige rand langs het erf
       return ruralLots.some((o) => o !== lot && o !== farm && o.flatBox && lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, 6));
     };
     const edgeDist = (x, z) => Math.min(lotBoxDist(lot, x, z, gardenBox), farmDist(x, z));
     const mid = farm ? { x: (lot.x + farm.x) / 2, z: (lot.z + farm.z) / 2 } : { x: lot.x, z: lot.z };
     plantForestPatch({
-      cx: mid.x, cz: mid.z, r: 115, seed: 3, coverage: 0.62, coreGap: 2.8, edgeGap: 4.6,
-      blocked, edgeDist, edgeWidth: 9
+      cx: mid.x, cz: mid.z, r: 115, seed: 3, coverage: 0.62, coreGap: 2.8, edgeGap: 3.4,
+      blocked, edgeDist, edgeWidth: 4
     });
   }
 
-  // ---- Groot houten bord aan de weg, naast de inrit, met een bloembak aan de voet ----
+  // ---- Groot houten bord aan de weg, naast de inrit, op een veldstenen voet ----
   {
     const sign = new THREE.Group();
     const postMat = makeToonMat(0x5e3a22);
@@ -836,14 +895,8 @@ function buildGardenCenter() {
       if (side < 0) face.rotation.y = Math.PI;
       sign.add(face);
     });
-    const box = createOutlinedMesh(new THREE.BoxGeometry(5.6, 0.5, 1.1), woodMat, 0.02, false);
-    box.position.set(0, 0.25, 0);
-    sign.add(box);
-    for (let k = 0; k < 9; k++) {
-      const fl = addOutline(new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), flowerMats[k % 4]), 0.022);
-      fl.position.set(-2.4 + k * 0.6, 0.62, (k % 2 ? 0.2 : -0.2));
-      sign.add(fl);
-    }
+    // veldstenen voet (zoals de voet van de kas en het paviljoen), geen bloembak aan de weg
+    texturedBlock(sign, 'stone', stoneHex, 5.4, 0.7, 0.9, 0, -0.2, 0, ['front', 'back', 'left', 'right']);
     const sp = toWorld(-10.5, 17.0);
     sign.position.set(sp.x, getTerrainHeight(sp.x, sp.z), sp.z);
     sign.rotation.y = lot.yaw + 0.25; // iets gedraaid, zodat het verkeer van beide kanten het ziet
@@ -871,8 +924,6 @@ function buildGardenCenter() {
     scene.add(grp);
     registerDestructible(grp, p.x, y + 0.2, p.z, 0.9, 'small', 5, 'Flower box');
   };
-  [-14.5, -11.0, -7.5].forEach((x) => planterBox(x, 15.5, 3.0));
-  [7.5, 11.0].forEach((x) => planterBox(x, 15.5, 3.0));
   // Lantaarns op de hoeken van de parkeerplaats
   [[-16.8, 0.0], [-16.8, 10.0], [12.8, 0.0], [12.8, 10.0]].forEach(([lx, lz]) => {
     const p = toWorld(lx, lz);
@@ -886,11 +937,11 @@ function buildGardenCenter() {
 
   // Kwekerij links van de parkeerplaats: rijen jonge boompjes in kweekpotten op grind, een paar grote bomen
   // met een kluit in jute vooraan en een bordje. Alles los en omrijdbaar.
-  slab(-31, -17.5, -2.5, 13.5, gravelMat);
+  slab(-31, -16.5, -4, 14.6, gravelMat); // kwekerij: sluit aan op de buitenafdeling en loopt door tot de voorrand
   const containerMat = makeToonMat(0x2b2b2b);
   const burlapMat = makeToonMat(0xb08a5a);
   [-29.6, -27.0, -24.4, -21.8, -19.2].forEach((rx, ri) => {
-    for (let rz = -1.4; rz <= 12.6; rz += 1.75) {
+    for (let rz = -2.4; rz <= 11.8; rz += 1.775) {
       const young = new THREE.Group();
       const potC = createOutlinedMesh(new THREE.CylinderGeometry(0.3, 0.24, 0.42, 8), containerMat, 0.012, false);
       potC.position.y = 0.21;
@@ -907,7 +958,7 @@ function buildGardenCenter() {
       registerDestructible(young, p.x, surfaceY + 0.05, p.z, 0.45, 'small', 2, 'Young tree');
     }
   });
-  [[-29.0, 13.2], [-25.5, 13.4], [-22.0, 13.2]].forEach(([bx, bz]) => {
+  [[-29.0, 13.4], [-25.5, 13.5], [-22.0, 13.4]].forEach(([bx, bz]) => {
     const big = new THREE.Group();
     const ball = createOutlinedMesh(new THREE.SphereGeometry(0.5, 8, 6), burlapMat, 0.015, false);
     ball.scale.y = 0.75;
