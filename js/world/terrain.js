@@ -110,7 +110,8 @@ function getRawTerrainHeight(x, z) {
   for (const lot of ruralLots) {
     if (Math.abs(x - lot.x) > lot.terrainReach || Math.abs(z - lot.z) > lot.terrainReach) continue;
     if (lot.type === 'store') {
-      const dBox = getOrientedBoxDist(x, z, lot, -20.5, 20.5, -15.0, 25.5);
+      const fb = lot.flatBox;
+      const dBox = getOrientedBoxDist(x, z, lot, fb.minLX - 1, fb.maxLX + 1, fb.minLZ - 1, fb.maxLZ - 0.5);
       if (dBox < 18.0) {
         const t = THREE.MathUtils.smoothstep(dBox, 0.0, 18.0);
         const targetY = lot.roadY - 0.16;

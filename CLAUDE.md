@@ -257,6 +257,25 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   stationsgebouwtje uit de jaren 40 met afgeronde kop, blauwe banden en een bescheiden uitkijkterras; een halfronde
   golfplaathangar PINEWOOD AIR; links de landbouwvlieger PINEWOOD AG AIR (stalen loods met blauw lessenaarsdak, twee
   tanks, geel spuitvliegtuig); draaiend groen-wit baken op een vakwerkmast. Geen loket voor rondvluchten (afgewezen).
+- **Pinewood Garden Center** (`places/garden-center.js`, gekozen U1): een echt tuincentrum, dichter bij de weg. Een
+  venlo-kas (rij glazen zadeldakjes, aluminium stijlen, open luchtramen) op een veldstenen voet, in het midden een
+  entreepaviljoen van ceder op veldsteen met een donkere luifel met spots en PINEWOOD GARDEN CENTER op de gevel;
+  rechts café THE POTTING SHED als glazen kop (zonder dakruiter) met ervoor een terras met parasols en bakken siergras;
+  links een schaduwhal (palen met donker schaduwdoek) boven de buitenplantjes. Geen lichtslinger (afgewezen). De
+  parkeerrijen, de boomkwekerij TREE NURSERY, het seizoensplein (pompoenen, kerstmarkt), de wegwijzer en het bos naar
+  Pinewood Farm blijven.
+- **Pinewood Mall** (`places/mall.js`, gekozen X3 met de indeling uit de laatste pitch): van links naar rechts de
+  supermarkt PINEWOOD MARKET (19 m), de overdekte mall (22 m, stenen entreepaviljoen met glazen pui, bronzen luifel met
+  PINEWOOD MALL, lichtstraat; blijft zoals hij is), twee winkeltjes BAKERY en DINER onder een galerij op cederpalen
+  (14 m) en PINEWOOD OUTFITTERS (13 m, veldsteen en ceder, groene puntgevel met wit naambord). Natuursteen onder,
+  donkere baksteen boven, bronzen kozijnen (zoals het sheriff's office). **Niet alle panden even diep** (supermarkt en
+  mall diep, winkeltjes ondiep). Een stoep langs de hele gevel. **Parkeren zoals in Amerika**: een rijbaan langs de
+  winkels, rijpaden haaks op de gevel met aan weerszijden vakken (alleen dubbele rijen, rug aan rug), eilanden met
+  bomen aan de uiteinden, achter de vakken een rijbaan waar de inrit (8,8 m, op het rijpad voor de mall) op uitkomt,
+  links een gewone rijbaan langs de rand; karrenstallingen in een vak. **Geen** pijlen, zebrapaden, groene middenstrook,
+  weg achter of naast de winkels, of rij bomen langs de weg. Rondom het parkeerterrein een lage haag (open bij de inrit
+  en langs de stoep), naar de weg gras met de stenen zuil naast de inrit. Ruim afstand tot de rivier (~8 m) en de
+  zijweg (~4 m).
 - **Logo's van bedrijven**: eenvoudige vlakke vormen met inktlijn, zoals de eerste logoronde (de verfijndere
   variant met schaduwtinten en boogtekst is afgewezen). De naam staat altijd helemaal op één ondergrond: niet half
   over de rand van een vlak, niet buiten het logo en niet achter een vorm. Lichte tekst op een kleurvlak krijgt een

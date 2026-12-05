@@ -57,7 +57,7 @@ export const ruralLots = [
   },
   // Pinewood Garden Center met café, aan de kustweg in het zuidwesten (landinwaarts)
   {
-    netSamples: ringSamples, near: [-213, 199], outward: false, dist: 30.0, type: 'garden', name: 'PINEWOOD GARDEN CENTER', yawOff: 0,
+    netSamples: ringSamples, near: [-213, 199], outward: false, dist: 25.0, type: 'garden', name: 'PINEWOOD GARDEN CENTER', yawOff: 0,
     drivewayStopShort: 14.6, flatElevOffset: -0.1,
     flatBox: { minLX: -34, maxLX: 36, minLZ: -29, maxLZ: 16, blend: 24 }
   },
@@ -81,13 +81,15 @@ export const ruralLots = [
     netSamples: lakeSamples,
     u: 0.055,
     outward: true,
-    dist: 35.0, // 4 m verder van de weg: ruimte voor de reclamezuil voor de parkeerplaats
+    dist: 35.0, // de weg ligt op lz 35; ervoor een groene strook met de zuil
     type: 'store',
     yawOff: 0,
-    // Brede geasfalteerde inrit van de weg tot aan de rand van de parkeerplaats (lz = 23.1)
-    drivewayStopShort: 24.5,
+    // Brede geasfalteerde inrit van de weg tot aan de achterste rijbaan van de parkeerplaats (lz 19,9), op het rijpad
+    // tussen de vakken voor de mall (lx 3,4..9,9)
+    drivewayStopShort: 19.5,
+    drivewayLX: 6.65,
     flatElevOffset: -0.06,
-    flatBox: { minLX: -19.5, maxLX: 19.5, minLZ: -14.0, maxLZ: 26.0, blend: 12.0 }
+    flatBox: { minLX: -29.0, maxLX: 42.0, minLZ: -40.0, maxLZ: 21.0, blend: 12.0 }
   },
 
   // Huizen en hutten langs de kustweg en het bospad (near = wereldpunt, u wordt opgezocht)

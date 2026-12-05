@@ -1,20 +1,24 @@
 import { getShopSignTexture } from './town-center.js';
-import { PARK_BAY_D, PARK_BAY_W, addRoofStringLights, blockLawnMat, createBenchAt, createHedgeRun, createParkTree, createSmashableStreetLampAt, createTrashBinAt, houseWindows, markBay, sidewalkMat, stoneMat, storeAsphaltMat, storeLineMat, streetPostMat, trimWhiteMat, warmWindowMat, wheelStopMat } from './town-kit.js';
+import { PARK_BAY_D, PARK_BAY_W, bayMarkers, blockLawnMat, createBenchAt, createHedgeRun, createParkTree, createSmashableStreetLampAt, createTrashBinAt, houseWindows, sidewalkMat, stoneMat, storeAsphaltMat, storeLineMat, streetPostMat, trimWhiteMat, warmWindowMat, wheelStopMat } from './town-kit.js';
+import { box, texturedBlock } from './downtown-kit.js';
+import { placePlanter } from './diner.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+import { fitText, signCanvas, signTexture } from '../core/sign-text.js';
 
-// Grote supermarkt, Pinewood Mall en de parkeerplaats.
+// Pinewood Mall (ontwerp X3): supermarkt, overdekte mall, winkeltjes en Outfitters met het parkeerterrein.
 import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible, markLastPlanted } from '../physics/demolition.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { tagMap } from '../core/map-tags.js';
-import { logoSignTexture } from '../core/logos.js';
+import { logoSignTexture } from '../core/logos.js';
+
 import { declareScale } from '../core/scale.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 
-// GROTE SUPERMARKT + PINEWOOD MALL & PARKEERPLAATS (18 VAKKEN + BOMEN)
 // =========================================================
 export function rotateLocal(lx, lz, yaw) {
   const s = Math.sin(yaw);
@@ -82,515 +86,432 @@ export function createProduceStand() {
   return g;
 }
 
-export function createSupermarketWing__build() {
+// ---------------------------------------------------------
+// Ontwerp X3: natuursteen onder, donkere baksteen boven, bronzen kozijnen (dezelfde taal als het sheriff's office).
+// Van links naar rechts: supermarkt PINEWOOD MARKET, de overdekte mall met stenen entreepaviljoen en lichtstraat,
+// twee winkeltjes onder een galerij (BAKERY, DINER) en PINEWOOD OUTFITTERS in veldsteen en ceder.
+// Elk gebouw: lokaal x langs de gevel, de voorgevel op z = 0 (het gebouw ligt op z < 0), grond op y = 0.
+// ---------------------------------------------------------
+const STONE = 0xcdbb9c;
+const STONE_D = 0xb5a282;
+const BRICK = 0x7b5a48;
+const mallStoneMat = makeToonMat(STONE);
+const mallStoneDarkMat = makeToonMat(STONE_D);
+const bronzeMat = makeToonMat(0x8a6a3a);
+const mallRoofMat = registerSeasonalMat(0x5a5f66, 0xeef4fa);
+const skylightMat = makeToonMat(0x9fc3d1);
+const cedarMat = makeToonMat(0xa0663e);
+const cedarDarkMat = makeToonMat(0x7d4c2c);
+const outfitRoofMat = registerSeasonalMat(0x2f5e3f, 0xf2f6fb);
+const galleryMat = makeToonMat(0x2f5e3f);
+
+// Letters direct op de gevel (de achtergrond in de kleur van de gevel)
+function facadeLetters(g, text, bg, fg, w, h, x, y, z) {
+  const c = signCanvas(w, h, 1024);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = fg;
+  fitText(ctx, text, c.width / 2, c.height / 2, c.width, c.height);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: signTexture(c), ...SIGN_MAT_OPTS }));
+  m.position.set(x, y, z);
+  g.add(m);
+  return m;
+}
+// Glas dat 's avonds oplicht, met een kozijn
+function litGlass(g, w, h, x, y, z) {
+  const gl = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(w, h), warmWindowMat));
+  gl.position.set(x, y, z);
+  g.add(gl);
+  houseWindows.push({ mesh: gl, timer: Math.random() * 10 });
+  return gl;
+}
+// Bronzen raam: kozijn, glas en een middenstijl
+function bronzeWindow(g, x, y0, w, h, z) {
+  box(g, w + 0.24, h + 0.24, 0.1, bronzeMat, x, y0 + h / 2, z + 0.05);
+  litGlass(g, w, h, x, y0 + h / 2, z + 0.11);
+  box(g, 0.08, h, 0.05, bronzeMat, x, y0 + h / 2, z + 0.14, 0.006);
+}
+// Winkelpui in brons: etalage tot de bronzen kopband, stijlen om de ~1,6 m, in het midden een glazen deur
+function bronzeFront(g, x0, x1, h, z, door = true) {
+  const w = x1 - x0;
+  const cx = (x0 + x1) / 2;
+  litGlass(g, w, h - 0.5, cx, (h - 0.5) / 2, z + 0.04);
+  box(g, w + 0.1, 0.5, 0.14, bronzeMat, cx, h - 0.25, z + 0.07);
+  const n = Math.max(2, Math.round(w / 1.6));
+  for (let k = 1; k < n; k++) box(g, 0.1, h - 0.5, 0.1, bronzeMat, x0 + (w * k) / n, (h - 0.5) / 2, z + 0.08, 0.007);
+  [x0, x1].forEach((x) => box(g, 0.14, h, 0.14, bronzeMat, x, h / 2, z + 0.07, 0.008));
+  if (door) {
+    box(g, 2.2, 2.6, 0.08, bronzeMat, cx, 1.3, z + 0.12);
+    const d = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.5), new THREE.MeshBasicMaterial({ color: 0x7fa9b8 })));
+    d.position.set(cx, 1.25, z + 0.17);
+    g.add(d);
+    box(g, 0.06, 2.5, 0.04, bronzeMat, cx, 1.25, z + 0.2, 0.006);
+  }
+}
+// Romp: natuursteen tot hSt, donkere baksteen tot hTop, stenen kroonlijst, plat dak
+function stoneBrickBody(g, w, d, hSt, hTop, sides = ['front', 'left', 'right', 'back']) {
+  texturedBlock(g, 'stone', STONE, w, hSt, d, 0, 0, -d / 2, sides);
+  texturedBlock(g, 'brick', BRICK, w, hTop - hSt, d, 0, hSt, -d / 2, sides);
+  box(g, w + 0.6, 0.6, d + 0.6, mallStoneMat, 0, hTop + 0.3, -d / 2);
+  box(g, w - 0.4, 0.06, d - 0.4, mallRoofMat, 0, hTop + 0.62, -d / 2, 0.01);
+}
+
+export function createMarket__build(w = 19, d = 26) {
   const g = new THREE.Group();
-  const w = 11.4, h = 5.8, d = 8.8;
-
-  const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), makeToonMat(0xf5efe6), 0.055);
-  body.position.y = h * 0.5;
-  g.add(body);
-
-  const fascia = createOutlinedMesh(new THREE.BoxGeometry(w + 0.1, 1.15, d + 0.16), makeToonMat(0x2d8a4e), 0.045, false);
-  fascia.position.y = h - 0.35;
-  g.add(fascia);
-
-  const accent = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.22, d + 0.2), makeToonMat(0xf4b41a));
-  accent.position.y = h - 0.98;
-  g.add(accent);
-
-  const signBoard = createOutlinedMesh(new THREE.BoxGeometry(7.0, 0.95, 0.24), trimWhiteMat, 0.035, false);
-  signBoard.position.set(0, h + 0.75, d * 0.5 - 0.05);
-  g.add(signBoard);
-  [-2.6, 2.6].forEach((sx) => {
-    const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.14), trimWhiteMat), 0.015);
-    leg.position.set(sx, h + 0.2, d * 0.5 - 0.15);
-    g.add(leg);
+  stoneBrickBody(g, w, d, 4.2, 7.6);
+  // entreepaviljoen in natuursteen, iets naar voren, met bronzen pui, luifel en de naam in groene letters
+  const PW = 10, PH = 9.4;
+  texturedBlock(g, 'stone', STONE, PW, PH, 1.6, 0, 0, 0.2, ['front', 'left', 'right']);
+  box(g, PW + 0.6, 0.5, 1.9, mallStoneDarkMat, 0, PH + 0.25, 0.2);
+  bronzeFront(g, -3.8, 3.8, 2.7 + 0.5, 1.0);
+  bronzeWindow(g, -2.0, 3.55, 3.2, 1.0, 1.0);
+  bronzeWindow(g, 2.0, 3.55, 3.2, 1.0, 1.0);
+  box(g, 9.2, 0.3, 1.6, bronzeMat, 0, 3.3, 1.8); // luifel boven de deuren
+  facadeLetters(g, 'PINEWOOD MARKET', '#cdbb9c', '#2d6a40', 8.4, 1.1, 0, 7.3, 1.02);
+  // ramen in de vleugels: begane grond en verdieping
+  [-w / 2 + 2.6, w / 2 - 2.6].forEach((x) => {
+    bronzeWindow(g, x, 1.1, 2.6, 1.8, 0);
+    bronzeWindow(g, x, 5.2, 2.6, 1.6, 0);
   });
-  const superText = mallTextPlane('SUPERMARKET', '#2d8a4e', '#ffffff', 6.7, 0.82);
-  superText.position.set(0, h + 0.75, d * 0.5 + 0.13);
-  g.add(superText);
-
-  const canopy = createOutlinedMesh(new THREE.BoxGeometry(5.4, 0.26, 1.55), makeToonMat(0x236e3d), 0.038, false);
-  canopy.position.set(0, 2.85, d * 0.5 + 0.72);
-  g.add(canopy);
-
-  const slidingDoorFrame = createOutlinedMesh(new THREE.BoxGeometry(3.2, 2.55, 0.16), streetPostMat, 0.03, false);
-  slidingDoorFrame.position.set(0, 1.28, d * 0.5 + 0.05);
-  g.add(slidingDoorFrame);
-
-  [-0.74, 0.74].forEach((dx) => {
-    const doorGlass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.3), warmWindowMat));
-    doorGlass.position.set(dx, 1.28, d * 0.5 + 0.15);
-    g.add(doorGlass);
-    houseWindows.push({ mesh: doorGlass, timer: Math.random() * 10 });
-  });
-
-  [-3.6, 3.6].forEach((wx) => {
-    const shopWin = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(2.85, 2.3), warmWindowMat));
-    shopWin.position.set(wx, 1.65, d * 0.5 + 0.07);
-    g.add(shopWin);
-    houseWindows.push({ mesh: shopWin, timer: Math.random() * 10 });
-  });
-
-  g.userData.lightSpecs = { width: w * 0.94, yPos: h + 0.2, zFront: d * 0.5 + 0.2 };
   return g;
 }
 
-export function createMallAtriumCenter__build() {
+export function createMallCenter__build(w = 22, d = 24) {
   const g = new THREE.Group();
-  const w = 10.8, h = 8.8, d = 9.4;
-
-  const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), makeToonMat(0xfaf4ea), 0.06);
-  body.position.y = h * 0.5;
-  g.add(body);
-
-  const domeRoof = createOutlinedMesh(
-    new THREE.CylinderGeometry(3.5, 3.5, d - 0.6, 12, 1, false, 0, Math.PI),
-    registerSeasonalMat(0x4b6b88, 0xdce8f5),
-    0.05
-  );
-  domeRoof.rotation.z = Math.PI * 0.5;
-  domeRoof.rotation.y = Math.PI * 0.5;
-  domeRoof.position.y = h;
-  g.add(domeRoof);
-
-  const crown = createOutlinedMesh(new THREE.BoxGeometry(w + 0.2, 0.95, 0.6), registerSeasonalMat(0xc9643b, 0xeef4fa), 0.045, false);
-  crown.position.set(0, h + 0.35, d * 0.5 - 0.15);
-  g.add(crown);
-
-  const mallSign = createOutlinedMesh(new THREE.BoxGeometry(7.6, 1.18, 0.28), trimWhiteMat, 0.04, false);
-  mallSign.position.set(0, h - 0.85, d * 0.5 + 0.14);
-  g.add(mallSign);
-  const mallText = mallTextPlane('PINEWOOD MALL', '#c9643b', '#fff8ee', 7.3, 0.98);
-  mallText.position.set(0, h - 0.85, d * 0.5 + 0.33);
-  g.add(mallText);
-  // Vlaggen op het dak
-  [-3.6, 3.6].forEach((fx, i) => {
-    const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.05, 0.06, 3.0, 6), makeToonMat(0xd9d9d9), 0.015, false);
-    pole.position.set(fx, h + 2.2, d * 0.5 - 0.6);
-    g.add(pole);
-    const flag = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.7, 0.03), new THREE.MeshBasicMaterial({ color: i ? 0x2d8a4e : 0xc9643b, side: THREE.DoubleSide })), 0.016);
-    flag.position.set(fx + 0.62, h + 3.3, d * 0.5 - 0.6);
-    g.add(flag);
+  stoneBrickBody(g, w, d, 4.2, 7.0);
+  // lichtstraat over de hele diepte (glazen kap met bronzen spanten)
+  {
+    const s = new THREE.Shape();
+    s.moveTo(-w / 2 + 2, 0);
+    s.lineTo(-w / 2 + 3.5, 1.3);
+    s.lineTo(w / 2 - 3.5, 1.3);
+    s.lineTo(w / 2 - 2, 0);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth: d - 3, bevelEnabled: false });
+    geo.translate(0, 7.6, -d + 1.5);
+    g.add(createOutlinedMesh(geo, skylightMat, 0.03, false));
+    for (let z = -d + 2.5; z < -1.5; z += 2.5) box(g, w - 6.8, 0.1, 0.12, bronzeMat, 0, 8.92, z, 0.008);
+  }
+  // entreepaviljoen: hoog stenen blok met een glazen pui in een bronzen raster, luifel met PINEWOOD MALL
+  const PW = 11, PH = 10.4;
+  texturedBlock(g, 'stone', STONE, PW, PH, 1.8, 0, 0, 0.3, ['front', 'left', 'right']);
+  box(g, PW + 0.8, 0.6, 2.1, mallStoneDarkMat, 0, PH + 0.3, 0.3);
+  const zf = 1.2;
+  litGlass(g, 8, 9.4, 0, 4.7, zf + 0.03);
+  for (let k = 1; k < 4; k++) box(g, 0.12, 9.4, 0.1, bronzeMat, -4 + k * 2, 4.7, zf + 0.08, 0.008);
+  [3.2, 6.4].forEach((y) => box(g, 8, 0.12, 0.1, bronzeMat, 0, y, zf + 0.08, 0.008));
+  [-4, 4].forEach((x) => box(g, 0.18, 9.4, 0.16, bronzeMat, x, 4.7, zf + 0.08, 0.008));
+  box(g, 3.0, 2.7, 0.08, bronzeMat, 0, 1.35, zf + 0.12);
+  const dr = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.6), new THREE.MeshBasicMaterial({ color: 0x7fa9b8 })));
+  dr.position.set(0, 1.3, zf + 0.17);
+  g.add(dr);
+  box(g, 0.06, 2.6, 0.04, bronzeMat, 0, 1.3, zf + 0.2, 0.006);
+  box(g, 12.6, 0.7, 1.8, bronzeMat, 0, 3.75, zf + 0.9);
+  facadeLetters(g, 'PINEWOOD MALL', '#8a6a3a', '#f6e6c4', 7.0, 0.5, 0, 3.75, zf + 1.81);
+  [-w / 2 + 2, w / 2 - 2].forEach((x) => {
+    bronzeWindow(g, x, 1.2, 2.2, 1.8, 0);
+    bronzeWindow(g, x, 4.9, 2.2, 1.6, 0);
   });
+  return g;
+}
 
-  [-2.6, 0, 2.6].forEach((gx) => {
-    [2.15, 5.5].forEach((gy) => {
-      const pane = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.5), warmWindowMat));
-      pane.position.set(gx, gy, d * 0.5 + 0.08);
-      g.add(pane);
-      houseWindows.push({ mesh: pane, timer: Math.random() * 10 });
+// Winkeltjes met elk een eigen gevel, samen onder een galerij op houten palen
+const TENANTS = [
+  { name: 'BAKERY', body: 0xd8c9a8, h: 5.4, fg: '#7b2d26' },
+  { name: 'DINER', body: 0x9aa7b4, h: 5.6, fg: '#f6f2ea' }
+];
+export function createShopRow__build(w = 14, d = 14) {
+  const g = new THREE.Group();
+  const tw = w / TENANTS.length;
+  TENANTS.forEach((t, i) => {
+    const x0 = -w / 2 + i * tw;
+    const cx = x0 + tw / 2;
+    const body = makeToonMat(t.body);
+    box(g, tw, t.h, d, body, cx, t.h / 2, -d / 2);
+    box(g, tw + 0.02, 0.6, d + 0.02, mallStoneMat, cx, 0.3, -d / 2);
+    box(g, tw + 0.3, 0.45, 0.5, trimWhiteMat, cx, t.h - 0.22, 0.05);
+    box(g, tw - 0.4, 0.06, d - 0.4, mallRoofMat, cx, t.h + 0.03, -d / 2, 0.01);
+    bronzeFront(g, x0 + 0.6, x0 + tw - 0.6, 3.0, 0);
+    facadeLetters(g, t.name, '#' + t.body.toString(16).padStart(6, '0'), t.fg, tw - 2.0, 0.6, cx, 4.55, 0.02);
+    [x0 + 0.35, x0 + tw - 0.35].forEach((x) => {
+      box(g, 0.24, 0.4, 0.12, bronzeMat, x, 3.25, 0.08, 0.008);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffd36b }));
+      lamp.position.set(x, 3.0, 0.16);
+      g.add(lamp);
     });
   });
-
-  [-4.3, -1.3, 1.3, 4.3].forEach((px) => {
-    const pilaster = createOutlinedMesh(new THREE.BoxGeometry(0.32, h - 1.4, 0.26), trimWhiteMat, 0.03, false);
-    pilaster.position.set(px, (h - 1.4) * 0.5 + 0.2, d * 0.5 + 0.1);
-    g.add(pilaster);
-  });
-
-  const marquee = createOutlinedMesh(new THREE.BoxGeometry(7.4, 0.32, 1.75), makeToonMat(0xc9643b), 0.04, false);
-  marquee.position.set(0, 3.15, d * 0.5 + 0.82);
-  g.add(marquee);
-
-  const mainDoors = createOutlinedMesh(new THREE.BoxGeometry(3.5, 2.6, 0.18), makeToonMat(0x4a3528), 0.03, false);
-  mainDoors.position.set(0, 1.3, d * 0.5 + 0.06);
-  g.add(mainDoors);
-
-  g.userData.lightSpecs = { width: w * 0.94, yPos: h + 0.6, zFront: d * 0.5 + 0.25 };
-  return g;
-}
-
-export function createMallRetailWing__build() {
-  const g = new THREE.Group();
-  const w = 11.4, h = 7.4, d = 8.8; // begane grond 4,0 m (etalage), verdieping 3,4 m
-
-  const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), makeToonMat(0xe8d8c5), 0.055);
-  body.position.y = h * 0.5;
-  g.add(body);
-
-  const parapet = createOutlinedMesh(new THREE.BoxGeometry(w + 0.1, 0.75, d + 0.16), registerSeasonalMat(0x52657a, 0xeef4fa), 0.045, false);
-  parapet.position.y = h + 0.25;
-  g.add(parapet);
-
-  [
-    { x: -2.85, awn: 0xd95d30 },
-    { x: 2.85,  awn: 0x3b7ea1 }
-  ].forEach((bt) => {
-    const shopBoard = createOutlinedMesh(new THREE.BoxGeometry(4.0, 0.62, 0.14), trimWhiteMat, 0.025, false);
-    shopBoard.position.set(bt.x, 3.95, d * 0.5 + 0.08);
-    g.add(shopBoard);
-    const shopText = bt.x < 0 ? mallTextPlane('SHOES', '#d95d30', '#ffffff', 3.8, 0.52) : mallTextPlane('FASHION', '#3b7ea1', '#ffffff', 3.8, 0.52);
-    shopText.position.set(bt.x, 3.95, d * 0.5 + 0.2);
-    g.add(shopText);
-
-    const awning = createOutlinedMesh(new THREE.BoxGeometry(4.5, 0.22, 1.3), makeToonMat(bt.awn), 0.035, false);
-    awning.position.set(bt.x, 3.15, d * 0.5 + 0.58);
-    awning.rotation.x = 0.24;
-    g.add(awning);
-
-    const lowerWin = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.3), warmWindowMat));
-    lowerWin.position.set(bt.x, 1.75, d * 0.5 + 0.07);
-    g.add(lowerWin);
-    houseWindows.push({ mesh: lowerWin, timer: Math.random() * 10 });
-
-    const upperWin = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(3.3, 1.55), warmWindowMat));
-    upperWin.position.set(bt.x, 5.25, d * 0.5 + 0.07);
-    g.add(upperWin);
-    houseWindows.push({ mesh: upperWin, timer: Math.random() * 10 });
-  });
-
-  const hvac = createOutlinedMesh(new THREE.BoxGeometry(2.4, 0.9, 1.8), stoneMat, 0.03, false);
-  hvac.position.set(2.2, h + 0.85, -1.2);
-  g.add(hvac);
-
-  g.userData.lightSpecs = { width: w * 0.94, yPos: h + 0.45, zFront: d * 0.5 + 0.2 };
-  return g;
-}
-
-// Bouwmarkt met houten gevel en een groene luifel (past bij Pinewood)
-export function createHardwareStore__build() {
-  const g = new THREE.Group();
-  const w = 11.6, h = 6.2, d = 9.0;
-  const wood = makeToonMat(0x8a5a3c);
-  const green = makeToonMat(0x2f6b45);
-  const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), wood, 0.055);
-  body.position.y = h * 0.5;
-  g.add(body);
-  // Verticale planken
-  for (let k = 0; k < 12; k++) {
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.06, h - 0.4, 0.05), makeToonMat(0x6e4630));
-    plank.position.set(-w * 0.5 + 0.5 + k * ((w - 1) / 11), h * 0.5, d * 0.5 + 0.03);
-    g.add(plank);
+  // galerij: groene balk op houten palen met een stenen voet, dak over de stoep
+  const GD = 2.2;
+  box(g, w, 0.4, GD + 0.2, galleryMat, 0, 3.7, GD / 2);
+  for (let x = -w / 2 + 0.4; x <= w / 2 - 0.3; x += (w - 0.8) / 4) {
+    box(g, 0.4, 3.5, 0.4, cedarDarkMat, x, 1.75, GD - 0.2);
+    box(g, 0.8, 0.7, 0.8, mallStoneMat, x, 0.35, GD - 0.2);
   }
-  // Schuurdak
-  const rShape = new THREE.Shape();
-  rShape.moveTo(-(w * 0.5 + 0.4), 0);
-  rShape.lineTo(0, 1.6);
-  rShape.lineTo(w * 0.5 + 0.4, 0);
-  rShape.closePath();
-  const rGeo = new THREE.ExtrudeGeometry(rShape, { depth: d + 0.6, bevelEnabled: false });
-  rGeo.translate(0, 0, -(d + 0.6) * 0.5);
-  const roof = createOutlinedMesh(rGeo, registerSeasonalMat(0x2f4a3a, 0xf2f6fb), 0.05);
-  roof.position.y = h;
-  g.add(roof);
-  // Grote schuifdeur en etalage
-  const door = createOutlinedMesh(new THREE.BoxGeometry(3.4, 3.0, 0.12), green, 0.03, false);
-  door.position.set(-2.6, 1.5, d * 0.5 + 0.1);
-  g.add(door);
-  const doorGlass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.6), warmWindowMat));
-  doorGlass.position.set(-2.6, 1.45, d * 0.5 + 0.17);
-  g.add(doorGlass);
-  houseWindows.push({ mesh: doorGlass, timer: Math.random() * 10 });
-  const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.9), warmWindowMat));
-  win.position.set(2.8, 1.8, d * 0.5 + 0.07);
-  g.add(win);
-  houseWindows.push({ mesh: win, timer: Math.random() * 10 });
-  const awning = createOutlinedMesh(new THREE.BoxGeometry(w - 0.6, 0.2, 1.4), green, 0.035, false);
-  awning.position.set(0, 3.75, d * 0.5 + 0.65);
-  awning.rotation.x = 0.22;
-  g.add(awning);
-  const board = createOutlinedMesh(new THREE.BoxGeometry(9.4, 1.6, 0.16), green, 0.03, false);
-  board.position.set(0, 5.05, d * 0.5 + 0.1);
-  g.add(board);
-  const textTop = mallTextPlane('PINEWOOD', '#2f6b45', '#f4c430', 4.4, 0.55);
-  textTop.position.set(0, 5.5, d * 0.5 + 0.23);
-  g.add(textTop);
-  const text = mallTextPlane('HARDWARE', '#2f6b45', '#ffffff', 8.8, 0.85);
-  text.position.set(0, 4.85, d * 0.5 + 0.23);
-  g.add(text);
-  g.userData.lightSpecs = { width: w * 0.94, yPos: h - 0.2, zFront: d * 0.5 + 0.3 };
   return g;
 }
 
-// Klein café met gestreepte luifel
-export function createMallCafe__build() {
+export function createOutfitters__build(w = 13, d = 18) {
   const g = new THREE.Group();
-  const w = 5.6, h = 4.6, d = 8.0;
-  const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), makeToonMat(0xf2e6d0), 0.05);
-  body.position.y = h * 0.5;
-  g.add(body);
-  const parapet = createOutlinedMesh(new THREE.BoxGeometry(w + 0.1, 0.5, d + 0.12), makeToonMat(0x2f7a8a), 0.04, false);
-  parapet.position.y = h + 0.2;
-  g.add(parapet);
-  const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.0), warmWindowMat));
-  win.position.set(0, 1.7, d * 0.5 + 0.07);
-  g.add(win);
-  houseWindows.push({ mesh: win, timer: Math.random() * 10 });
-  for (let k = 0; k < 7; k++) {
-    const stripe = createOutlinedMesh(new THREE.BoxGeometry(0.78, 0.12, 1.3), makeToonMat(k % 2 ? 0xf6f2ea : 0x2f7a8a), 0.015, false);
-    stripe.position.set(-2.35 + k * 0.78, 3.15, d * 0.5 + 0.6);
-    stripe.rotation.x = 0.3;
-    g.add(stripe);
+  texturedBlock(g, 'stone', STONE, w, 1.4, d, 0, 0, -d / 2, ['front', 'left', 'right', 'back']);
+  box(g, w, 6.0, d, cedarMat, 0, 4.4, -d / 2);
+  // verticale latten op de voorgevel en de zijgevels
+  {
+    const geos = [];
+    for (let x = -w / 2 + 0.25; x < w / 2; x += 0.5) geos.push(new THREE.BoxGeometry(0.07, 6.0, 0.05).translate(x, 4.4, 0.025));
+    for (let z = -d + 0.25; z < 0; z += 0.5) [-1, 1].forEach((s) => geos.push(new THREE.BoxGeometry(0.05, 6.0, 0.07).translate(s * (w / 2 + 0.025), 4.4, z)));
+    g.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(geos), cedarDarkMat));
   }
-  const board = createOutlinedMesh(new THREE.BoxGeometry(4.6, 0.8, 0.14), makeToonMat(0x2f7a8a), 0.025, false);
-  board.position.set(0, 3.95, d * 0.5 + 0.08);
-  g.add(board);
-  const text = mallTextPlane('CAFÉ', '#2f7a8a', '#ffffff', 4.3, 0.7);
-  text.position.set(0, 3.95, d * 0.5 + 0.2);
-  g.add(text);
-  g.userData.lightSpecs = { width: w * 0.94, yPos: h + 0.3, zFront: d * 0.5 + 0.2 };
+  // zadeldak met de puntgevel naar de parkeerplaats
+  {
+    const s = new THREE.Shape();
+    s.moveTo(-w / 2 - 0.6, 0);
+    s.lineTo(0, 3.0);
+    s.lineTo(w / 2 + 0.6, 0);
+    s.lineTo(w / 2 + 0.3, 0);
+    s.lineTo(0, 2.65);
+    s.lineTo(-w / 2 - 0.3, 0);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, { depth: d + 0.8, bevelEnabled: false });
+    geo.translate(0, 7.4, -d - 0.4);
+    g.add(createOutlinedMesh(geo, outfitRoofMat, 0.04, false));
+    const gable = new THREE.Shape();
+    gable.moveTo(-w / 2, 0);
+    gable.lineTo(0, 2.65);
+    gable.lineTo(w / 2, 0);
+    gable.closePath();
+    const gGeo = new THREE.ShapeGeometry(gable);
+    [0.01, -d - 0.01].forEach((z, i) => {
+      const m = new THREE.Mesh(gGeo, i ? cedarDarkMat : cedarMat);
+      m.position.set(0, 7.4, z);
+      if (i) m.rotation.y = Math.PI;
+      g.add(m);
+    });
+  }
+  // grote glazen pui tussen twee zware cederhouten palen, brede deur, naambord in de puntgevel
+  const gw = Math.min(3.6, w / 2 - 1.2);
+  litGlass(g, gw * 2, 6.8, 0, 3.4, 0.04);
+  [-gw, gw].forEach((x) => box(g, 0.9, 6.8, 0.4, cedarDarkMat, x, 3.4, 0.1));
+  for (let k = 1; k < 4; k++) box(g, 0.1, 6.8, 0.08, cedarDarkMat, -gw + (k * gw * 2) / 4, 3.4, 0.08, 0.007);
+  box(g, gw * 2, 0.12, 0.08, cedarDarkMat, 0, 3.0, 0.08, 0.007);
+  const dr = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.7), new THREE.MeshBasicMaterial({ color: 0x7fa9b8 })));
+  dr.position.set(0, 1.35, 0.12);
+  g.add(dr);
+  const lw = Math.min(8.0, w - 1.6);
+  box(g, lw + 0.8, 1.1, 0.14, trimWhiteMat, 0, 8.05, 0.08);
+  facadeLetters(g, 'PINEWOOD OUTFITTERS', '#f6f2ea', '#7b2d26', lw, 0.66, 0, 8.05, 0.16);
   return g;
 }
 
-export const MALL_SCALE = 1.0; // ware grootte: de mall wordt breder met extra panden, niet opgerekt
 export function buildGeneralStore() {
-  const rl = (lx, lz, yw) => rotateLocal(lx * MALL_SCALE, lz * MALL_SCALE, yw);
   const lot = ruralLots.find((l) => l.type === 'store');
   if (!lot) return;
-  const { x: baseX, y: baseY, z: baseZ, yaw } = lot;
-
+  const { x: baseX, z: baseZ, yaw } = lot;
+  const rl = (lx, lz) => rotateLocal(lx, lz, yaw);
+  const toWorld = (lx, lz) => { const p = rl(lx, lz); return { x: baseX + p.x, z: baseZ + p.z }; };
   const surfaceY = lot.roadY - 0.02;
-  const slabDepthH = 3.2;
-
+  const slabH = 3.2;
   mallExclusionZone = { baseX, baseZ, yaw };
 
-  const complexGroup = new THREE.Group();
-  complexGroup.position.set(baseX, surfaceY, baseZ);
-  complexGroup.rotation.y = yaw;
-  scene.add(complexGroup);
+  const cg = new THREE.Group();
+  cg.position.set(baseX, surfaceY, baseZ);
+  cg.rotation.y = yaw;
+  scene.add(cg);
+  const collideRect = (x0, x1, z0, z1) => {
+    const step = 3.0;
+    for (let x = x0 + step / 2; x < x1; x += step) {
+      for (let z = z0 + step / 2; z < z1; z += step) {
+        const p = toWorld(Math.min(x, x1 - 1.2), Math.min(z, z1 - 1.2));
+        hardColliders.push({ x: p.x, z: p.z, r: step * 0.72 });
+      }
+    }
+  };
 
-  const PARK_Z1 = 25.0; // voorrand van de parkeerplaats (drie rijen van 4,6 m)
-  const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(33.6, slabDepthH, PARK_Z1), storeAsphaltMat), 'paved');
-  pad.position.set(0, -slabDepthH * 0.5, PARK_Z1 / 2);
-  pad.receiveShadow = true;
-  complexGroup.add(pad);
-
-  const promenade = createOutlinedMesh(new THREE.BoxGeometry(34.2, slabDepthH + 0.16, 2.3), sidewalkMat, 0.042, false, true);
-  promenade.position.set(0, -slabDepthH * 0.5 + 0.08, -1.15);
-  complexGroup.add(promenade);
-
-  const mallPlinth = createOutlinedMesh(new THREE.BoxGeometry(34.2, slabDepthH + 0.16, 9.8), stoneMat, 0.04, false, true);
-  mallPlinth.position.set(0, -slabDepthH * 0.5 + 0.08, -7.2);
-  complexGroup.add(mallPlinth);
-
-  const superWing = createSupermarketWing();
-  superWing.position.set(-11.1, 0.16, -2.3 - 4.4);
-  complexGroup.add(superWing);
-
-  const atrium = createMallAtriumCenter();
-  atrium.position.set(0, 0.16, -2.3 - 4.7);
-  complexGroup.add(atrium);
-
-  const retailWing = createMallRetailWing();
-  retailWing.position.set(11.1, 0.16, -2.3 - 4.4);
-  complexGroup.add(retailWing);
-
-  // Karrenstalling met een rij in elkaar geschoven winkelwagentjes
-  const corralRoof = createOutlinedMesh(new THREE.BoxGeometry(3.2, 0.12, 1.4), makeToonMat(0x2d8a4e), 0.02, false);
-  corralRoof.position.set(-15.3, 2.0, -1.15);
-  complexGroup.add(corralRoof);
-  [-1.5, 1.5].forEach((px) => {
-    const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.08), streetPostMat), 0.015);
-    post.position.set(-15.3 + px, 1.1, -1.15);
-    complexGroup.add(post);
+  // Indeling (lokaal; lx langs de weg, lz naar de weg). Voorgevels op lz -12, stoep tot -9,6, daarvoor het
+  // parkeerterrein tot 19,9 en een groene strook met de zuil tot aan de weg.
+  const X0 = -28, X1 = 41.3, FRONT = -12, WALK = -9.6, PZ1 = 19.9;
+  const BUILDINGS = [
+    { make: createMarket, x0: -28, x1: -9, d: 26 },
+    { make: createMallCenter, x0: -9, x1: 13, d: 24 },
+    { make: createShopRow, x0: 13, x1: 27, d: 14 },
+    { make: createOutfitters, x0: 27, x1: 40, d: 18 }
+  ];
+  BUILDINGS.forEach(({ make, x0, x1, d }) => {
+    const b = make(x1 - x0, d);
+    b.position.set((x0 + x1) / 2, 0.16, FRONT);
+    cg.add(b);
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, slabH, d), stoneMat);
+    plinth.position.set((x0 + x1) / 2, -slabH / 2 + 0.16, FRONT - d / 2);
+    cg.add(plinth);
+    collideRect(x0, x1, FRONT - d, FRONT);
   });
-  for (let k = 0; k < 5; k++) {
-    const cart = createShoppingCart();
-    cart.position.set(-16.6 + k * 0.6, 0.16, -1.15);
-    cart.rotation.y = Math.PI * 0.5;
-    // De mallgroep is alleen in lengte/breedte vergroot: wagentjes houden hun echte maat
-    cart.scale.set(0.95 / MALL_SCALE, 0.95, 0.95 / MALL_SCALE);
-    complexGroup.add(cart);
+
+  // Ondergrond: asfalt, stoep langs de gevels
+  const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(X1 - X0, slabH, PZ1 - WALK), storeAsphaltMat), 'paved');
+  pad.position.set((X0 + X1) / 2, -slabH / 2, (WALK + PZ1) / 2);
+  pad.receiveShadow = true;
+  cg.add(pad);
+  const walk = createOutlinedMesh(new THREE.BoxGeometry(X1 - X0, slabH + 0.16, FRONT - WALK === 0 ? 1 : WALK - FRONT), sidewalkMat, 0.042, false, true);
+  walk.position.set((X0 + X1) / 2, -slabH / 2 + 0.08, (FRONT + WALK) / 2);
+  cg.add(walk);
+
+  // Parkeren zoals in Amerika: rijpaden haaks op de winkels, aan weerszijden vakken (dubbele rijen, rug aan rug).
+  // Rijbaan langs de winkels (lz -9,6..-3,1), eilanden met bomen aan beide uiteinden van elk blok, rijbaan achter de
+  // vakken (13,4..19,9) waar de inrit op uitkomt; links langs de rand een gewone rijbaan.
+  const Z0 = -1.1, NB = 5, Z1 = Z0 + NB * PARK_BAY_W;
+  const PAIRS = [-21.5, -5.8, 9.9, 25.6]; // linkerrand van elk dubbel blok (2 x 4,6 m)
+  const CORRALS = [[-5.8 + PARK_BAY_D, NB - 1], [25.6, NB - 1]]; // [kolom-x0, vak]: hier staat een karrenstalling
+  const stripe = new THREE.PlaneGeometry(PARK_BAY_D, 0.16);
+  const midStripe = new THREE.PlaneGeometry(0.16, NB * PARK_BAY_W);
+  const stopGeo = new THREE.BoxGeometry(0.22, 0.1, 1.55);
+  const islandMat = blockLawnMat;
+  PAIRS.forEach((px) => {
+    [px, px + PARK_BAY_D].forEach((cx0, side) => {
+      const cxm = cx0 + PARK_BAY_D / 2;
+      for (let k = 0; k <= NB; k++) {
+        const s = new THREE.Mesh(stripe, storeLineMat);
+        s.rotation.x = -Math.PI / 2;
+        s.position.set(cxm, 0.015, Z0 + k * PARK_BAY_W);
+        cg.add(s);
+      }
+      for (let k = 0; k < NB; k++) {
+        const bz = Z0 + (k + 0.5) * PARK_BAY_W;
+        if (CORRALS.some(([cx, kk]) => Math.abs(cx - cx0) < 0.01 && kk === k)) continue;
+        // neus naar het midden van het blok; de wielstop vlak voor de middenlijn
+        const stop = new THREE.Mesh(stopGeo, wheelStopMat);
+        stop.position.set(side === 0 ? cx0 + PARK_BAY_D - 0.45 : cx0 + 0.45, 0.05, bz);
+        cg.add(stop);
+        const m = new THREE.Object3D();
+        m.position.set(cxm, 0, bz);
+        m.rotation.y = side === 0 ? Math.PI / 2 : -Math.PI / 2;
+        cg.add(m);
+        bayMarkers.push(m);
+      }
+    });
+    const ms = new THREE.Mesh(midStripe, storeLineMat);
+    ms.rotation.x = -Math.PI / 2;
+    ms.position.set(px + PARK_BAY_D, 0.016, (Z0 + Z1) / 2);
+    cg.add(ms);
+    // eilanden met een stoeprand en gras aan beide uiteinden van het blok
+    [[Z0 - 2.0, Z0], [Z1, Z1 + 1.5]].forEach(([a, b], end) => {
+      const w = PARK_BAY_D * 2;
+      const curb = createOutlinedMesh(new THREE.BoxGeometry(w, 0.26, b - a), stoneMat, 0.025, false, true);
+      curb.position.set(px + w / 2, 0.13, (a + b) / 2);
+      cg.add(curb);
+      const grass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, 0.06, b - a - 0.24), islandMat);
+      grass.position.set(px + w / 2, 0.28, (a + b) / 2);
+      cg.add(grass);
+      const spots = end === 0 ? [px + 2.3, px + w - 2.3] : [px + 2.3];
+      spots.forEach((tx) => {
+        const wp = toWorld(tx, (a + b) / 2);
+        const tree = createParkTree();
+        tree.position.set(wp.x, surfaceY + 0.3, wp.z);
+        tree.scale.setScalar(end === 0 ? 1.0 : 0.9);
+        scene.add(tree);
+        registerDestructible(tree, wp.x, surfaceY + 0.3, wp.z, 0.7, 'tree', 15, 'Parking lot tree');
+        markLastPlanted();
+      });
+      if (end === 1) {
+        const wp = toWorld(px + w - 2.3, (a + b) / 2);
+        createSmashableStreetLampAt(wp.x, surfaceY + 0.3, wp.z);
+      }
+    });
+  });
+  // karrenstallingen in een vak aan het eind van een rij
+  CORRALS.forEach(([cx0, k]) => {
+    const cxm = cx0 + PARK_BAY_D / 2;
+    const bz = Z0 + (k + 0.5) * PARK_BAY_W;
+    const corral = new THREE.Group();
+    const roof = createOutlinedMesh(new THREE.BoxGeometry(3.4, 0.12, 1.5), makeToonMat(0x2d8a4e), 0.02, false);
+    roof.position.y = 2.0;
+    corral.add(roof);
+    [-1.6, 1.6].forEach((px) => [-0.6, 0.6].forEach((pz) => {
+      const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.0, 0.08), streetPostMat), 0.015);
+      post.position.set(px, 1.0, pz);
+      corral.add(post);
+    }));
+    for (let i = 0; i < 4; i++) {
+      const cart = createShoppingCart();
+      cart.position.set(-1.1 + i * 0.6, 0, 0);
+      cart.rotation.y = Math.PI / 2;
+      cart.scale.setScalar(0.95);
+      corral.add(cart);
+    }
+    corral.position.set(cxm, 0, bz);
+    corral.rotation.y = Math.PI / 2;
+    cg.add(corral);
+    const wp = toWorld(cxm, bz);
+    hardColliders.push({ x: wp.x, z: wp.z, r: 1.3 });
+  });
+
+  // Lage haag rondom het parkeerterrein (open bij de inrit en langs de stoep); plat te rijden
+  {
+    const hedgeMat = registerSeasonalMat(0x3f6e3c, 0xe8eff4);
+    const DL = (lot.drivewayLX ?? 0) - 4.4;
+    const DR = (lot.drivewayLX ?? 0) + 4.4;
+    const HZ = PZ1 + 0.5;
+    const runs = [[X0 - 0.5, WALK, X0 - 0.5, HZ], [X1 + 0.5, WALK, X1 + 0.5, HZ], [X0 - 0.5, HZ, DL, HZ], [DR, HZ, X1 + 0.5, HZ]];
+    runs.forEach(([x0, z0, x1, z1]) => createHedgeRun({
+      toWorld, yaw, x0, z0, x1, z1, height: 0.6, thick: 0.8, mat: hedgeMat,
+      baseY: (x, z) => Math.max(surfaceY - 0.2, getTerrainHeight(x, z))
+    }));
   }
 
-  // Groente- en fruitkramen voor de supermarkt
+  // Stoep: lantaarns tussen de entrees, bankjes, prullenbakken, siergras bij de mall, groente voor de supermarkt
+  const walkY = surfaceY + 0.16;
+  [-27.2, -9.0, 13.0, 27.0, 40.6].forEach((lx) => { const wp = toWorld(lx, -10.0); createSmashableStreetLampAt(wp.x, walkY, wp.z); });
+  [[-6.2, -10.9], [10.2, -10.9]].forEach(([lx, lz]) => { const wp = toWorld(lx, lz); createBenchAt(wp.x, walkY, wp.z, yaw); });
+  [-11.2, 8.4, 24.4].forEach((lx) => { const wp = toWorld(lx, -10.4); createTrashBinAt(wp.x, walkY, wp.z); });
+  [-4.4, 8.4].forEach((lx) => placePlanter(toWorld, yaw, walkY, lx === -4.4 ? -5.0 : 9.0, -11.3, 2.2));
   {
     const stand = createProduceStand();
-    stand.position.set(-7.4, 0.16, -1.3);
-    stand.scale.set(1 / MALL_SCALE, 1, 1 / MALL_SCALE);
-    complexGroup.add(stand);
-    const sp = rl(-7.4, -1.3, yaw);
-    hardColliders.push({ x: baseX + sp.x, z: baseZ + sp.z, r: 1.1 });
+    stand.position.set(-26.0, 0.16, -10.9);
+    cg.add(stand);
+    const sp = toWorld(-26.0, -10.9);
+    hardColliders.push({ x: sp.x, z: sp.z, r: 1.1 });
   }
-
-  // Reclamezuil naast de inrit met de winkels eronder
-  const pylon = new THREE.Group();
-  [-1.2, 1.2].forEach((px) => {
-    const leg = createOutlinedMesh(new THREE.BoxGeometry(0.35, 8.0, 0.35), makeToonMat(0x52657a), 0.03);
-    leg.position.set(px, 4.0, 0);
-    pylon.add(leg);
-  });
-  const pylonTop = createOutlinedMesh(new THREE.BoxGeometry(4.2, 1.4, 0.4), makeToonMat(0xc9643b), 0.04, false);
-  const mallPylonTex = logoSignTexture('mall', { lines: ['PINEWOOD', 'MALL'], worldW: 4.0, worldH: 1.2, bg: '#c9643b', fg: '#fff8ee', plate: '#f7ead9' });
-  pylonTop.position.y = 7.6;
-  pylon.add(pylonTop);
-  [1, -1].forEach((side) => {
-    // logo (boodschappentas, op een crème rondje omdat de tas dezelfde kleur heeft als het bord) met de naam
-    const t = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 1.2), new THREE.MeshBasicMaterial({ map: mallPylonTex, ...SIGN_MAT_OPTS }));
-    t.position.set(0, 7.6, side * 0.25);
-    if (side < 0) t.rotation.y = Math.PI;
-    pylon.add(t);
-  });
-  [['SUPERMARKET', '#2d8a4e'], ['SHOES', '#d95d30'], ['FASHION', '#3b7ea1']].forEach(([label, bg], i) => {
-    const panel = createOutlinedMesh(new THREE.BoxGeometry(3.6, 0.6, 0.3), trimWhiteMat, 0.02, false);
-    panel.position.y = 6.4 - i * 0.72;
-    pylon.add(panel);
-    [1, -1].forEach((side) => {
-      const t = mallTextPlane(label, bg, '#ffffff', 3.4, 0.5);
-      t.position.set(0, 6.4 - i * 0.72, side * 0.2);
-      if (side < 0) t.rotation.y = Math.PI;
-      pylon.add(t);
-    });
-  });
-  // De zuil staat buiten de groep, op het gras voor de parkeerplaats naast de inrit
-  {
-    const pp = rotateLocal(-9.5, 26.9, yaw);
-    pylon.position.set(baseX + pp.x, getTerrainHeight(baseX + pp.x, baseZ + pp.z), baseZ + pp.z);
-    pylon.rotation.y = yaw;
-    scene.add(pylon);
-    hardColliders.push({ x: baseX + pp.x, z: baseZ + pp.z, r: 1.4 });
-  }
-
-  // Losse winkelwagentjes op de parkeerplaats (omrijdbaar)
-  [[-5.5, 7.4, 0.4], [7.4, 6.8, 2.2], [-12.5, 21.0, -1.0]].forEach(([lx, lz, rot]) => {
-    const lp = rl(lx, lz, yaw);
+  // losse winkelwagentjes op het parkeerterrein (omrijdbaar)
+  [[-13.0, 6.0, 0.4], [6.2, 15.5, 2.2], [22.4, 4.0, -1.0]].forEach(([lx, lz, rot]) => {
+    const wp = toWorld(lx, lz);
     const cart = createShoppingCart();
-    const wx = baseX + lp.x;
-    const wz = baseZ + lp.z;
-    cart.position.set(wx, surfaceY, wz);
+    cart.position.set(wp.x, surfaceY, wp.z);
     cart.rotation.y = yaw + rot;
     scene.add(cart);
-    registerDestructible(cart, wx, surfaceY, wz, 0.55, 'small', 6, 'Shopping cart');
+    registerDestructible(cart, wp.x, surfaceY, wp.z, 0.55, 'small', 6, 'Shopping cart');
   });
 
-  complexGroup.updateMatrixWorld(true);
-  [superWing, atrium, retailWing].forEach((wing) => {
-    addRoofStringLights(wing, wing.userData.lightSpecs.width, wing.userData.lightSpecs.yPos, wing.userData.lightSpecs.zFront);
-  });
-
-  [-13.8, -8.2, -2.7, 2.7, 8.2, 13.8].forEach((cx) => {
-    const wc = rl(cx, -6.8, yaw);
-    hardColliders.push({ x: baseX + wc.x, z: baseZ + wc.z, r: 4.35 * MALL_SCALE });
-  });
-
-  // Standaard parkeervak op het hele eiland: 2,6 m breed en 4,6 m diep
-  const bayWidth = PARK_BAY_W;
-  const bayDepth = PARK_BAY_D;
-  const stripeGeo = new THREE.PlaneGeometry(0.16, bayDepth);
-  const stopGeo = new THREE.BoxGeometry(1.55, 0.1, 0.22);
-
-  function addParkingRow(xCenters, rowZ, stopOffsetZ) {
-    const lineXs = [];
-    xCenters.forEach((cx, idx) => {
-      if (idx === 0 || Math.abs(cx - xCenters[idx - 1] - bayWidth) > 0.2) {
-        lineXs.push(cx - bayWidth * 0.5);
-      }
-      lineXs.push(cx + bayWidth * 0.5);
-
-      const stop = new THREE.Mesh(stopGeo, wheelStopMat);
-      stop.position.set(cx, 0.05, rowZ + stopOffsetZ);
-      complexGroup.add(stop);
-      markBay(stop, rowZ);
+  // Stenen zuil naast de inrit (~10 m, goed te lezen vanaf de weg): veldstenen voet, bakstenen schacht, bronzen
+  // paneel met logo en naam, daaronder de winkels
+  {
+    const pylon = new THREE.Group();
+    texturedBlock(pylon, 'stone', STONE, 4.6, 1.2, 1.6, 0, 0, 0, ['front', 'back', 'left', 'right']);
+    texturedBlock(pylon, 'brick', BRICK, 4.0, 8.4, 1.1, 0, 1.2, 0, ['front', 'back', 'left', 'right']);
+    box(pylon, 4.5, 0.5, 1.6, mallStoneMat, 0, 9.85, 0);
+    const tex = logoSignTexture('mall', { lines: ['PINEWOOD', 'MALL'], worldW: 3.4, worldH: 1.8, bg: '#8a6a3a', fg: '#f6e6c4', plate: '#f7ead9' });
+    [1, -1].forEach((side) => {
+      box(pylon, 3.6, 2.0, 0.08, bronzeMat, 0, 8.3, side * 0.57);
+      const t = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.8), new THREE.MeshBasicMaterial({ map: tex, ...SIGN_MAT_OPTS }));
+      t.position.set(0, 8.3, side * 0.62);
+      if (side < 0) t.rotation.y = Math.PI;
+      pylon.add(t);
+      [['MARKET', '#2d6a40'], ['BAKERY · DINER', '#7b2d26'], ['OUTFITTERS', '#2f5e3f']].forEach(([label, bg], i) => {
+        const t2 = mallTextPlane(label, bg, '#ffffff', 3.4, 0.62);
+        t2.position.set(0, 6.6 - i * 0.8, side * 0.57);
+        if (side < 0) t2.rotation.y = Math.PI;
+        pylon.add(t2);
+      });
     });
-
-    lineXs.forEach((lx) => {
-      const stripe = new THREE.Mesh(stripeGeo, storeLineMat);
-      stripe.rotation.x = -Math.PI * 0.5;
-      stripe.position.set(lx, 0.015, rowZ);
-      complexGroup.add(stripe);
-    });
+    const wp = toWorld(-1.4, 23.8);
+    pylon.position.set(wp.x, getTerrainHeight(wp.x, wp.z) - 0.1, wp.z);
+    pylon.rotation.y = yaw;
+    scene.add(pylon);
+    hardColliders.push({ x: wp.x, z: wp.z, r: 2.4 });
   }
-
-  // Drie rijen op één raster (de lijnen lopen door):
-  //   rij A  z 0,2..4,8    neus naar de mall          rijpad 1  z 4,8..9,6
-  //   rij B  z 9,6..14,2   neus naar de weg  ┐ rug aan rug
-  //   rij C  z 14,2..18,8  neus naar de mall ┘        rijpad 2  z 18,8..23,6 (hier komt de inrit op uit)
-  // In het midden een doorsteek tussen de twee rijpaden en het looppad naar de ingang.
-  const gridMain = [-14.0, -11.4, -8.8, -6.2, -3.6, 3.6, 6.2, 8.8, 11.4, 14.0];
-  const stopOff = PARK_BAY_D * 0.5 - 0.45;
-  [gridMain].forEach((grid) => {
-    addParkingRow(grid, 2.5, -stopOff);
-    addParkingRow(grid, 11.9, stopOff);
-    addParkingRow(grid, 16.5, -stopOff);
-  });
-  // Middenlijn tussen de rug-aan-rugrijen
-  [[-8.8, 13.0], [8.8, 13.0]].forEach(([mx, mw]) => {
-    const ml = new THREE.Mesh(new THREE.PlaneGeometry(mw, 0.14), storeLineMat);
-    ml.rotation.x = -Math.PI * 0.5;
-    ml.position.set(mx, 0.016, 14.2);
-    complexGroup.add(ml);
-  });
-
-  // Plantenstroken rondom de parkeerplaats. De lange stroken stoppen precies waar de voorstroken beginnen,
-  // zodat de hoeken netjes als een L aansluiten. Opening voor de inrit (midden); links en rechts gespiegeld.
-  const FRONT_Z0 = 23.6; // voorstrook loopt van 23,6 tot 25,0
-  const planterStrips = [
-    // [x0, x1, z0, z1]
-    [-16.7, -15.3, 0, FRONT_Z0],       // linkerrand
-    [-16.7, -5.9, FRONT_Z0, PARK_Z1],  // voor links (tot de inrit)
-    [5.9, 16.7, FRONT_Z0, PARK_Z1],    // voor rechts (vanaf de inrit)
-    [15.3, 16.7, 0, FRONT_Z0]          // rechterrand (spiegelbeeld van links)
-  ];
-  const hedgeMat = registerSeasonalMat(0x3f6e3c, 0xe8eff4);
-  planterStrips.forEach(([x0, x1, z0, z1]) => {
-    const w = x1 - x0;
-    const d = z1 - z0;
-    const cx = (x0 + x1) * 0.5;
-    const cz = (z0 + z1) * 0.5;
-    const curb = createOutlinedMesh(new THREE.BoxGeometry(w, 0.26, d), stoneMat, 0.025, false, true);
-    curb.position.set(cx, 0.13, cz);
-    complexGroup.add(curb);
-    const grass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.24, 0.06, d - 0.24), blockLawnMat);
-    grass.position.set(cx, 0.28, cz);
-    complexGroup.add(grass);
-    // Lage haag in het midden van de strook (0,7 m breed), doorlopend tot de hoek; plat te rijden
-    const along = w > d;
-    createHedgeRun({
-      toWorld: (lx, lz) => { const p = rl(lx, lz, yaw); return { x: baseX + p.x, z: baseZ + p.z }; },
-      yaw,
-      x0: along ? x0 + 0.15 : cx, z0: along ? cz : z0 + 0.15,
-      x1: along ? x1 - 0.15 : cx, z1: along ? cz : z1 - 0.15,
-      height: 0.5, thick: 0.7, mat: hedgeMat, baseY: surfaceY + 0.3
-    });
-  });
-  // Bomen: overal dezelfde regelmaat (~5,6 m), niet op de plek van een lantaarn, en niet voor een bord (de eerste
-  // boom van de zijstroken stond voor de winkelborden in de gevel)
-  const treeSpots = [
-    [-16.0, 7.4], [-16.0, 13.2], [-16.0, 19.0],
-    [-13.0, 24.3], [-8.6, 24.3],
-    [8.6, 24.3], [13.0, 24.3],
-    [16.0, 7.4], [16.0, 13.2], [16.0, 19.0]
-  ];
-  // Lantaarns: rondom het parkeerterrein (zijstroken en voorstrook), en vier langs de gevel
-  // rondom het parkeerterrein: twee op elke zijstrook en twee op de voorstrook (tussen de bomen)
-  const lampSpots = [[-16.0, 4.5], [-16.0, 16.1], [16.0, 4.5], [16.0, 16.1], [-10.8, 24.3], [10.8, 24.3]];
-  treeSpots.forEach(([tx, tz]) => {
-    const wp = rl(tx, tz, yaw);
-    const tree = createParkTree();
-    const ty = surfaceY + 0.3;
-    tree.position.set(baseX + wp.x, ty, baseZ + wp.z);
-    tree.scale.setScalar(1.15);
-    scene.add(tree);
-    registerDestructible(tree, baseX + wp.x, ty, baseZ + wp.z, 0.7, 'tree', 15, 'Parking lot tree');
-    markLastPlanted();
-  });
-  lampSpots.forEach(([lx, lz]) => {
-    const wp = rl(lx, lz, yaw);
-    createSmashableStreetLampAt(baseX + wp.x, surfaceY + 0.3, baseZ + wp.z);
-  });
-
-  const promY = surfaceY + 0.16;
-  [-15.8, -5.4, 5.4, 15.8].forEach((lx) => {
-    const wp = rl(lx, -0.5, yaw);
-    createSmashableStreetLampAt(baseX + wp.x, promY, baseZ + wp.z);
-  });
-
-  [-7.8, 7.8].forEach((lx) => {
-    const wp = rl(lx, -1.5, yaw);
-    createBenchAt(baseX + wp.x, promY, baseZ + wp.z, yaw);
-  });
-
-  [-13.0, -1.9, 13.0].forEach((lx) => {
-    const wp = rl(lx, -0.6, yaw);
-    createTrashBinAt(baseX + wp.x, promY, baseZ + wp.z);
-  });
 }
 buildGeneralStore();
 
 // Kaart: gebouwen krijgen hun soort mee (zie map-tags.js)
-export function createSupermarketWing(...args) { return declareScale(tagMap(createSupermarketWing__build(...args), 'shop'), { kind: 'work', door: 2.3, doorW: 1.3, etalage: 2.3 }); }
-export function createMallAtriumCenter(...args) { return declareScale(tagMap(createMallAtriumCenter__build(...args), 'shop'), { kind: 'work', door: 2.6, doorW: 3.5, etalage: 2.5 }); }
-export function createMallRetailWing(...args) { return declareScale(tagMap(createMallRetailWing__build(...args), 'shop'), { kind: 'work', floors: 2, window: 1.55, etalage: 2.3, ground: 4.0 }); }
-export function createHardwareStore(...args) { return declareScale(tagMap(createHardwareStore__build(...args), 'shop'), { kind: 'work', door: 2.6, doorW: 2.8, window: 1.9 }); }
-export function createMallCafe(...args) { return declareScale(tagMap(createMallCafe__build(...args), 'shop'), { kind: 'work', etalage: 2.0 }); }
+export function createMarket(...args) { return declareScale(tagMap(createMarket__build(...args), 'shop'), { kind: 'work', floors: 2, door: 2.5, doorW: 2.0, window: 1.8, etalage: 2.7, ground: 4.2 }); }
+export function createMallCenter(...args) { return declareScale(tagMap(createMallCenter__build(...args), 'shop'), { kind: 'work', floors: 2, door: 2.6, doorW: 2.8, window: 1.8, ground: 4.2 }); }
+export function createShopRow(...args) { return declareScale(tagMap(createShopRow__build(...args), 'shop'), { kind: 'work', door: 2.5, doorW: 2.0, etalage: 2.5 }); }
+export function createOutfitters(...args) { return declareScale(tagMap(createOutfitters__build(...args), 'shop'), { kind: 'work', door: 2.7, doorW: 3.4 }); }
