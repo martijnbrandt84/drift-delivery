@@ -64,9 +64,10 @@ ruralLots.forEach((lot) => {
     return;
   }
   if (lot.type === 'cinema') {
-    [[7.5, -1.6], [8.3, -2.1], [-12, -1.4]].forEach(([lx, lz]) => {
+    // op het voorplein (bovenkant 0,16 boven het kavel), niet op de hoogte van het terrein eronder
+    [[7.5, -1.6], [8.3, -2.1], [-10.9, -1.7]].forEach(([lx, lz]) => {
       const w = lotLocalToWorld(lot, lx, lz);
-      addPumpkin(w.x, w.z, 1.0);
+      addPumpkin(w.x, w.z, 1.0, lot.roadY - 0.02 + 0.16);
     });
     return;
   }

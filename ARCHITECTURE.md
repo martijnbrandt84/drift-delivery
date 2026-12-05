@@ -69,6 +69,14 @@ bij overstappen).
   (`insetPoly(blok, WALK)`), voorgevel naar +z, oorsprong midden onder de voorgevel (`downtown-kit.js`); botsranden
   via `rectColliders`. Straatmeubilair altijd via `placeStreetFurniture`. Dorpskruispunten staan in `INTERSECTIONS`
   met `town: true` (geen ronde asfaltschijf). `tools/tests/downtown.test.mjs` bewaakt de regels.
+  **Grond onder de blokken**: binnen een blok en in een strook van `TOWN_WALL_STRIP` (3,2 m, iets meer dan de
+  diagonaal van een terreinvak van 2,15 m) erachter komt het terrein nooit boven de stoep (`townGroundIsLow`, gebruikt
+  in `getRawTerrainHeight`); onder een straat op dorpshoogte blijft het terrein ongemoeid, onder een hoger liggende weg
+  (de valleiweg) gaat het in de strook mee omlaag en vervalt daar de berm. Waar het land of de weg achter de strook
+  hoger ligt dan de stoep, bouwt `townRetainingWalls` (`downtown.js`) een keermuur op de rand van het blok: stenen
+  muur, crème deklijst en een grastalud tot het terrein of de weg, in stukken van 1 m. Meten:
+  `node audits/ground-sink.mjs` (bestrating en losse voorwerpen tegen het terrein; bij een haag telt de bovenkant
+  `topY`, want een haag met een strakke bovenkant loopt bewust onder de grond door, zoals de voorhaag van de villa).
   Alle panden gaan via `place()` (grondvlak in `footprints`): daarna krijgen vrije achterkanten een achtergevel
   (`finishBacks`, `userData.addBack` in de bouwfuncties).
 - **Rivieroevers** (`world/terrain.js`, `getRiverEdge` in `world/roads.js`): alle rivieren (`PROFILED_RIVERS`: de zuidelijke rivier, de Bear River, Meadow Brook en Pond Creek, elk met hun eigen breedte)
@@ -148,6 +156,8 @@ bij overstappen).
     meshes terug, hun stuk in het samengevoegde mesh wordt ingeklapt) en `refreeze` voegt ze weer samen.
   - **Afspraak**: een object dat de code later nog aanpast (zichtbaarheid, materiaal, plek) moet `markDynamic`
     krijgen of in een uitsluitlijst staan; anders gaat de aanpassing stil verloren.
+  - Alleen een kleur laten wisselen kan zonder `markDynamic`: het samengevoegde mesh houdt hetzelfde materiaal-
+    object. Zo lopen de lampjes van de bioscoop (twee materialen om en om, `updateCinema` in `places/cinema.js`).
     `tools/tests/merge.test.mjs` controleert dit.
   - Per voertuig: vaste carrosseriedelen per materiaal samengevoegd (`mergeVehicleBody` in `vehicle-kit.js`);
     wissers, lampen, zwaailichten, stopbord en seizoensdelen blijven los.

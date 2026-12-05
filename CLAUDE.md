@@ -213,6 +213,30 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   je zonder steken een vak in draait. Een inrit van ~6 m naar de weg. Aan de weg
   een eigen bord met logo op twee palen (geen wegwijzer). Het meer ligt aan de overkant van de weg en speelt geen
   rol. Geen gekruiste dakspanten op de nok (oogden als losse puntjes); balkkoppen steken hooguit 0,2 m uit.
+- **Zagerij Pinewood Timber** (`buildSawmill` in `places/attractions.js`, kwaliteitsslag Z-A: doorontwikkeld, geen
+  nieuw concept): open houtplaats in het bos, de indeling blijft (hal achterin, stammen rechts, planken links,
+  zaagselberg, kantoortje met PINEWOOD TIMBER aan de weg). De zaaghal is 5,5 m (hal) met een rood zadeldak, crème
+  windveren, een ventilatiekap op de nok, kopgevels van planken met latten en palen met schoren aan de open voorkant.
+  Het werk is zichtbaar: een stammenbrug met kettingen voert van de stammen naar de opening in de rechter kopgevel,
+  de stam schuift over de zaagtafel naar de draaiende zaag, links komen de planken over een rollenbaan naar buiten,
+  een afzuigbuis op een paal loopt door het dak naar de zaagselberg. Het grind heeft een natuurlijke rand en
+  wielsporen; het kantoortje een veranda met afdakje, lantaarn en bankje en een kachelpijp die rookt.
+- **Pinewood Cinema** (`places/cinema.js`, kwaliteitsslag B-A met B-B): de rode art-deco doos blijft. Alle kanten
+  af: pilasters met gouden kop rondom, gouden randen op de getrapte kroon met een gouden zonnewaaier, op de zijgevels
+  posterkasten en een nooduitgang met gouden afdakje en lampje, achterop een dienstdeur en airco-kasten op het dak (geen toneelhuis: voegde niets toe).
+  Het gele CINEMA-bord is 9 m (ruim boven de kroon) met lopende lampjes langs de rand, net als de luifel (ook op de
+  kopse kanten). De indeling van het parkeerterrein blijft (twee rijen met de neus naar de bioscoop; een opzet met
+  één rijbaan en boomeilanden is afgewezen). Het asfalt van het parkeerterrein begint precies waar het plein ophoudt
+  (geen stoep over het parkeerterrein). Het plein loopt alleen aan de kant van Downtown door tot de rand van het
+  kavel (zijplein) en gaat over de hele lengte glooiend over in het **uitgaansplein**: zijplein, de strook ernaast en
+  de hoek van Business boven de bank zijn **één vloer** van terrazzo (crème met spikkels, zonder rode band langs de
+  randen: afgewezen); alleen de stoep langs Cedar Street en het eind van Main Street blijft stoeptegels. Voor de
+  deuren een halve zon in rood en goud, op het zijplein een art-deco ster met een gouden lijn. Op het uitgaansplein
+  zes zwarte masten met gouden knop (vast) met lichtslingers kriskras erover (warm wit en amber), zes
+  bistrotafeltjes met twee stoeltjes zonder parasol eronder (omver te rijden; het terras van Starlight Cafe in de
+  bank) en plantenbakken met siergras langs de straatkant. Op het zijplein (geen slingers) twee bomen in een rooster, een bankje dat naar de posters op de zijgevel
+  kijkt tussen plantenbakken met siergras, achterin een Downtown-lantaarn en een prullenbak; de smalle kant blijft rustig
+  (alleen een lantaarn bij het kassahokje; meer oogde te aangekleed).
 - **Logo's van bedrijven**: eenvoudige vlakke vormen met inktlijn, zoals de eerste logoronde (de verfijndere
   variant met schaduwtinten en boogtekst is afgewezen). De naam staat altijd helemaal op één ondergrond: niet half
   over de rand van een vlak, niet buiten het logo en niet achter een vorm. Lichte tekst op een kleurvlak krijgt een
@@ -252,7 +276,8 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 - **Straten even breed als op de rest van het eiland** (9,6 m, 2 x 4,8 m) met dezelfde markering (witte kantlijn,
   gestreepte gele middenlijn); het voelt als één wegennet. **De stoep is overal even breed** (3 m).
 - **Stoepen lopen overal door**: elk blok loopt van stoeprand tot stoeprand met stoep rondom; geen gras- of
-  asfaltstrook tussen blok en straat. Geen parkeerstroken langs de straten en geen parkeerterreinen bij kantoren.
+  asfaltstrook tussen blok en straat. **Nergens gras door de stoep**: ligt het land of de valleiweg achter een blok
+  hoger, dan staat er een keermuur (veldsteen met crème deklijst, grastalud erboven) op de rand van de stoep. Geen parkeerstroken langs de straten en geen parkeerterreinen bij kantoren.
 - **Panden langs alle straatkanten, uniform per blok** (`fillLot`): ook aan de zijstraten gevels, hoekpanden met
   ramen in de zijgevel. Per rij gelijke breedtes (5-7 m), dezelfde rooilijn en dezelfde hoogte (Main Street 3 lagen,
   zijstraten 2, stadshuizen 3). Variatieregel: buren verschillen in kleur en kop (kroonlijst, borstwering, fronton,
@@ -270,7 +295,10 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 - **Business is één geheel**: gekozen kantoren 16 (nieuwbouw in baksteen: grote ramen met diepe neggen, glazen
   winkelpui, plat dak), 17 (oud bakstenen pand met een terugliggende glazen opbouw en daktuin) en 3 (de hoektoren,
   één keer, aan het eind van Main Street waar de straat naar Cedar Street afbuigt, zodat je de toren door heel
-  Main Street ziet; de toren staat binnen de gevel). Het oostelijkste blok loopt door tot vlak bij de valleiweg. Regels: gedeelde stenen voet en kroonlijsten op
+  Main Street ziet; de toren staat binnen de gevel). Het oostelijkste blok (naast de bioscoop) heeft drie panden aan
+  Cedar Street (de bank, het pand met glazen opbouw, Northwoods) en houdt minstens 6 m vrij van de valleiweg, met een
+  keermuur en talud ertussen (een vierde pand vlak aan de weg is weggehaald). Op de begane grond van de bank, aan het
+  uitgaansplein, zit **Starlight Cafe** (glazen pui, dubbele deur, groene luifel, naam op de gevel). Regels: gedeelde stenen voet en kroonlijsten op
   3, 4 of 5 lagen; rode en bruine baksteen, lichte steen, crème lijsten, glas; bij Main Street lager, richting de
   bioscoop hoger (tot 6 lagen). Panden 6-12 m breed, niet diep (7-10 m).
 - **Wonen**: brownstone-rijtjeshuizen (A, stoep-trapje met leuningen, erker over twee lagen, kroonlijst of

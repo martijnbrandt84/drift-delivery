@@ -7,9 +7,10 @@ import { hardColliders, registerDestructible, markLastPlanted, destructibles, sy
 import { LOOKOUT_HILL } from '../world/landscape.js';
 import { clearVegetationAround } from '../world/vegetation.js';
 import { getClosestNetworkRoad } from '../world/roads.js';
-import { getTerrainHeight, getLocalSlope } from '../world/terrain.js';
-import { houseWindows, warmWindowMat, createLogCabin, PARK_BAY_W, PARK_BAY_D, markBay, nightLampHalos, lampHaloMat, streetLampGlow } from './town.js';
+import { getTerrainHeight, getTerrainCoverHeight, getLocalSlope } from '../world/terrain.js';
+import { houseWindows, warmWindowMat, createLogCabin, PARK_BAY_W, PARK_BAY_D, markBay, nightLampHalos, lampHaloMat, streetLampGlow, chimneySmokes, createBenchAt } from './town.js';
 import { buildWoodenCoaster, updateCoasters } from './coaster.js';
+import { updateCinema } from './cinema.js';
 import { createCarousel, createFerrisWheel, createBigTop, createFoodStand, updateFairRides } from './fair-rides.js';
 import { createRoadSign } from '../world/scenery.js';
 import { buildPickupTruckMesh, parkedCars } from '../vehicles/vehicles.js';
@@ -38,6 +39,7 @@ const stoneGreyMat = makeToonMat(0x8d8379);
 const whiteMat = makeToonMat(0xf6f2ea);
 const steelMat = makeToonMat(0x7a838c);
 const sawBladeMat = makeToonMat(0xc9d2da);
+const creamMat = makeToonMat(0xf7ead9);
 const bulbMats = [0xffd23f, 0xff6a4a, 0x5ef2d6, 0xf7f7f7].map((c) => new THREE.MeshBasicMaterial({ color: c }));
 const bulbGeo = new THREE.SphereGeometry(0.11, 6, 5);
 
@@ -85,14 +87,24 @@ function smallCabin(w, h, d, wallMat, roofMat) {
   const roof = createOutlinedMesh(rGeo, roofMat, 0.05);
   roof.position.y = h + 0.1;
   g.add(roof);
+  // deur en raam staan op de vloer van de veranda (0,35 m): de deur begint op de vloer, het raam zit boven de
+  // rugleuning van het bankje ervoor, in een crème kozijn met vensterbank
+  const floorY = 0.35;
   const door = createOutlinedMesh(new THREE.BoxGeometry(0.9, 2.1, 0.1), darkWoodMat, 0.025, false);
-  door.position.set(-w * 0.22, 1.15, d * 0.5 + 0.04);
+  door.position.set(-w * 0.22, floorY + 1.05, d * 0.5 + 0.04);
   g.add(door);
-  const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.8), warmWindowMat));
-  win.position.set(w * 0.22, 1.6, d * 0.5 + 0.06);
+  const winY = floorY + 1.15 + 0.5;
+  const frame = createOutlinedMesh(new THREE.BoxGeometry(1.3, 1.2, 0.08), creamMat, 0.02, false);
+  frame.position.set(w * 0.22, winY, d * 0.5 + 0.03);
+  g.add(frame);
+  const sill = createOutlinedMesh(new THREE.BoxGeometry(1.5, 0.08, 0.22), creamMat, 0.015, false);
+  sill.position.set(w * 0.22, winY - 0.62, d * 0.5 + 0.1);
+  g.add(sill);
+  const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.0), warmWindowMat));
+  win.position.set(w * 0.22, winY, d * 0.5 + 0.08);
   g.add(win);
   houseWindows.push({ mesh: win, timer: Math.random() * 10 });
-  return declareScale(g, { kind: 'small', door: 2.1, doorW: 0.9, window: 0.8 });
+  return declareScale(g, { kind: 'small', door: 2.1, doorW: 0.9, window: 1.0 });
 }
 
 function picnicTable(mat) {
@@ -445,27 +457,138 @@ function logStack(rows, length, radius, mat) {
 function buildSawmill(lot) {
   const { g, collide, toWorld } = lotFrame(lot);
 
-  const yard = tagMap(createOutlinedMesh(new THREE.BoxGeometry(32, 0.3, 30), gravelMat, 0.03, false, true), 'yard');
-  yard.position.set(0, 0.05, 2);
+  // Erf van grind met een natuurlijke rand (afgeronde hoeken, licht golvend) en wielsporen van de inrit naar de
+  // stammen en naar het hout
+  const yardShape = new THREE.Shape();
+  for (let k = 0; k <= 64; k++) {
+    const a = (k / 64) * Math.PI * 2;
+    const c = Math.cos(a), sn = Math.sin(a);
+    const px = 16 * Math.sign(c) * Math.abs(c) ** 0.4 * (1 + 0.025 * Math.sin(a * 5));
+    const pz = 2 + 15 * Math.sign(sn) * Math.abs(sn) ** 0.4 * (1 + 0.02 * Math.cos(a * 3));
+    if (k === 0) yardShape.moveTo(px, -pz);
+    else yardShape.lineTo(px, -pz);
+  }
+  const yardGeo = new THREE.ExtrudeGeometry(yardShape, { depth: 0.3, bevelEnabled: false, curveSegments: 1 }).rotateX(-Math.PI * 0.5).translate(0, -0.1, 0);
+  const yard = tagMap(createOutlinedMesh(yardGeo, gravelMat, 0.03, false, true), 'yard');
   g.add(yard);
+  const tracks = [];
+  const track = (pts) => {
+    const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    const ps = curve.getSpacedPoints(40);
+    [-0.9, 0.9].forEach((off) => {
+      const pos = [];
+      const idx = [];
+      ps.forEach((p, i) => {
+        const q = ps[Math.min(ps.length - 1, i + 1)], o = ps[Math.max(0, i - 1)];
+        const dx = q.x - o.x, dz = q.z - o.z, l = Math.hypot(dx, dz) || 1;
+        const nx = -dz / l, nz = dx / l;
+        [off - 0.22, off + 0.22].forEach((t) => pos.push(p.x + nx * t, 0.215, p.z + nz * t));
+        if (i > 0) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      tracks.push(geo.toNonIndexed());
+    });
+  };
+  track([[0.5, 17.5], [1.5, 9], [6, 2], [9.5, -1.5]]);
+  track([[-0.5, 17.5], [-2.5, 8], [-7, 3], [-10, 2.2]]);
+  const trackMat = registerSeasonalMat(0xb39c78, 0xdde5ec);
+  trackMat.side = THREE.DoubleSide;
+  // lijn-audit: platte wielsporen op het grind (geen eigen lijn)
+  g.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(tracks), trackMat));
 
-  // Open zaagloods met cirkelzaag
+  // Zaaghal: zelfde plek en lengte als de oude open loods, nu een hal van 5,5 m met zadeldak, kopgevels van planken met
+  // latten (met een opening voor de rollenbaan), palen met schoren aan de open voorkant en een ventilatiekap op de nok.
+  // Binnen de zaagstraat: de stam schuift over de zaagtafel naar de draaiende cirkelzaag.
   const shed = tagMap(new THREE.Group(), 'industry');
   const len = 16;
   const depth = 8;
-  const h = 4.6;
+  const h = 5.5;
+  const rise = 2.6;
   const back = createOutlinedMesh(new THREE.BoxGeometry(len, h, 0.3), logWallMat, 0.045);
   back.position.set(0, h * 0.5, -depth * 0.5);
   shed.add(back);
+  const OPEN = 0.95; // halve breedte van de opening in de kopgevels (rollenbaan erin en eruit)
+  [-1, 1].forEach((sx) => {
+    const x = sx * len * 0.5;
+    [[-depth * 0.5, -OPEN], [OPEN, depth * 0.5]].forEach(([z0, z1]) => {
+      const wall = createOutlinedMesh(new THREE.BoxGeometry(0.3, h, z1 - z0), logWallMat, 0.04);
+      wall.position.set(x, h * 0.5, (z0 + z1) * 0.5);
+      shed.add(wall);
+    });
+    const lintel = createOutlinedMesh(new THREE.BoxGeometry(0.3, h - 2.4, OPEN * 2), logWallMat, 0.035, false);
+    lintel.position.set(x, 2.4 + (h - 2.4) * 0.5, 0);
+    shed.add(lintel);
+    const tri = new THREE.Shape();
+    tri.moveTo(-depth * 0.5, 0);
+    tri.lineTo(0, rise);
+    tri.lineTo(depth * 0.5, 0);
+    tri.closePath();
+    const gable = createOutlinedMesh(new THREE.ExtrudeGeometry(tri, { depth: 0.3, bevelEnabled: false }).translate(0, 0, -0.15).rotateY(Math.PI * 0.5), logWallMat, 0.04, false);
+    gable.position.set(x, h, 0);
+    shed.add(gable);
+  });
+  // latten op de kopgevels (buitenkant) en de binnenkant van de achterwand: de latten zijn zelf de lijnen
+  const battens = [];
+  [-1, 1].forEach((sx) => {
+    for (let z = -depth * 0.5 + 0.3; z < depth * 0.5; z += 0.55) {
+      if (Math.abs(z) < OPEN + 0.05) {
+        battens.push(new THREE.BoxGeometry(0.06, h - 2.4, 0.08).translate(sx * (len * 0.5 + 0.17), 2.4 + (h - 2.4) * 0.5, z));
+      } else {
+        const top = h + rise * (1 - Math.abs(z) / (depth * 0.5)) - 0.1;
+        battens.push(new THREE.BoxGeometry(0.06, top, 0.08).translate(sx * (len * 0.5 + 0.17), top * 0.5, z));
+      }
+    }
+  });
+  for (let x = -len * 0.5 + 0.35; x < len * 0.5; x += 0.55) battens.push(new THREE.BoxGeometry(0.08, h - 0.1, 0.06).translate(x, (h - 0.1) * 0.5, -depth * 0.5 + 0.18));
+  shed.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(battens), darkWoodMat));
+  // palen met een balk en schoren aan de open voorkant
   for (let px = -len * 0.5; px <= len * 0.5 + 0.01; px += len / 4) {
-    const post = createOutlinedMesh(new THREE.BoxGeometry(0.35, h + 0.6, 0.35), darkWoodMat, 0.03, false);
-    post.position.set(px, (h + 0.6) * 0.5, depth * 0.5);
+    const post = createOutlinedMesh(new THREE.BoxGeometry(0.35, h, 0.35), darkWoodMat, 0.03, false);
+    post.position.set(px, h * 0.5, depth * 0.5);
     shed.add(post);
+    [-1, 1].forEach((d) => {
+      if (Math.abs(px + d * 1.0) > len * 0.5) return;
+      const brace = createOutlinedMesh(new THREE.BoxGeometry(1.5, 0.2, 0.2), darkWoodMat, 0.02, false);
+      brace.position.set(px + d * 0.5, h - 0.9, depth * 0.5);
+      brace.rotation.z = d * Math.PI * 0.25;
+      shed.add(brace);
+    });
   }
-  const roof = createOutlinedMesh(new THREE.BoxGeometry(len + 1.2, 0.3, depth + 2.0), roofRedMat, 0.05);
-  roof.position.set(0, h + 0.7, 0.2);
-  roof.rotation.x = -0.12;
-  shed.add(roof);
+  const beam = createOutlinedMesh(new THREE.BoxGeometry(len + 0.35, 0.4, 0.4), darkWoodMat, 0.03, false);
+  beam.position.set(0, h - 0.2, depth * 0.5);
+  shed.add(beam);
+  // zadeldak (nok langs de lengte) met crème windveren op de kopse kanten
+  const slope = Math.atan2(rise, depth * 0.5);
+  const run = depth * 0.5 + 0.6;
+  const slabLen = run / Math.cos(slope);
+  [-1, 1].forEach((sz) => {
+    const slab = createOutlinedMesh(new THREE.BoxGeometry(len + 1.2, 0.3, slabLen), roofRedMat, 0.05);
+    slab.position.set(0, h + rise - (run * 0.5) * Math.tan(slope) + 0.15, sz * run * 0.5);
+    slab.rotation.x = sz * slope;
+    shed.add(slab);
+    [-1, 1].forEach((sx) => {
+      const barge = createOutlinedMesh(new THREE.BoxGeometry(0.12, 0.34, slabLen), creamMat, 0.02, false);
+      barge.position.set(sx * (len * 0.5 + 0.62), h + rise - (run * 0.5) * Math.tan(slope) + 0.12, sz * run * 0.5);
+      barge.rotation.x = sz * slope;
+      shed.add(barge);
+    });
+  });
+  // ventilatiekap op de nok
+  const vent = createOutlinedMesh(new THREE.BoxGeometry(2.4, 0.9, 1.3), creamMat, 0.03, false);
+  vent.position.set(-1.5, h + rise + 0.25, 0);
+  shed.add(vent);
+  const ventRoofShape = new THREE.Shape();
+  ventRoofShape.moveTo(-1.0, 0);
+  ventRoofShape.lineTo(0, 0.55);
+  ventRoofShape.lineTo(1.0, 0);
+  ventRoofShape.closePath();
+  const ventRoof = createOutlinedMesh(new THREE.ExtrudeGeometry(ventRoofShape, { depth: 2.8, bevelEnabled: false }).translate(0, 0, -1.4).rotateY(Math.PI * 0.5), roofRedMat, 0.03, false);
+  ventRoof.position.set(-1.5, h + rise + 0.7, 0);
+  shed.add(ventRoof);
+  // zaagstraat
   const table = createOutlinedMesh(new THREE.BoxGeometry(12, 0.9, 1.6), darkWoodMat, 0.035);
   table.position.set(0, 0.6, 0);
   shed.add(table);
@@ -473,6 +596,8 @@ function buildSawmill(lot) {
   log.rotation.z = Math.PI * 0.5;
   log.position.set(-2, 1.6, 0);
   shed.add(log);
+  sawLogs.push(log);
+  markDynamic(log); // schuift naar de zaag (zie updateAttractions)
   const blade = createOutlinedMesh(new THREE.CylinderGeometry(1.3, 1.3, 0.08, 24), sawBladeMat, 0.03, false);
   blade.rotation.x = Math.PI * 0.5;
   blade.position.set(3, 1.5, 0);
@@ -480,7 +605,54 @@ function buildSawmill(lot) {
   sawBlades.push(blade);
   markDynamic(blade); // draait/beweegt (zie core/static.js)
   shed.position.set(-3, 0.15, -8);
-  g.add(shed);
+  g.add(declareScale(shed, { kind: 'hall' }));
+
+  // Stammenbrug: een schuine vloer met kettingen van de stammenstapel naar de opening in de rechter kopgevel
+  const deck = new THREE.Group();
+  const deckLen = 4.0;
+  const deckDrop = 0.75;
+  const deckTilt = Math.atan2(deckDrop, deckLen);
+  const floor = createOutlinedMesh(new THREE.BoxGeometry(Math.hypot(deckLen, deckDrop), 0.25, 4.6), darkWoodMat, 0.035, false);
+  floor.rotation.z = -deckTilt;
+  floor.position.set(deckLen * 0.5, 0.95 - deckDrop * 0.5, 0);
+  deck.add(floor);
+  [-1.2, 1.2].forEach((cz) => {
+    const chain = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(deckLen, deckDrop), 0.06, 0.18), steelMat);
+    chain.rotation.z = -deckTilt;
+    chain.position.set(deckLen * 0.5, 0.95 - deckDrop * 0.5 + 0.15, cz);
+    deck.add(chain);
+  });
+  [1.2, 2.7].forEach((dx) => {
+    const l = createOutlinedMesh(new THREE.CylinderGeometry(0.42, 0.42, 4.4, 10).rotateX(Math.PI * 0.5), logWallMat, 0.03, false);
+    l.position.set(dx, 0.95 - deckDrop * (dx / deckLen) + 0.55, 0);
+    deck.add(l);
+  });
+  deck.position.set(5.2, 0.15, -8);
+  g.add(deck);
+  // Rollenbaan links: de planken komen de hal uit
+  const roller = new THREE.Group();
+  const frame = createOutlinedMesh(new THREE.BoxGeometry(4.2, 0.18, 1.5), darkWoodMat, 0.025, false);
+  frame.position.set(0, 0.72, 0);
+  roller.add(frame);
+  const rolls = [];
+  const legs = [];
+  for (let k = 0; k < 8; k++) rolls.push(new THREE.CylinderGeometry(0.1, 0.1, 1.4, 8).rotateX(Math.PI * 0.5).translate(-1.9 + k * 0.54, 0.86, 0));
+  [-1.9, 1.9].forEach((x) => [-0.6, 0.6].forEach((z) => legs.push(new THREE.BoxGeometry(0.16, 0.7, 0.16).translate(x, 0.35, z))));
+  roller.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(rolls), steelMat, 0.015, false));
+  roller.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(legs), darkWoodMat, 0.015, false));
+  [0, 1].forEach((k) => {
+    const plank = createOutlinedMesh(new THREE.BoxGeometry(3.6, 0.12, 0.5), lightWoodMat, 0.015, false);
+    plank.position.set(-0.2 + k * 0.3, 1.03 + k * 0.12, -0.25 + k * 0.45);
+    roller.add(plank);
+  });
+  roller.position.set(-13.3, 0.15, -8);
+  g.add(roller);
+  // Afzuigbuis van de zaag door het dak naar de zaagselberg, op een paal
+  const pipeCurve = new THREE.CatmullRomCurve3([[-8.0, 7.2, -9.2], [-12.4, 7.5, -9.2], [-13.6, 5.2, -7.3], [-14, 3.1, -6.2]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  g.add(createOutlinedMesh(new THREE.TubeGeometry(pipeCurve, 32, 0.24, 8, false), steelMat, 0.03, false));
+  const pipePost = createOutlinedMesh(new THREE.BoxGeometry(0.25, 7.3, 0.25), darkWoodMat, 0.025, false);
+  pipePost.position.set(-12.4, 3.65 + 0.15, -9.6);
+  g.add(pipePost);
   [-10, -3, 4].forEach((lx) => collide(lx, -10.5, 2.8));
 
   // Boomstammenstapels (overhoop te rijden, zie log-piles.js) en plankenstapels
@@ -521,12 +693,40 @@ function buildSawmill(lot) {
     office.add(name);
   });
   collide(10.5, 14, 2.9);
+  // veranda voor de deur (kopse kant, naar het erf) met afdakje, lantaarn en een bankje; kachelpijp die rookt
+  const porch = createOutlinedMesh(new THREE.BoxGeometry(4.8, 0.25, 1.8), lightWoodMat, 0.03, false);
+  porch.position.set(0, 0.22, 2.0 + 0.9);
+  office.add(porch);
+  [-2.2, 2.2].forEach((px) => {
+    const post = createOutlinedMesh(new THREE.BoxGeometry(0.18, 2.55, 0.18), darkWoodMat, 0.02, false);
+    post.position.set(px, 0.35 + 1.27, 2.0 + 1.65);
+    office.add(post);
+  });
+  const porchRoof = createOutlinedMesh(new THREE.BoxGeometry(5.2, 0.16, 2.3), roofRedMat, 0.03, false);
+  porchRoof.position.set(0, 2.98, 2.0 + 1.0);
+  porchRoof.rotation.x = 0.14;
+  office.add(porchRoof);
+  const lamp = createOutlinedMesh(new THREE.BoxGeometry(0.22, 0.3, 0.2), streetLampGlow, 0.015, false);
+  lamp.position.set(-1.95, 2.25, 2.0 + 0.12);
+  office.add(lamp);
+  const lampHalo = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), lampHaloMat);
+  lampHalo.position.set(-1.95, 2.25, 2.25);
+  lampHalo.visible = false;
+  office.add(lampHalo);
+  nightLampHalos.push(lampHalo);
+  const pipe = createOutlinedMesh(new THREE.CylinderGeometry(0.14, 0.14, 1.7, 8), steelMat, 0.02, false);
+  pipe.position.set(1.2, 4.35, -0.8);
+  office.add(pipe);
+  g.updateMatrixWorld(true);
+  chimneySmokes.push({ origin: new THREE.Vector3(1.2, 5.25, -0.8).applyMatrix4(office.matrixWorld), timer: 0.4 });
+  const benchW = new THREE.Vector3(1.0, 0.35, 2.9).applyMatrix4(office.matrixWorld);
+  createBenchAt(benchW.x, benchW.y, benchW.z, lot.yaw - Math.PI * 0.5);
 
   // Geparkeerde pickup bij het kantoor
   const truck = buildPickupTruckMesh(0x7a3a2a, 'Sawmill Pickup');
   const tc = Math.cos(lot.yaw);
   const ts = Math.sin(lot.yaw);
-  const [plx, plz] = [5.5, 12.5];
+  const [plx, plz] = [4.2, 12.5];
   truck.root.position.set(lot.x + plx * tc + plz * ts, lot.roadY, lot.z - plx * ts + plz * tc);
   truck.root.rotation.y = lot.yaw + Math.PI;
   scene.add(truck.root);
@@ -550,6 +750,7 @@ function buildSawmill(lot) {
   });
 }
 const sawBlades = [];
+const sawLogs = [];
 
 // ---------------------------------------------------------
 // HERFSTKERMIS
@@ -692,7 +893,7 @@ function buildFair(lot) {
   const groundY = lot.roadY - 0.16;
   const placeLoose = (obj, lx, lz, rotOff, r, pts, label, yOff = 0) => {
     const w = toWorld(lx, lz);
-    const y = groundY + yOff;
+    const y = Math.max(groundY, getTerrainCoverHeight(w.x, w.z)) + yOff; // op het terrein, dat licht glooit
     obj.position.set(w.x, y, w.z);
     obj.rotation.y = lot.yaw + rotOff;
     scene.add(obj);
@@ -1002,7 +1203,10 @@ ruralLots.forEach((lot) => {
 export function updateAttractions(elapsed, dt, isNight) {
   updateCoasters(dt);
   updateFairRides(elapsed);
+  updateCinema(elapsed);
   sawBlades.forEach((b) => { b.rotation.y = elapsed * 14; });
+  // de stam schuift langzaam naar de zaag en begint dan opnieuw
+  sawLogs.forEach((l) => { l.position.x = -6.5 + ((elapsed * 0.7) % 6.2); });
   fireFlames.forEach((f, i) => {
     const flicker = 0.85 + Math.sin(elapsed * 11 + i * 2.1) * 0.12 + Math.sin(elapsed * 23 + i) * 0.05;
     f.mesh.scale.set(1, flicker, 1);

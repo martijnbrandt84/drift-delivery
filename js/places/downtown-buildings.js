@@ -640,7 +640,9 @@ export function buildOfficeTurret({ w = 15, d = 7.5, floors = 4, brick = 0x9a4a3
 // met donkere stijlen. Geen ornament.
 // ---------------------------------------------------------
 const steelMat = makeToonMat(0x2f3638);
-export function buildOfficeNewBrick({ w = 9, d = 8, floors = 4, brick = 0xb5643f, label = null, sides = [] } = {}) {
+// cafe: { side: 'left' | 'right', name, color } zet op de begane grond van die zijgevel een café met glazen pui,
+// dubbele deur (dichtbij de achterkant), luifel en de naam op de gevel; de verdiepingen erboven blijven kantoor.
+export function buildOfficeNewBrick({ w = 9, d = 8, floors = 4, brick = 0xb5643f, label = null, sides = [], cafe = null } = {}) {
   const g = new THREE.Group();
   const fh = 3.4;
   const H = 4.3 + (floors - 1) * fh;
@@ -672,6 +674,25 @@ export function buildOfficeNewBrick({ w = 9, d = 8, floors = 4, brick = 0xb5643f
     g.add(hold);
     const m = Math.max(1, Math.round(d / 3.2));
     for (let f = 1; f < floors; f++) for (let k = 0; k < m; k++) deepWindow(hold, -d / 2 + (d * (k + 0.5)) / m, 4.3 + (f - 1) * fh + 1.7);
+    if (cafe && cafe.side === sd) {
+      // café op de begane grond: stalen balk, glazen pui met stijlen, dubbele deur, luifel en de naam erboven
+      // (lokaal x langs de zijgevel; links ligt de achterkant van het pand aan -x, rechts aan +x)
+      const pw = d - 1.0;
+      const backSign = sd === 'left' ? -1 : 1;
+      box(hold, d, 0.5, 0.3, steelMat, 0, 4.05, 0.12, 0.012);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(pw, 3.3), glassShopMat);
+      glass.position.set(0, 2.05, 0.05);
+      addFrameOutline(glass);
+      hold.add(glass);
+      houseWindows.push({ mesh: glass, timer: 3 });
+      const nm = Math.max(2, Math.round(pw / 1.8));
+      for (let k = 1; k < nm; k++) box(hold, 0.1, 3.3, 0.1, steelMat, -pw / 2 + (pw * k) / nm, 2.05, 0.08, 0.006);
+      box(hold, pw, 0.1, 0.1, steelMat, 0, 3.05, 0.08, 0.006);
+      const dx = backSign * (pw / 2 - pw / nm / 2);
+      [-0.47, 0.47].forEach((o) => door(hold, dx + o, 0, 0.06, 0.92, 2.5, steelMat, { glass: true }));
+      awning(hold, 0, 3.5, 0.1, pw, 1.4, cafe.color ?? 0x1f5f5b);
+      nameBoard(hold, cafe.name, 0, 4.05, 0.28, Math.min(pw - 0.8, 5.6), 0.5, '#1f5f5b', '#f7ead9');
+    }
   });
   // doorlopende glazen pui met donkere stijlen, een stalen balk erboven
   box(g, w, 0.5, 0.3, steelMat, 0, 4.05, 0.12, 0.012);

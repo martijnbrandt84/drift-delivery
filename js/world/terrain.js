@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { scene, toonGradient } from '../core/scene-setup.js';
 import { TOWN_ELEV, WATER_LEVEL, getClosestNetworkRoad, getRiverEdge } from './roads.js';
-import { TOWN_PLATEAU } from './town-plan.js';
+import { TOWN_PLATEAU, townGroundIsLow } from './town-plan.js';
 import { getLakeShoreRadius, SANDBAR_ISLAND, getDistToRivers, ruralLots, driveways } from './water-lots.js';
 import { getNaturalGroundBase, OCEAN_FLOOR, ISLAND_CENTER, getIslandPolar, getCoastRadius, MOOSE_LAKE, FOX_LAKE } from './landscape.js';
 import { markDynamic } from '../core/static.js';
@@ -226,6 +226,13 @@ function getRawTerrainHeight(x, z) {
     h = Math.min(h, rs.y - 0.75 + Math.max(0, marginDist - 3.5) * 0.8);
   }
 
+  // Downtown: onder de blokken (stoep en kavels) en in een strook achter de rand komt het land nooit boven de
+  // bestrating, ook niet waar een hogere weg (de valleiweg) het terrein optrekt. Onder een straat op dorpshoogte
+  // blijft het terrein zoals het is; onder een hoger liggende weg gaat het in de strook mee omlaag (de keermuur loopt
+  // daar op tot de weg). Waar het land achter de strook hoger ligt, staat een keermuur (townRetainingWalls in
+  // places/downtown.js).
+  if (h > TOWN_ELEV - 0.2 && (!rs || marginDist > 0.3 || rs.y > TOWN_ELEV + 0.5) && townGroundIsLow(x, z)) h = TOWN_ELEV - 0.2;
+
   const rLake = Math.hypot(x, z);
   const thetaLake = Math.atan2(z, x);
   const shoreR = getLakeShoreRadius(thetaLake);
@@ -340,7 +347,9 @@ function getRawTerrainHeight(x, z) {
 
   // Laatste stap: onder een weg en zijn berm komt het terrein nooit lager dan de weg
   // (geen zwevende aanloop naar een brug, wat oevers, plassen of zandbanken eerder ook deden)
-  if (rs && !rs.onBridge && marginDist < 2.4 && !nearDriveway) h = Math.max(h, rs.y - 0.3);
+  // Uitzondering: een hoger liggende weg vlak achter een blok van Downtown; daar houdt de keermuur de weg op en blijft
+  // de grond onder en achter het blok laag (anders schuift de berm over de stoep)
+  if (rs && !rs.onBridge && marginDist < 2.4 && !nearDriveway && !(rs.y > TOWN_ELEV + 0.5 && townGroundIsLow(x, z))) h = Math.max(h, rs.y - 0.3);
 
   return h;
 }

@@ -430,7 +430,7 @@ function grassClump(listA, listB, plumes, x, y, z, h, seed) {
     }
   }
 }
-function placePlanter(toWorld, yaw, y, lx, lz, len, rotY = 0) {
+export function placePlanter(toWorld, yaw, y, lx, lz, len, rotY = 0) {
   const planter = new THREE.Group();
   const bak = createOutlinedMesh(new THREE.BoxGeometry(len, 0.6, 0.8), planterMat, outlineFor(1.3), false);
   bak.position.y = 0.3;

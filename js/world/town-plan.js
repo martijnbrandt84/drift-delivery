@@ -80,12 +80,50 @@ export const TOWN_BLOCKS = [
   { id: 'business_ne', kind: 'business', poly: [[E_MAPLE, N_EDGE], [cinemaEdgeX(N_EDGE), N_EDGE], [cinemaEdgeX(N_MAIN), N_MAIN], [E_MAPLE, N_MAIN]] },
   { id: 'main_mid', kind: 'shops', poly: rect(E_OAK, S_MAIN, W_MAPLE, N_ELM) },
   { id: 'business_mid', kind: 'business', poly: rect(E_MAPLE, S_MAIN, W_CEDAR, N_ELM) },
-  { id: 'business_se', kind: 'business', poly: [[E_CEDAR, N_MAIN], [cinemaEdgeX(N_MAIN), N_MAIN], [80, cinemaEdgeX(N_MAIN) < 80 ? zAtCinemaX(80) : N_MAIN], [80, 146.4], [72, 151], [64, 154.4], [E_CEDAR, 155.7]] },
+  // houdt overal minstens 6 m vrij van de valleiweg (die ligt hier tot 5 m hoger; ertussen een keermuur met talud)
+  { id: 'business_se', kind: 'business', poly: [[E_CEDAR, N_MAIN], [cinemaEdgeX(N_MAIN), N_MAIN], [80, cinemaEdgeX(N_MAIN) < 80 ? zAtCinemaX(80) : N_MAIN], [80, 136], [74, 143], [E_CEDAR, 143]] },
   { id: 'elm_south', kind: 'homes', poly: rect(E_LAKE, S_ELM, W_CEDAR, 158.3), lot: rect(E_LAKE + WALK, S_ELM + WALK, W_CEDAR - WALK, 157.3) },
   // stoep langs het park: west van Oak Street (tot het blok van de brouwerij) en de zuidkant van Elm Street
   { id: 'park_walk_oak', kind: 'walk', poly: rect(W_OAK - WALK, 138, W_OAK, S_ELM) },
   { id: 'park_walk_elm', kind: 'walk', poly: rect(W_OAK - WALK, S_ELM, STREET_X.lake - hwOf('lake_ave'), S_ELM + WALK) }
 ];
+// Grond onder en achter de blokken (terrain.js en de keermuren in downtown.js): binnen een blok of binnen
+// TOWN_WALL_STRIP buiten de rand ligt het land op het plateau (onder de stoep). De strook is iets breder dan een
+// diagonaal van het terreinraster (2,15 m), zodat geen enkele terreindriehoek die het blok raakt omhoog loopt.
+export const TOWN_WALL_STRIP = 3.2;
+function segDist(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(px - ax - t * dx, pz - az - t * dz);
+}
+export function townBlockDist(poly, x, z) {
+  // afstand tot de rand van het blok; 0 binnen het blok
+  let inside = false;
+  let d = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    d = Math.min(d, segDist(x, z, xi, zi, xj, zj));
+  }
+  return inside ? 0 : d;
+}
+const BLOCK_BOXES = () => TOWN_BLOCKS.map((b) => {
+  const xs = b.poly.map((p) => p[0]);
+  const zs = b.poly.map((p) => p[1]);
+  return { poly: b.poly, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
+});
+let blockBoxes = null;
+export function townGroundIsLow(x, z) {
+  blockBoxes ??= BLOCK_BOXES();
+  const m = TOWN_WALL_STRIP;
+  for (const b of blockBoxes) {
+    if (x < b.minX - m || x > b.maxX + m || z < b.minZ - m || z > b.maxZ + m) continue;
+    if (townBlockDist(b.poly, x, z) < m) return true;
+  }
+  return false;
+}
 function zAtCinemaX(x) {
   // omgekeerde van cinemaEdgeX (lineair)
   const z0 = 100;

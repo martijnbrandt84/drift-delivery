@@ -33,6 +33,32 @@ export const sidewalkMat = registerSeasonalMat(0xe6dac8, 0xeef4fa);
 export const plazaTileMat = registerSeasonalMat(0xd5c4ae, 0xe6eff7);
 export const courtyardPaverMat = registerSeasonalMat(0xcbbba6, 0xe2ecf5);
 export const blockLawnMat = registerSeasonalMat(0x87b356, 0xf4f8fc);
+// Terrazzo van het uitgaansplein bij de bioscoop (crème met spikkels), herhalend: uv in meters, tegel van 4 m.
+// Zelfde grondkleur en spikkeldichtheid als de terrazzovlakken met motief in cinema.js, zodat er geen naad te zien is.
+export const TERRAZZO_PPM = 48;
+export function terrazzoSpeckles(ctx, W, H, seed) {
+  ctx.fillStyle = '#efe2c8';
+  ctx.fillRect(0, 0, W, H);
+  let sd = seed;
+  const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const speck = ['#c9b089', '#b0473f', '#d9a63a', '#8f8678'];
+  for (let i = 0; i < W * H / 220; i++) {
+    ctx.fillStyle = speck[i % 4];
+    ctx.fillRect(rnd() * W, rnd() * H, 2, 2);
+  }
+}
+export const terrazzoMat = (() => {
+  if (typeof document === 'undefined') return makeToonMat(0xefe2c8);
+  const c = document.createElement('canvas');
+  c.width = c.height = 4 * TERRAZZO_PPM;
+  terrazzoSpeckles(c.getContext('2d'), c.width, c.height, 4211);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(0.25, 0.25);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return makeToonMat(0xffffff, { map: t, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+})();
 export const sharedHouseRoofMat = registerSeasonalMat(0x54463f, 0xf2f7fc);
 export const cabinRoofMat = registerSeasonalMat(0x4a3830, 0xf2f7fc);
 export const aframeRoofMat = registerSeasonalMat(0xb84830, 0xeef4fa);
@@ -231,6 +257,7 @@ export function createHedgeRun({ toWorld, yaw, x0, z0, x1, z1, height, thick, ma
     // platgereden blijft er ~35 cm boven de grond over (ook als de heg diep onder de grond doorloopt)
     const ground = getTerrainHeight(p.x, p.z);
     destructibles[destructibles.length - 1].squashY = THREE.MathUtils.clamp((ground + 0.35 - y) / height, 0.08, 1);
+    destructibles[destructibles.length - 1].topY = y + height; // bovenkant (voor de grondmeting: de voet mag onder de grond zitten)
   }
 }
 

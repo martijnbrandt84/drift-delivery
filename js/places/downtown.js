@@ -9,13 +9,16 @@
 // Parken (Lake Park, Elm Green, het plein) staan in downtown-parks.js.
 // =========================================================
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat } from '../core/scene-setup.js';
 import { hardColliders, registerDestructible, markLastPlanted } from '../physics/demolition.js';
 import { createDeciduousTreeFast } from '../world/props.js';
 import { tagMap } from '../core/map-tags.js';
 import { TOWN_ELEV, PAVE_Y, WALK, TOWN_BLOCKS, STREET_X, STREET_Z, TOWN_STREETS, N_EDGE, cinemaEdgeX } from '../world/town-plan.js';
-import { lakeSamples } from '../world/roads.js';
-import { createBenchAt, createTrashBinAt, courtyardPaverMat, blockLawnMat, plazaTileMat, createFountain } from './town-kit.js';
+import { lakeSamples, getClosestNetworkRoad } from '../world/roads.js';
+import { getTerrainHeight } from '../world/terrain.js';
+import { TOWN_WALL_STRIP } from '../world/town-plan.js';
+import { createBenchAt, createTrashBinAt, courtyardPaverMat, blockLawnMat, plazaTileMat, createFountain, terrazzoMat } from './town-kit.js';
 import { SHOP_TYPES } from './town-center.js';
 import { createStreetLantern, createHydrant, box, patternMat, ironMat, stoneBaseMat } from './downtown-kit.js';
 import {
@@ -213,6 +216,92 @@ function crosswalk(cx, cz, roadAlongX, roadW, y, width = 3.2) {
 // ---------------------------------------------------------
 const blockById = Object.fromEntries(TOWN_BLOCKS.map((b) => [b.id, b]));
 const lotOf = (id) => blockById[id].lot ?? insetPoly(blockById[id].poly, WALK);
+
+// ---------------------------------------------------------
+// Keermuren: achter een blok waar het land hoger ligt dan de stoep (langs de valleiweg) staat een stenen muur met
+// een crème deklijst op de rand van de stoep, met daarachter een grastalud tot het terrein. Het terrein onder het
+// blok en in een strook erachter ligt altijd onder de stoep (townGroundIsLow in town-plan.js), zodat er nergens gras
+// door de stoep komt en lantaarns niet in de grond staan. De muur volgt de hoogte van het land in stukken van 1 m.
+// ---------------------------------------------------------
+const wallStoneMat = makeToonMat(0x9a8b7a);
+const wallCapMat = makeToonMat(0xf7ead9);
+const wallBankMat = registerSeasonalMat(0x7fa64f, 0xf4f8fc);
+// doos langs een rand: x langs de rand (a -> b), z naar buiten (z0..z1), onderkant yBot, bovenkant yA (bij a) tot yB
+function edgeBox(geos, a, b, z0, z1, yBot, yA, yB) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const geo = new THREE.BoxGeometry(L, 1, z1 - z0);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const top = pos.getY(i) > 0;
+    pos.setY(i, top ? (pos.getX(i) < 0 ? yA : yB) : yBot);
+    pos.setZ(i, pos.getZ(i) + (z0 + z1) * 0.5);
+  }
+  const dx = (b[0] - a[0]) / L;
+  const dz = (b[1] - a[1]) / L;
+  // rechtshandige basis: x langs de rand, y omhoog, z = x × y (naar buiten; de rand loopt zo dat dat klopt)
+  const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(dx, 0, dz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dz, 0, dx));
+  m.setPosition((a[0] + b[0]) * 0.5, 0, (a[1] + b[1]) * 0.5);
+  geo.applyMatrix4(m);
+  geo.computeVertexNormals();
+  geos.push(geo);
+}
+function townRetainingWalls() {
+  const stone = [];
+  const cap = [];
+  const bank = [];
+  const roadAt = (x, z) => {
+    const r = getClosestNetworkRoad(x, z);
+    return r.sample && r.marginDist <= 0.3 ? r.sample : null;
+  };
+  for (const blk of TOWN_BLOCKS) {
+    let poly = blk.poly;
+    // omloop met negatieve oppervlakte (in x, z), zodat (-dz, dx) naar buiten wijst
+    const area = poly.reduce((s, p, i) => { const q = poly[(i + 1) % poly.length]; return s + (p[0] * q[1] - q[0] * p[1]); }, 0);
+    if (area > 0) poly = [...poly].reverse();
+    for (let i = 0; i < poly.length; i++) {
+      const A = poly[i];
+      const B = poly[(i + 1) % poly.length];
+      const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      const nx = -(B[1] - A[1]) / L;
+      const nz = (B[0] - A[0]) / L;
+      const n = Math.max(1, Math.round(L));
+      const pts = [];
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        const x = A[0] + (B[0] - A[0]) * t;
+        const z = A[1] + (B[1] - A[1]) * t;
+        // breedte van het talud: tot de strook vol is of tot een weg (dan loopt de muur op tot de weg)
+        let w = TOWN_WALL_STRIP;
+        let road = null;
+        for (let d = 0.3; d <= TOWN_WALL_STRIP + 0.01; d += 0.25) {
+          road = roadAt(x + nx * d, z + nz * d);
+          if (road) { w = d - 0.25; break; }
+        }
+        const H = road ? road.y - 0.05 : getTerrainHeight(x + nx * (w + 0.5), z + nz * (w + 0.5));
+        pts.push({ p: [x, z], w, top: Math.max(PAVE_Y + 0.25, H + 0.02), need: H > PAVE_Y + 0.1 });
+      }
+      for (let k = 0; k < n; k++) {
+        const a = pts[k];
+        const b = pts[k + 1];
+        if (!a.need && !b.need) continue;
+        const bot = PAVE_Y - 0.6;
+        edgeBox(stone, a.p, b.p, 0.0, 0.5, bot, a.top - 0.12, b.top - 0.12);
+        edgeBox(cap, a.p, b.p, -0.06, 0.6, a.top - 0.14, a.top, b.top);
+        const w = Math.min(a.w, b.w);
+        if (w > 0.8) edgeBox(bank, a.p, b.p, 0.6, w + 0.3, bot, a.top - 0.03, b.top - 0.03);
+      }
+    }
+  }
+  if (stone.length) {
+    scene.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(stone), wallStoneMat, 0.03, false, true));
+    scene.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(cap), wallCapMat, 0.025, false));
+  }
+  if (bank.length) {
+    const m = new THREE.Mesh(BufferGeometryUtils.mergeGeometries(bank), wallBankMat);
+    m.receiveShadow = true;
+    scene.add(m);
+  }
+}
 
 function buildBlocks() {
   TOWN_BLOCKS.forEach((b) => {
@@ -490,16 +579,16 @@ function buildBuildings() {
     const L = lotOf('business_se');
     const lx0 = Math.min(...L.map((p) => p[0]));
     const lz1 = Math.max(...L.map((p) => p[1]));
-    // van noord naar zuid: de hoge nieuwbouw (de bank), een oud pand met glazen opbouw, lagere nieuwbouw, appartementen
+    // van noord naar zuid: de hoge nieuwbouw (de bank, met op de begane grond aan het uitgaansplein een café), een oud
+    // pand met glazen opbouw en lagere nieuwbouw; het blok houdt ruimte vrij tot de valleiweg (geen vierde pand)
     // (gevel naar Cedar Street, yaw -PI/2: lokaal links = noord, rechts = zuid)
     const specs = [
-      { z0: 117, w: 8, d: 10, mk: (w, d) => buildOfficeNewBrick({ w, d, floors: 6, brick: 0xa8502f, label: 'LAKESIDE BANK', sides: ['left'] }) },
+      { z0: 117, w: 8, d: 10, mk: (w, d) => buildOfficeNewBrick({ w, d, floors: 6, brick: 0xa8502f, label: 'LAKESIDE BANK', sides: ['left'], cafe: { side: 'left', name: 'STARLIGHT CAFE' } }) },
       { z0: 125, w: 8, d: 10, mk: (w, d) => buildOfficeGlassTop({ w, d, floors: 4, brick: 0x8a4a3a }) },
-      { z0: 133, w: 7, d: 9, mk: (w, d) => buildOfficeNewBrick({ w, d, floors: 4, brick: 0xc0704a, label: 'NORTHWOODS' }) },
-      { z0: 140, w: 8, d: 8, mk: (w, d) => buildApartmentB({ w, d, floors: 4, brick: 0xa85238, label: 'CEDAR HEIGHTS', sides: ['right'], escape: 'left' }) }
+      { z0: 133, w: 7, d: 9, mk: (w, d) => buildOfficeNewBrick({ w, d, floors: 4, brick: 0xc0704a, label: 'NORTHWOODS', sides: ['right'] }) }
     ];
     specs.forEach((s) => place(s.mk(s.w, s.d), lx0, s.z0 + s.w / 2, -Math.PI / 2, s.w, s.d));
-    cornerPlaza(L, 116); // het pleintje op de hoek ligt boven het noordelijkste pand (z 117)
+    nightPlazaFloor(L, lx0, specs[0]); // de hoek boven de bank hoort bij het uitgaansplein van de bioscoop
   }
   // --- Het stadhuis aan de zuidkant van het plein ---
   {
@@ -596,13 +685,29 @@ function businessPlaza(L, xFrom) {
   pts.forEach(([x, z]) => plazaTree(x, z));
   createBenchAt(xFrom + 4.6, PAVE_Y, z0 + 6.2, -0.9);
 }
-function cornerPlaza(L, zTo) {
-  const xs = L.map((p) => p[0]);
-  const zs = L.map((p) => p[1]);
-  const x0 = Math.min(...xs);
-  const z0 = Math.min(...zs);
-  [[x0 + 2.2, zTo - 2.5], [x0 + 6.5, zTo - 3.0], [x0 + 2.4, z0 + 2.4]].forEach(([x, z]) => plazaTree(x, z));
-  createBenchAt(x0 + 4.4, PAVE_Y, zTo - 0.9, Math.PI);
+// Vloer van het uitgaansplein (Business, zuidoost): de hoek boven de bank, de strook naast de bank en de stoep langs
+// de schuine rand (geen straat) liggen in dezelfde terrazzo als het plein van de bioscoop, zodat het één vloer is.
+// Alleen de stoep langs de straat (Cedar Street en het eind van Main Street, x < x0) blijft stoeptegels.
+// De inrichting (masten, lichtslingers, tafeltjes) staat in cinema.js.
+function nightPlazaFloor(L, x0, bank) {
+  const mainHw = TOWN_STREETS.find((s) => s.id === 'main_st').hw;
+  const zTop = STREET_Z.main - mainHw - WALK; // de stoep van het blok erboven aan deze kant hoort er ook bij
+  const xEast = Math.max(...L.map((p) => p[0])); // binnenrand van de stoep langs de oostkant
+  // z waar de schuine rand op xEast uitkomt (cinemaEdgeX is lineair)
+  const za = 100;
+  const zb = 120;
+  const zEdge = za + ((xEast - cinemaEdgeX(za)) / (cinemaEdgeX(zb) - cinemaEdgeX(za))) * (zb - za);
+  const xBank = x0 + bank.d;
+  const zBank0 = bank.z0;
+  const zBank1 = bank.z0 + bank.w;
+  const poly = [[x0, zTop], [cinemaEdgeX(zTop), zTop], [xEast, zEdge], [xEast, zBank1], [xBank, zBank1], [xBank, zBank0], [x0, zBank0]];
+  const s = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const geo = new THREE.ShapeGeometry(s);
+  geo.rotateX(-Math.PI / 2);
+  const m = tagMap(new THREE.Mesh(geo, terrazzoMat), 'paved');
+  m.position.y = PAVE_Y + 0.012;
+  m.receiveShadow = true;
+  scene.add(m);
 }
 // Boom in een boomrooster (bestaande parkboom), omver te rijden
 export function plazaTree(x, z, s = 0.8, y = PAVE_Y) {
@@ -617,6 +722,7 @@ export function plazaTree(x, z, s = 0.8, y = PAVE_Y) {
 }
 
 buildBlocks();
+townRetainingWalls();
 buildBuildings();
 finishBacks();
 // lantaarns, brandkranen en prullenbakken langs alle blokken

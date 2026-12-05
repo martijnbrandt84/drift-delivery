@@ -653,6 +653,7 @@ function buildGardenCenter() {
     winterDecor.add(big);
     const p = toW(21.6, 9.8);
     // de grote boom alleen in de winter een obstakel: een seizoensgebonden, zware 'boom'
+    big.position.set(p.x, surfaceY + 0.02, p.z); // eerst op de wereldplek: de beginpositie is ook de plek na een reset
     registerDestructible(big, p.x, surfaceY, p.z, 1.2, 'small', 10, 'Christmas tree');
     destructibles[destructibles.length - 1].season = 'winter';
     // (big zit in winterDecor; voor het omvallen gebruikt de botsing de wereldpositie, dus als los object plaatsen)

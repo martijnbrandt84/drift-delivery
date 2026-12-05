@@ -4,6 +4,7 @@
 // - gebouwen staan op hun kavel (binnen de stoep), nooit op de stoep of de straat
 // - lantaarns staan op de stoep, nooit op het asfalt, niet te dicht op elkaar, en elk blok heeft er op elke hoek één
 // - de stoep ligt op PAVE_Y en je rijdt er overal op die hoogte
+// - er komt nergens gras door de stoep (keermuur waar het land erachter hoger ligt)
 import { loadGame, mod, check, done } from '../headless.mjs';
 
 await loadGame();
@@ -112,5 +113,20 @@ check(pairs >= 12 && same === 0, `variatie in de gevelrijen: ${pairs} buren, te 
 // 7. uniformiteit: in elke rij van fillLot dezelfde gevelhoogte (binnen 0,5 m)
 const ragged = DT.facadeRows.filter((r) => r.uniform && Math.max(...r.looks.map((l) => l.h)) - Math.min(...r.looks.map((l) => l.h)) > 0.5).length;
 check(ragged === 0, `gelijke gevelhoogte per rij (rijen met verschil: ${ragged})`);
+// 8. geen gras door de stoep: het getekende terrein komt nergens in een blok boven de bestrating (ook niet waar een
+//    hogere weg erachter ligt: daar staat een keermuur), en lantaarns staan niet in de grond
+const T = await mod('terrain');
+let grassThrough = 0;
+for (const b of TP.TOWN_BLOCKS) {
+  const xs = b.poly.map((p) => p[0]);
+  const zs = b.poly.map((p) => p[1]);
+  for (let x = Math.min(...xs); x <= Math.max(...xs); x += 0.5) {
+    for (let z = Math.min(...zs); z <= Math.max(...zs); z += 0.5) {
+      if (TP.townBlockDist(b.poly, x, z) === 0 && T.getTerrainCoverHeight(x, z) > TP.PAVE_Y + 0.01) grassThrough++;
+    }
+  }
+}
+const lampSunk = lamps.filter((l) => T.getTerrainCoverHeight(l.origPos.x, l.origPos.z) > l.origPos.y + 0.05).length;
+check(grassThrough === 0 && lampSunk === 0, `geen gras door de stoep (punten ${grassThrough}), lantaarns niet in de grond (${lampSunk})`);
 
 done();
