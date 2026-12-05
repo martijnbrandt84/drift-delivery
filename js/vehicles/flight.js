@@ -12,6 +12,10 @@ import { tagMap } from '../core/map-tags.js';
 import { markDynamic } from '../core/static.js';
 import { fitText, signTexture } from '../core/sign-text.js';
 import { logoSignTexture } from '../core/logos.js';
+import { markBay } from '../places/town.js';
+import { declareScale } from '../core/scale.js';
+import { box, cyl, windowUnit } from '../places/downtown-kit.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 
 // =========================================================
 // PINEWOOD AIRFIELD + BESTUURBAAR VLIEGTUIGJE
@@ -27,8 +31,13 @@ const runwayMat = makeToonMat(0x3f3d42);
 const markWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf4f1ea, ...SIGN_MAT_OPTS });
 const edgeLightMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8 });
 const hangarWallMat = makeToonMat(0x8a9aa8);
-const hangarRoofMat = registerSeasonalMat(0x6a7a88, 0xf2f6fb);
-const towerMat = makeToonMat(0xf2ece0);
+const quonsetMat = registerSeasonalMat(0xa7adb3, 0xf2f6fb);
+const quonsetRibMat = makeToonMat(0x8d949b);
+quonsetMat.side = THREE.DoubleSide; // open cilinder: ook de binnenkant tonen (eigen materiaal, niet gedeeld)
+const quonsetEndMat = makeToonMat(0x8a9aa8, { unique: true });
+quonsetEndMat.side = THREE.DoubleSide;
+const agRoofMat = registerSeasonalMat(0x2f5d8a, 0xf2f6fb);
+let beaconLamp = null;
 const glassMat = new THREE.MeshBasicMaterial({ color: 0x9fd4e6 });
 const orangeMat = makeToonMat(0xf07a24);
 const whiteMat = makeToonMat(0xf8f6f0);
@@ -71,9 +80,29 @@ function buildAirfield() {
   };
 
   // Platform en startbaan
-  const apron = tagMap(createOutlinedMesh(new THREE.BoxGeometry(32, 0.3, 24), concreteMat, 0.03, false, true), 'paved');
-  apron.position.set(0, 0.05, -2);
+  // Platform achter het stationsgebouwtje (x -33..18, z -26..-1); vooraan een parkeerterrein tussen de inrit en het station,
+  // zodat de gebouwen ruim van de weg staan
+  const apron = tagMap(createOutlinedMesh(new THREE.BoxGeometry(51, 0.3, 25), concreteMat, 0.03, false, true), 'paved');
+  apron.position.set(-7.5, 0.05, -13.5);
   g.add(apron);
+  const lot0 = tagMap(createOutlinedMesh(new THREE.BoxGeometry(20, 0.3, 11.5), runwayMat, 0.03, false, true), 'paved');
+  lot0.position.set(6.0, 0.05, 4.75);
+  g.add(lot0);
+  {
+    const bayLine = new THREE.MeshBasicMaterial({ color: 0xf4f1ea });
+    for (let k = 0; k <= 5; k++) {
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 4.6), bayLine);
+      l.rotation.x = -Math.PI / 2;
+      l.position.set(3.0 + k * 2.6, 0.22, 2.6);
+      g.add(l);
+    }
+    for (let k = 0; k < 5; k++) {
+      const stop = createOutlinedMesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), makeToonMat(0xcfc8be), 0.01, false);
+      stop.position.set(3.0 + (k + 0.5) * 2.6, 0.25, 0.75);
+      g.add(stop);
+      markBay(stop, 2.6);
+    }
+  }
   const runwayLen = 118;
   const runwayStart = -14;
   const runway = tagMap(createOutlinedMesh(new THREE.BoxGeometry(12, 0.3, runwayLen), runwayMat, 0.03, false, true), 'runway');
@@ -118,69 +147,250 @@ function buildAirfield() {
     });
   }
 
-  // Hangar met rond dak, open richting het platform
-  const hangar = tagMap(new THREE.Group(), 'industry');
-  const roof = createOutlinedMesh(new THREE.CylinderGeometry(5.2, 5.2, 11, 16, 1, false, 0, Math.PI), hangarRoofMat, 0.05);
-  roof.rotation.z = Math.PI / 2;
-  roof.rotation.y = Math.PI / 2;
-  roof.position.y = 2.6;
-  hangar.add(roof);
-  [-5.3, 5.3].forEach((side) => {
-    const wall = createOutlinedMesh(new THREE.BoxGeometry(0.3, 2.8, 11), hangarWallMat, 0.035);
-    wall.position.set(side, 1.4, 0);
-    hangar.add(wall);
-  });
-  const back = createOutlinedMesh(new THREE.BoxGeometry(10.6, 2.8, 0.3), hangarWallMat, 0.035);
-  back.position.set(0, 1.4, -5.4);
-  hangar.add(back);
-  const backTop = createOutlinedMesh(new THREE.CylinderGeometry(5.2, 5.2, 0.3, 16, 1, false, 0, Math.PI), hangarWallMat, 0.03, false);
-  backTop.rotation.z = Math.PI / 2;
-  backTop.rotation.y = Math.PI / 2;
-  backTop.position.set(0, 2.6, -5.35);
-  hangar.add(backTop);
-  // naam en logo direct op beide lange zijwanden (geen los bord)
-  const hangarTex = logoSignTexture('air', { lines: ['PINEWOOD AIR'], worldW: 8.4, worldH: 1.5, fg: '#d62839', role: 'name' });
-  [-1, 1].forEach((sd) => {
-    const name = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 1.5), new THREE.MeshBasicMaterial({ map: hangarTex, transparent: true, ...SIGN_MAT_OPTS }));
-    name.position.set(sd * 5.47, 1.45, 0);
-    name.rotation.y = sd * Math.PI / 2;
+  // ---- Halfronde hangar (quonset) PINEWOOD AIR: 13,5 m breed, 12 m diep, 6,2 m hoog, deuren naar het platform ----
+  {
+    const hangar = tagMap(new THREE.Group(), 'industry');
+    declareScale(hangar, { kind: 'hall', door: 4.4, doorW: 4.5, window: 1.4 });
+    const R = 6.75, HH = 6.2, LEN = 12;
+    const shell = createOutlinedMesh(new THREE.CylinderGeometry(R, R, LEN, 24, 1, true, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).scale(1, HH / R, 1), quonsetMat, 0.05);
+    hangar.add(shell);
+    // golfplaat: ribben over de boog
+    const ribs = [];
+    for (let k = 0; k <= 10; k++) ribs.push(new THREE.TorusGeometry(R + 0.02, 0.05, 4, 20, Math.PI).scale(1, HH / R, 1).rotateY(Math.PI / 2).translate(-LEN / 2 + (k * LEN) / 10, 0, 0));
+    hangar.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(ribs), quonsetRibMat));
+    // kopgevels (halve ellips), voor met twee schuifdeuren (2 x 4,5 m breed, 4,4 m hoog) en de naam erboven
+    [-1, 1].forEach((sd) => {
+      const end = createOutlinedMesh(new THREE.CircleGeometry(R, 24, 0, Math.PI).scale(1, HH / R, 1).rotateY(sd * Math.PI / 2), quonsetEndMat, 0.035, false);
+      end.position.x = sd * LEN / 2;
+      hangar.add(end);
+    });
+    const door = createOutlinedMesh(new THREE.BoxGeometry(0.16, 4.4, 9.0), darkMat, 0.03, false);
+    door.position.set(-LEN / 2 - 0.08, 2.2, 0);
+    hangar.add(door);
+    const split = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4.4, 0.08), hangarWallMat);
+    split.position.set(-LEN / 2 - 0.12, 2.2, 0);
+    hangar.add(split);
+    const hangarTex = logoSignTexture('air', { lines: ['PINEWOOD AIR'], worldW: 6.4, worldH: 1.1, fg: '#d62839', role: 'name' });
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.1), new THREE.MeshBasicMaterial({ map: hangarTex, transparent: true, ...SIGN_MAT_OPTS }));
+    name.position.set(-LEN / 2 - 0.05, 5.0, 0);
+    name.rotation.y = -Math.PI / 2;
     hangar.add(name);
-  });
-  hangar.position.set(9.5, 0.2, -6);
-  hangar.rotation.y = -Math.PI / 2; // opening naar -lx (platform)
-  g.add(hangar);
-  collide(9.5, -1, 2.6);
-  collide(9.5, -6, 2.6);
-  collide(9.5, -11, 2.6);
-  collide(14.5, -6, 2.6);
+    const back = name.clone();
+    back.position.x = LEN / 2 + 0.05;
+    back.rotation.y = Math.PI / 2;
+    hangar.add(back);
+    hangar.position.set(10.5, 0.2, -18.0);
+    g.add(hangar);
+    [[6.5, -18], [10.5, -18], [14.5, -18], [10.5, -22.5], [10.5, -13.5]].forEach(([x, z]) => collide(x, z, 3.2));
+  }
 
-  // Verkeerstorentje
-  const tower = tagMap(new THREE.Group(), 'civic');
-  const base = createOutlinedMesh(new THREE.BoxGeometry(3, 5, 3), towerMat, 0.04);
-  base.position.y = 2.5;
-  tower.add(base);
-  const cab = createOutlinedMesh(new THREE.BoxGeometry(3.8, 1.8, 3.8), towerMat, 0.04);
-  cab.position.y = 5.9;
-  tower.add(cab);
-  [0, 1, 2, 3].forEach((k) => {
-    const a = (k * Math.PI) / 2;
-    const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.1), glassMat));
-    win.position.set(Math.sin(a) * 1.92, 6.0, Math.cos(a) * 1.92);
-    win.rotation.y = a;
-    tower.add(win);
-  });
-  const tRoof = createOutlinedMesh(new THREE.BoxGeometry(4.4, 0.3, 4.4), darkMat, 0.03, false);
-  tRoof.position.y = 6.95;
-  tower.add(tRoof);
-  const antenna = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 4), darkMat), 0.016);
-  antenna.position.y = 8.2;
-  tower.add(antenna);
-  const beacon = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff3a2a })), 0.012);
-  beacon.position.y = 9.3;
-  tower.add(beacon);
-  tower.position.set(12, 0.2, 7);
-  g.add(tower);
-  collide(12, 7, 2.2);
+  // ---- Stationsgebouwtje uit de jaren 40: wit, afgeronde hoek, blauwe banden, uitkijkterras op het dak ----
+  {
+    const term = tagMap(new THREE.Group(), 'civic');
+    declareScale(term, { kind: 'work', door: 2.4, doorW: 1.6, window: 1.6, ground: 4.2 });
+    const TW = 13, TD = 7, TH = 4.2, RR = TD / 2;
+    const termMat = makeToonMat(0xf5f7fa);
+    const blueMat = makeToonMat(0x2f5d8a);
+    box(term, TW - RR, TH, TD, termMat, RR / 2, TH / 2, 0);
+    cyl(term, RR, RR, TH, 20, termMat, -TW / 2 + RR, TH / 2, 0);
+    // blauwe banden en dakrand rondom (ook om de ronde kop)
+    const bands = [[3.3, 0.1], [3.6, 0.1], [TH + 0.15, 0.3]];
+    bands.forEach(([y, h]) => {
+      box(term, TW - RR + 0.08, h, TD + 0.08, blueMat, RR / 2, y, 0, 0.01);
+      cyl(term, RR + 0.04, RR + 0.04, h, 20, blueMat, -TW / 2 + RR, y, 0, 0.01);
+    });
+    // reling van het uitkijkterras en het trappenhuisje
+    // reling langs de dakrand, ook om de ronde kop: palen om de ~0,9 m en een leuning over het hele pad
+    const rail = [];
+    const yR = TH + 0.3;
+    const ri = RR - 0.15, xc = -TW / 2 + RR, xe = TW / 2 - 0.15;
+    const path = [[xe, -ri], [xc, -ri]];
+    for (let k = 1; k < 16; k++) { const a = -Math.PI / 2 - (k * Math.PI) / 16; path.push([xc + Math.cos(a) * ri, Math.sin(a) * ri]); }
+    path.push([xc, ri], [xe, ri], [xe, -ri]);
+    let carry = 0;
+    for (let i = 0; i < path.length - 1; i++) {
+      const [x0, z0] = path[i], [x1, z1] = path[i + 1];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      rail.push(new THREE.BoxGeometry(len + 0.06, 0.06, 0.06).rotateY(Math.atan2(-(z1 - z0), x1 - x0)).translate((x0 + x1) / 2, yR + 1.0, (z0 + z1) / 2));
+      for (let d = carry; d < len; d += 0.9) {
+        const t = d / len;
+        rail.push(new THREE.CylinderGeometry(0.03, 0.03, 1.0, 4).translate(x0 + (x1 - x0) * t, yR + 0.5, z0 + (z1 - z0) * t));
+        carry = d + 0.9 - len;
+      }
+    }
+    term.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(rail), makeToonMat(0x555a60), 0.008, false));
+    box(term, 4.0, 2.4, 2.8, termMat, -2.0, yR + 1.2, -0.6);
+    box(term, 4.2, 0.2, 3.0, blueMat, -2.0, yR + 2.5, -0.6);
+    windowUnit(term, -2.0, yR + 1.3, 0.8, 3.0, 1.0, { frame: 0x2f5d8a, sill: false, cross: true });
+    // voorkant (landzijde, +z): deur met luifel, ramen, naam; achterkant (platform): ramen en een deur
+    const fz = TD / 2;
+    [-3.4, 3.8].forEach((x) => windowUnit(term, x, 2.0, fz, 1.6, 1.6, { frame: 0x2f5d8a, sill: false, cross: true }));
+    const doorPane = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.4), glassMat));
+    doorPane.position.set(0.6, 1.2, fz + 0.04);
+    term.add(doorPane);
+    box(term, 2.0, 2.7, 0.1, blueMat, 0.6, 1.35, fz - 0.01, 0.012);
+    box(term, 3.0, 0.15, 1.3, blueMat, 0.6, 2.85, fz + 0.65, 0.012);
+    const nameC = document.createElement('canvas');
+    nameC.width = 1024; nameC.height = 56; // 7,2 x 0,39 m, tussen de blauwe banden en de dakrand
+    const nctx = nameC.getContext('2d');
+    nctx.fillStyle = '#2f5d8a';
+    fitText(nctx, 'PINEWOOD AIRFIELD', 512, 29, 1000, 52, { maxPx: 50 });
+    const nameMesh = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 0.39), new THREE.MeshBasicMaterial({ map: signTexture(nameC), transparent: true, ...SIGN_MAT_OPTS }));
+    nameMesh.position.set(0.6, 3.86, fz + 0.03);
+    term.add(nameMesh);
+    const air = new THREE.Group();
+    air.rotation.y = Math.PI;
+    term.add(air);
+    [-4.0, -1.0, 2.0].forEach((x) => windowUnit(air, x, 2.0, fz, 1.6, 1.6, { frame: 0x2f5d8a, sill: false, cross: true }));
+    box(air, 1.8, 2.5, 0.1, blueMat, 4.6, 1.25, fz + 0.02, 0.012);
+    term.position.set(10.5, 0.2, -4.6);
+    g.add(term);
+    [[5.5, -4.6], [10, -4.6], [14.5, -4.6]].forEach(([x, z]) => collide(x, z, 3.6));
+  }
+
+  // ---- Baken (groen-wit) op een vakwerkmast achter de hangar ----
+  {
+    const MX = 16.6, MZ = -27.5, MH = 11;
+    const parts = [];
+    const legs = [0, 1, 2].map((k) => (k * Math.PI * 2) / 3);
+    const at = (a, t) => [Math.cos(a) * (0.7 - 0.4 * t), Math.sin(a) * (0.7 - 0.4 * t)];
+    const bar = (p0, p1, r) => {
+      const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1);
+      const geo = new THREE.CylinderGeometry(r, r, a.distanceTo(b), 5);
+      geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+      geo.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      parts.push(geo);
+    };
+    for (let st = 0; st < 7; st++) {
+      const t0 = st / 7, t1 = (st + 1) / 7;
+      legs.forEach((a, i) => {
+        const [x0, z0] = at(a, t0), [x1, z1] = at(a, t1), [x2, z2] = at(legs[(i + 1) % 3], t1);
+        bar([x0, t0 * MH, z0], [x1, t1 * MH, z1], 0.05);
+        bar([x0, t0 * MH, z0], [x2, t1 * MH, z2], 0.022);
+      });
+    }
+    const mast = createOutlinedMesh(BufferGeometryUtils.mergeGeometries(parts), makeToonMat(0x9aa3ad), 0.01, false);
+    mast.position.set(MX, 0.2, MZ);
+    g.add(mast);
+    const plat = createOutlinedMesh(new THREE.CylinderGeometry(0.6, 0.6, 0.15, 10), darkMat, 0.012, false);
+    plat.position.set(MX, MH + 0.28, MZ);
+    g.add(plat);
+    const lampG = new THREE.Group();
+    lampG.add(createOutlinedMesh(new THREE.CylinderGeometry(0.32, 0.32, 0.5, 12, 1, false, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x3cbf6a }), 0.012, false));
+    lampG.add(createOutlinedMesh(new THREE.CylinderGeometry(0.32, 0.32, 0.5, 12, 1, false, Math.PI, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.012, false));
+    lampG.position.set(MX, MH + 0.6, MZ);
+    g.add(lampG);
+    beaconLamp = lampG;
+    markDynamic(lampG);
+    collide(MX, MZ, 0.9);
+  }
+
+  // ---- Landbouwvlieger PINEWOOD AG AIR: stalen loods met blauw lessenaarsdak, twee tanks, geel spuitvliegtuig ----
+  {
+    const shed = tagMap(new THREE.Group(), 'industry');
+    declareScale(shed, { kind: 'hall', door: 4.4, doorW: 5.0, window: 1.4 });
+    const SW = 10, SD = 8, SH0 = 5.2, SH1 = 6.3;
+    const steel = makeToonMat(0xc9ced3);
+    const steelDS = makeToonMat(0xc9ced3, { unique: true });
+    steelDS.side = THREE.DoubleSide;
+    box(shed, SW, SH0, SD, steel, 0, SH0 / 2, 0);
+    // lessenaarsdak (hoog aan de achterkant)
+    const roofGeo = new THREE.BoxGeometry(SW + 0.6, 0.25, SD + 0.8);
+    const roofMesh = createOutlinedMesh(roofGeo, agRoofMat, 0.03, false);
+    roofMesh.rotation.x = -Math.atan2(SH1 - SH0, SD);
+    roofMesh.position.set(0, (SH0 + SH1) / 2 + 0.1, 0);
+    shed.add(roofMesh);
+    const gable = new THREE.Shape();
+    gable.moveTo(-SD / 2, 0); gable.lineTo(SD / 2, 0); gable.lineTo(SD / 2, SH1 - SH0); gable.lineTo(-SD / 2, 0);
+    [-1, 1].forEach((sd) => {
+      const tri = createOutlinedMesh(new THREE.ShapeGeometry(gable), steelDS, 0.02, false);
+      tri.rotation.y = -Math.PI / 2;
+      tri.position.set(sd * SW / 2, SH0, 0);
+      shed.add(tri);
+    });
+    // golfplaat-naden
+    const seams = [];
+    for (let x = -SW / 2 + 0.5; x < SW / 2; x += 0.5) seams.push(new THREE.BoxGeometry(0.04, SH0, 0.04).translate(x, SH0 / 2, SD / 2 + 0.03));
+    shed.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(seams), makeToonMat(0xaeb4ba)));
+    // grote deur en een loopdeur aan de voorkant (naar het platform: -z)
+    const front = new THREE.Group();
+    front.rotation.y = Math.PI;
+    shed.add(front);
+    box(front, 6.0, 4.4, 0.12, darkMat, -1.2, 2.2, SD / 2 + 0.04, 0.02);
+    box(front, 1.1, 2.3, 0.1, makeToonMat(0x2f5d8a), 3.4, 1.15, SD / 2 + 0.04, 0.012);
+    const agTexC = document.createElement('canvas');
+    agTexC.width = 1024; agTexC.height = 100; // 6,4 x 0,62 m
+    const actx = agTexC.getContext('2d');
+    actx.fillStyle = '#2f5d8a';
+    fitText(actx, 'PINEWOOD AG AIR', 512, 52, 1000, 88, { maxPx: 84 });
+    const agName = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 0.62), new THREE.MeshBasicMaterial({ map: signTexture(agTexC), transparent: true, ...SIGN_MAT_OPTS }));
+    agName.position.set(0, 4.8, SD / 2 + 0.1);
+    front.add(agName);
+    const agName2 = agName.clone();
+    agName2.position.set(0, 4.8, SD / 2 + 0.06);
+    const roadSide = new THREE.Group();
+    roadSide.rotation.y = Math.PI / 2; // rechter zijwand: na het draaien van de loods de kant van de weg
+    shed.add(roadSide);
+    agName2.position.set(0, 4.8, SW / 2 + 0.06);
+    roadSide.add(agName2);
+    shed.rotation.y = -Math.PI / 2; // deur naar +x (platform en baan)
+    shed.position.set(-27.0, 0.2, -6.0);
+    g.add(shed);
+    [[-27, -8.6], [-27, -3.4]].forEach(([x, z]) => collide(x, z, 3.6));
+    // twee staande tanks naast de loods
+    [[-29.6, 1.6], [-27.0, 1.6]].forEach(([x, z]) => {
+      cyl(g, 1.0, 1.0, 2.6, 14, whiteMat, x, 0.2 + 1.3, z);
+      cyl(g, 0.6, 1.0, 0.25, 14, whiteMat, x, 0.2 + 2.72, z, 0.012);
+      collide(x, z, 1.1);
+    });
+    // geel spuitvliegtuig (laagdekker) voor de loods, neus naar het platform
+    const ag = new THREE.Group();
+    const yellow = makeToonMat(0xf2c14e);
+    const fus = createOutlinedMesh(new THREE.CylinderGeometry(0.55, 0.85, 7.2, 10).rotateX(Math.PI / 2), yellow, 0.03, false);
+    fus.position.set(0, 1.45, 0.4);
+    ag.add(fus);
+    const nose = createOutlinedMesh(new THREE.CylinderGeometry(0.75, 0.85, 1.2, 12).rotateX(Math.PI / 2), makeToonMat(0x3a3f45), 0.025, false);
+    nose.position.set(0, 1.45, -3.6);
+    ag.add(nose);
+    const prop = createOutlinedMesh(new THREE.BoxGeometry(2.6, 0.18, 0.08), darkMat, 0.012, false);
+    prop.position.set(0, 1.45, -4.25);
+    ag.add(prop);
+    const wing = createOutlinedMesh(new THREE.BoxGeometry(12.0, 0.16, 1.9), yellow, 0.025, false);
+    wing.position.set(0, 1.0, -1.4);
+    ag.add(wing);
+    const boom = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.05, 0.05), darkMat);
+    boom.position.set(0, 0.85, -0.5);
+    ag.add(boom);
+    const cockpit = createOutlinedMesh(new THREE.BoxGeometry(0.95, 0.75, 1.5), glassMat, 0.018, false);
+    cockpit.position.set(0, 2.15, -0.6);
+    ag.add(cockpit);
+    const fin = createOutlinedMesh(new THREE.BoxGeometry(0.1, 1.6, 1.2), yellow, 0.015, false);
+    fin.position.set(0, 2.3, 3.6);
+    ag.add(fin);
+    const stab = createOutlinedMesh(new THREE.BoxGeometry(4.0, 0.1, 1.0), yellow, 0.015, false);
+    stab.position.set(0, 1.6, 3.7);
+    ag.add(stab);
+    [-1.4, 1.4].forEach((x) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), darkMat);
+      leg.position.set(x, 0.75, -1.6);
+      leg.rotation.z = x > 0 ? -0.35 : 0.35;
+      ag.add(leg);
+      const wheel = createOutlinedMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.22, 12).rotateZ(Math.PI / 2), darkMat, 0.012, false);
+      wheel.position.set(x * 1.25, 0.38, -1.6);
+      ag.add(wheel);
+    });
+    const tail = createOutlinedMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.1, 8).rotateZ(Math.PI / 2), darkMat, 0.008, false);
+    tail.position.set(0, 0.14, 3.7);
+    ag.add(tail);
+    ag.rotation.order = 'YXZ';
+    ag.rotation.y = -Math.PI / 2; // neus naar +x, voor de deur van de loods
+    ag.rotation.x = 0.07; // staartwiel: neus iets omhoog
+    ag.position.set(-18.0, 0.2, -6.0);
+    g.add(ag);
+    collide(-18.0, -6.0, 2.4);
+    collide(-19.4, -11.0, 1.0);
+    collide(-19.4, -1.0, 1.0);
+  }
 
   // Windzak
   const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.06, 0.08, 5, 6), whiteMat, 0.015, false);
@@ -200,22 +410,11 @@ function buildAirfield() {
   g.add(windsock);
   collide(-15, -12, 0.3);
 
-  // Brandstoftank
-  const tank = createOutlinedMesh(new THREE.CapsuleGeometry(0.9, 2.6, 4, 10), whiteMat, 0.035);
-  tank.rotation.z = Math.PI / 2;
-  tank.position.set(13.5, 1.4, -15);
-  g.add(tank);
-  const tankStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.3, 12), orangeMat);
-  tankStripe.rotation.z = Math.PI / 2;
-  tankStripe.position.set(13.5, 1.4, -15);
-  g.add(tankStripe);
-  collide(13.5, -15, 1.6);
-
   // Bord bij de inrit
   const tx = lot.x - lot.roadX;
   const tz = lot.z - lot.roadZ;
   const tl = Math.hypot(tx, tz) || 1;
-  // aan de kant van de inrit waar de verkeerstoren niet voor het bord staat
+  // aan de kant van de inrit waar het stationsgebouwtje niet voor het bord staat
   const sx = lot.roadX - c * 6 + (tx / tl) * 3.5;
   const sz = lot.roadZ + s * 6 + (tz / tl) * 3.5;
   createRoadSign(sx, sz, getTerrainHeight(sx, sz), lot.yaw, ['AIRFIELD', 'Scenic flights'], 'attraction');
@@ -526,6 +725,7 @@ function crash(reason) {
 export function updateFlight(dt, elapsed) {
   if (!lot) return;
   if (windsock) windsock.rotation.y = Math.sin(elapsed * 0.3) * 0.6 + 0.4;
+  if (beaconLamp) beaconLamp.rotation.y = elapsed * 2.4; // draaiend baken (groen-wit)
   // propeller: stationair rustig, met gas snel; dan zie je vooral de vage draaiende schijf
   const propRate = flight.active ? 8 + flight.throttle * 140 + (flight.airborne ? 40 : 0) : 0;
   plane.userData.prop.rotation.z += dt * propRate;

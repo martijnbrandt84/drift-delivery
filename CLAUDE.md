@@ -12,6 +12,10 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
   (Downtown, Sheriff's Office, Gas). Geen Nederlandse woorden in het spel; nieuwe teksten even nalopen.
 - **Namen**: het spel en het eiland heten **Pinewood Island**; het stadje op het eiland heet **Pinewood**
   (welkomstbord, "Goodbye Pinewood"). Titel, menu en laadscherm zeggen Pinewood Island.
+- **Nieuw ontwerp of herziening van een gebouw of plek: eerst drie voorstellen pitchen** (tekeningen op schaal, zie
+  Schaal), de eigenaar kiest, dan pas bouwen. Ontwerpen zijn **realistisch en herkenbaar naar functie**: zoals zo'n
+  plek er in het echt uitziet (wat hoort erbij: bij een sheriff's office embleem, vlaggen, cellenvleugel, radiomast),
+  niet ingedeeld naar bouwstijl en geen speelse overdrijving.
 - Feedback komt in rondes (checklijstjes). Werk elk punt af, test, laat beelden zien en meld per punt kort wat er
   gedaan is en waarom.
 - **Testen**: tijdens een ronde alleen de tests die bij de wijziging horen (`node run-all.mjs <naam>` in `tools/`,
@@ -237,6 +241,22 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   bank) en plantenbakken met siergras langs de straatkant. Op het zijplein (geen slingers) twee bomen in een rooster, een bankje dat naar de posters op de zijgevel
   kijkt tussen plantenbakken met siergras, achterin een Downtown-lantaarn en een prullenbak; de smalle kant blijft rustig
   (alleen een lantaarn bij het kassahokje; meer oogde te aangekleed).
+- **Sheriff's Office** (`vehicles/police.js`, gekozen P1, "zulke gebouwen wil ik"): moderne county-sheriff tussen het
+  dorp en het vliegveld (op de oude plek van de school). Kantoorvleugel van twee lagen (natuursteen onder, donkere baksteen
+  boven, bronzen kozijnen), in het midden een hoog stenen entreepaviljoen met glazen pui, bronzen luifel met SHERIFF'S
+  OFFICE en het embleem (gouden ster in een ring); links de dichte cellenvleugel met spleetramen, rechts de
+  arrestantengarage (sally port) met roldeur en daarnaast de dienstparkeerplaats met de vier politieauto's (hek langs
+  achter- en buitenkant, voorkant open naar het plein). Bezoekersvakken voor de gevel, drie vlaggen (VS, staat, county) op het gras voor de
+  cellenvleugel, radiomast achter de cellen, bos rondom.
+- **Pinewood School** (`places/school.js`, gekozen S1): klassieke bakstenen school van twee lagen (jaren 20) aan de South
+  Link, met een entreepartij van natuursteen (boogdeur, bordes, naam in de steen), een gymzaal erachter en een naambord
+  aan de weg. Voorrit zoals in Amerika: stoep langs de gevel, busvak aan de stoep naast de entree (de deur blijft vanaf de
+  weg zichtbaar), rijbaan en één rij parkeervakken langs de wegkant. Het basketbalveld hoort bij de school: zijdeur met een
+  pad ernaartoe; geen hek eromheen (open veld oogt mooier). Bos rondom.
+- **Pinewood Airfield** (`vehicles/flight.js`, gekozen D2): geen verkeerstoren (te groot voor zo'n veld). Wit
+  stationsgebouwtje uit de jaren 40 met afgeronde kop, blauwe banden en een bescheiden uitkijkterras; een halfronde
+  golfplaathangar PINEWOOD AIR; links de landbouwvlieger PINEWOOD AG AIR (stalen loods met blauw lessenaarsdak, twee
+  tanks, geel spuitvliegtuig); draaiend groen-wit baken op een vakwerkmast. Geen loket voor rondvluchten (afgewezen).
 - **Logo's van bedrijven**: eenvoudige vlakke vormen met inktlijn, zoals de eerste logoronde (de verfijndere
   variant met schaduwtinten en boogtekst is afgewezen). De naam staat altijd helemaal op één ondergrond: niet half
   over de rand van een vlak, niet buiten het logo en niet achter een vorm. Lichte tekst op een kleurvlak krijgt een

@@ -4,6 +4,7 @@ import { getNaturalGroundBase } from './landscape.js';
 
 const timberTrailSamples = outerRoadDefs.find((d) => d.id === 'timber_trail').samples;
 const foxRoadSamples = outerRoadDefs.find((d) => d.id === 'fox_lake_road').samples;
+const southLinkSamples = outerRoadDefs.find((d) => d.id === 'south_link').samples;
 
 
 
@@ -48,11 +49,11 @@ export const ruralLots = [
   { netSamples: lakeSamples, u: 0.895, outward: true, dist: 18.0, type: 'house_red', yawOff: 0.1 },
   { netSamples: valleySamples, u: 0.16, outward: true, dist: 18.0, type: 'cabin', yawOff: 0.05 },
   // (het rode huis aan de valleiweg bij u 0,28 stond waar nu Business ligt, naast de bioscoop; weggehaald)
-  // Politiebureau (Sheriff's Office) tussen het dorp en het vliegveld
+  // Politiebureau (Sheriff's Office, ontwerp P1) tussen het dorp en het vliegveld, op de plek waar ook de school stond
   {
     netSamples: valleySamples, u: 0.36, outward: true, dist: 19.0, type: 'police', yawOff: 0,
-    drivewayStopShort: 8.9, flatElevOffset: -0.12,
-    flatBox: { minLX: -14.5, maxLX: 14.5, minLZ: -13, maxLZ: 12, blend: 10 }
+    drivewayStopShort: 8.9, flatElevOffset: -0.12, drivewayLX: 9.0, // inrit tussen de bezoekersvakken en de sally port
+    flatBox: { minLX: -15, maxLX: 35, minLZ: -20, maxLZ: 12, blend: 10 }
   },
   // Pinewood Garden Center met café, aan de kustweg in het zuidwesten (landinwaarts)
   {
@@ -67,11 +68,11 @@ export const ruralLots = [
     drivewayStopShort: 5.0, flatElevOffset: -0.1,
     flatBox: { minLX: -17, maxLX: 14, minLZ: -9, maxLZ: 5.5, blend: 10 } // het plein; de weide ligt op de kaap erachter (north-pier.js)
   },
-  // Pinewood School met basketbalveld, naast het politiebureau (aan de kant van het dorp)
+  // Pinewood School met basketbalveld, aan de South Link tegenover het politiebureau (aan de rand van het dorp)
   {
-    netSamples: valleySamples, u: 0.418, outward: true, dist: 26.0, type: 'school', name: 'PINEWOOD SCHOOL', yawOff: 0,
-    drivewayStopShort: 13.2, flatElevOffset: -0.12, drivewayLX: -2.0, // inrit tussen het busvak en het basketbalveld
-    flatBox: { minLX: -20.5, maxLX: 20.5, minLZ: -18, maxLZ: 15, blend: 26 }
+    netSamples: southLinkSamples, near: [74, 194], outward: true, dist: 20.5, type: 'school', name: 'PINEWOOD SCHOOL', yawOff: 0,
+    drivewayStopShort: 11.2, flatElevOffset: -0.12, drivewayLX: 10.0, // inrit tussen het busvak en het basketbalveld
+    flatBox: { minLX: -35, maxLX: 38.5, minLZ: -33, maxLZ: 13, blend: 22 }
   },
 
   // Supermarkt & Pinewood Mall op het vlakke noordoostelijke stuk van de meerweg (u=0.055, vlakke weg!).
@@ -164,10 +165,10 @@ export const ruralLots = [
     yawOff: -0.5,
     drivewayStopShort: 10.0,
     flatElevOffset: -0.05,
-    flatBox: { minLX: -18, maxLX: 18, minLZ: -134, maxLZ: 14, blend: 16 },
-    // alleen het platform en de startbaan (lx -12..0) zelf vlak; het land ernaast mag gewoon glooien
+    flatBox: { minLX: -35, maxLX: 19, minLZ: -134, maxLZ: 14, blend: 16 },
+    // alleen het platform met de gebouwen en de startbaan (lx -12..0) zelf vlak; het land ernaast mag gewoon glooien
     flatBoxes: [
-      { minLX: -18, maxLX: 18, minLZ: -16, maxLZ: 14 },
+      { minLX: -35, maxLX: 19, minLZ: -30, maxLZ: 14 },
       { minLX: -16, maxLX: 4, minLZ: -134, maxLZ: -16 }
     ]
   },

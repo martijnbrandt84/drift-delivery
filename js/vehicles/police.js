@@ -7,11 +7,14 @@ import {
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, markLastPlanted, registerDestructible } from '../physics/demolition.js';
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
-import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D } from '../places/town.js';
+import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, markBay, createSmashableStreetLampAt } from '../places/town.js';
+import { box, texturedBlock, windowUnit } from '../places/downtown-kit.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { tagMap } from '../core/map-tags.js';
 import { setVehicleLights } from './vehicles.js';
 import { createPineFast, createDeciduousTreeFast, createShrubFast, plantNaturalGrove } from '../world/props.js';
 import { getTerrainHeight } from '../world/terrain.js';
+import { plantForestPatch, lotBoxDist, edgeWobble } from '../world/island-scenery.js';
 import { fitText } from '../core/sign-text.js';
 import { declareScale } from '../core/scale.js';
 
@@ -21,17 +24,6 @@ import { declareScale } from '../core/scale.js';
 // en rijden na afloop terug. Er wordt niemand meer naast de speler neergezet.
 // =========================================================
 const lot = ruralLots.find((l) => l.type === 'police');
-const schoolLot = ruralLots.find((l) => l.type === 'school');
-function insideLotBox(l, x, z, m = 0) {
-  if (!l || !l.flatBox) return false;
-  const dx = x - l.x;
-  const dz = z - l.z;
-  const lx = dx * Math.cos(l.yaw) - dz * Math.sin(l.yaw);
-  const lz = dx * Math.sin(l.yaw) + dz * Math.cos(l.yaw);
-  const fb = l.flatBox;
-  return lx > fb.minLX - m && lx < fb.maxLX + m && lz > fb.minLZ - m && lz < fb.maxLZ + m;
-}
-
 const rotLocal = (lx, lz) => {
   const c = Math.cos(lot.yaw);
   const s = Math.sin(lot.yaw);
@@ -39,29 +31,6 @@ const rotLocal = (lx, lz) => {
 };
 
 // ---------- Het bureau ----------
-function makeSheriffTexture() {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 128; // 9,3 x 1,16 m
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#23262b';
-  ctx.fillRect(0, 0, 1024, 128);
-  // Gouden ster
-  ctx.fillStyle = '#f4c430';
-  ctx.beginPath();
-  for (let k = 0; k < 10; k++) {
-    const r = k % 2 ? 22 : 50;
-    const a = -Math.PI / 2 + (k * Math.PI) / 5;
-    ctx.lineTo(70 + Math.cos(a) * r, 64 + Math.sin(a) * r);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  fitText(ctx, "SHERIFF'S OFFICE", 126, 64, 1024 - 126 - 8, 112, { align: 'left', maxPx: 84 });
-  const tex = Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
-  tex.needsUpdate = true;
-  return tex;
-}
 const SIGN_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 
 export const garageSpots = [];
@@ -75,24 +44,34 @@ function buildStation() {
   g.rotation.y = lot.yaw;
   scene.add(g);
 
-  // Compact terrein: kantoor achteraan, parkeervakken ervoor tot aan de weg
-  // Plein met een stoeprand rondom; een oprit verbindt het met de weg (het plein raakt de weg niet)
+  // County-sheriff (ontwerp P1): kantoorvleugel van twee lagen (natuursteen onder, donkere baksteen boven) met in het
+  // midden een hoog entreepaviljoen (glazen pui, bronzen luifel met SHERIFF'S OFFICE, embleem erboven); links de
+  // dichte cellenvleugel, rechts de arrestantengarage (sally port) met daarnaast de dienstparkeerplaats achter een hek.
+  // Lokale assen: +z naar de weg. Gevel van het kantoor op z -3, paviljoen steekt uit tot z -2.
+  const STONE = 0xcdbb9c, STONE_D = 0xb5a282, BRICK = 0x7b5a48, BLOCK = 0x8b8178, BRONZE = 0x4a3b2e, GOLD = 0xc9a227;
+  const stoneMat = makeToonMat(STONE_D);
+  const bronzeMat = makeToonMat(BRONZE);
+  const goldMat = makeToonMat(GOLD);
+  const slitMat = makeToonMat(0x3a4048);
+  const lineMat = makeToonMat(0xf2ede4);
+  const Y0 = 0.3; // bovenkant van de stenen voet
+
+  // ---- Plein (asfalt) met stoeprand; links van het paviljoen een grasveld met de vlaggen voor de cellenvleugel ----
   const slabH = 3.2;
-  const padMinLZ = -10.5;
-  const padFrontLZ = 9.5;
-  const padW = 24;
-  const padDepth = padFrontLZ - padMinLZ;
-  const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(padW, slabH, padDepth), makeToonMat(0x4a474c)), 'paved');
-  pad.position.set(0, -slabH * 0.5, padMinLZ + padDepth * 0.5);
+  const PAD = { x0: -4.4, x1: 33.2, z0: -14.4, z1: 9.5 };
+  const padW = PAD.x1 - PAD.x0, padD = PAD.z1 - PAD.z0;
+  const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(padW, slabH, padD), makeToonMat(0x4a474c)), 'paved');
+  pad.position.set((PAD.x0 + PAD.x1) / 2, -slabH * 0.5, (PAD.z0 + PAD.z1) / 2);
   pad.receiveShadow = true;
   g.add(pad);
   const kerbMat = makeToonMat(0xbdb6aa);
+  const DRIVE_X = lot.drivewayLX ?? 0;
   const kerbs = [
-    [-padW / 2 + 0.2, padMinLZ + padDepth / 2, 0.4, padDepth],
-    [padW / 2 - 0.2, padMinLZ + padDepth / 2, 0.4, padDepth],
-    [0, padMinLZ + 0.2, padW, 0.4],
-    [-(padW / 2 + 3.8) / 2, padFrontLZ - 0.2, padW / 2 - 3.8, 0.4],
-    [(padW / 2 + 3.8) / 2, padFrontLZ - 0.2, padW / 2 - 3.8, 0.4]
+    [PAD.x0 + 0.2, (PAD.z0 + PAD.z1) / 2, 0.4, padD],
+    [PAD.x1 - 0.2, (PAD.z0 + PAD.z1) / 2, 0.4, padD],
+    [(PAD.x0 + PAD.x1) / 2, PAD.z0 + 0.2, padW, 0.4],
+    [(PAD.x0 + DRIVE_X - 3.8) / 2, PAD.z1 - 0.2, DRIVE_X - 3.8 - PAD.x0, 0.4],
+    [(DRIVE_X + 3.8 + PAD.x1) / 2, PAD.z1 - 0.2, PAD.x1 - DRIVE_X - 3.8, 0.4]
   ];
   kerbs.forEach(([kx, kz, kw, kd]) => {
     const kerb = createOutlinedMesh(new THREE.BoxGeometry(kw, 0.22, kd), kerbMat, 0.02, false, true);
@@ -100,118 +79,336 @@ function buildStation() {
     g.add(kerb);
   });
 
-  // Zwart-wit, net als de politieauto's, met een gouden ster
-  const whiteMat = makeToonMat(0xf5f7fa);
-  const blackMat = makeToonMat(0x23262b);
-  const lineMat = makeToonMat(0xf2ede4);
+  const station = tagMap(new THREE.Group(), 'civic');
+  declareScale(station, { kind: 'work', floors: 2, door: 2.4, doorW: 2.2, window: 1.8, ground: 4.0, floor: 3.4 });
+  g.add(station);
+  // stenen voet onder het hele gebouw
+  box(station, 35.4, Y0, 11.0, makeToonMat(0x9a958d), 4.25, Y0 / 2, -8.2);
 
-  const office = tagMap(new THREE.Group(), 'civic');
-  declareScale(office, { kind: 'work', door: 2.3, doorW: 1.8, window: 1.5 });
-  office.position.set(0, 0.02, -5);
-  g.add(office);
-  const w = 13, h = 4.8, d = 8;
-  const plinth = createOutlinedMesh(new THREE.BoxGeometry(w + 0.5, 0.3, d + 0.5), makeToonMat(0x9a958d), 0.03, false, true);
-  plinth.position.y = 0.15;
-  office.add(plinth);
-  const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), whiteMat, 0.055);
-  body.position.y = h * 0.5 + 0.3;
-  office.add(body);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 1.1, d + 0.04), blackMat);
-  base.position.y = 0.85;
-  office.add(base);
-  const roofEdge = createOutlinedMesh(new THREE.BoxGeometry(w + 0.4, 0.45, d + 0.4), blackMat, 0.04, false);
-  roofEdge.position.y = h + 0.5;
-  office.add(roofEdge);
-  const board = createOutlinedMesh(new THREE.BoxGeometry(9.6, 1.3, 0.2), blackMat, 0.03, false);
-  board.position.set(0, h - 0.5, d * 0.5 + 0.12);
-  office.add(board);
-  const text = new THREE.Mesh(new THREE.PlaneGeometry(9.3, 1.16), new THREE.MeshBasicMaterial({ map: makeSheriffTexture(), ...SIGN_OPTS }));
-  text.position.set(0, h - 0.5, d * 0.5 + 0.26);
-  office.add(text);
-  [-4.6, -2.4, 2.4, 4.6].forEach((wx) => {
-    const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), warmWindowMat));
-    win.position.set(wx, 2.35, d * 0.5 + 0.03);
-    office.add(win);
-    houseWindows.push({ mesh: win, timer: Math.random() * 10 });
+  // ---- Kantoorvleugel: x -3,6..13,6, z -13..-3 ----
+  const OX = 5.0, OZ = -8, OW = 17.2, OD = 10;
+  texturedBlock(station, 'stone', STONE, OW, 4.0, OD, OX, Y0, OZ, ['front', 'back']);
+  texturedBlock(station, 'brick', BRICK, OW, 3.4, OD, OX, Y0 + 4.0, OZ, ['front', 'back']);
+  box(station, OW + 0.4, 0.5, OD + 0.4, stoneMat, OX, Y0 + 7.4 + 0.25, OZ);
+  box(station, OW + 0.12, 0.18, OD + 0.12, stoneMat, OX, Y0 + 4.0, OZ, 0.012); // lijst tussen de lagen
+  const bronzeWin = { frame: BRONZE, sill: false, cross: true };
+  const fz = OZ + OD / 2;
+  [-1.9, 0.6, 10.6, 12.4].forEach((wx) => {
+    windowUnit(station, wx, Y0 + 0.9 + 0.9, fz, 1.4, 1.8, bronzeWin);
+    box(station, 1.7, 0.14, 0.3, stoneMat, wx, Y0 + 0.83, fz + 0.12, 0.01);
+    windowUnit(station, wx, Y0 + 4.0 + 0.9 + 0.9, fz, 1.4, 1.8, bronzeWin);
   });
-  const door = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.3), warmWindowMat));
-  door.position.set(0, 1.5, d * 0.5 + 0.03);
-  office.add(door);
-  const doorFrame = createOutlinedMesh(new THREE.BoxGeometry(2.2, 2.6, 0.12), blackMat, 0.02, false);
-  doorFrame.position.set(0, 1.55, d * 0.5 - 0.02);
-  office.add(doorFrame);
-  const awning = createOutlinedMesh(new THREE.BoxGeometry(3.2, 0.18, 1.3), blackMat, 0.03, false);
-  awning.position.set(0, 2.95, d * 0.5 + 0.6);
-  awning.rotation.x = 0.2;
-  office.add(awning);
-  [-3.2, 3.2].forEach((x) => {
-    const p = rotLocal(x, -5);
-    hardColliders.push({ x: p.x, z: p.z, r: 4.2 });
-  });
-
-  // Vlaggenmast in de hoek van het terrein (linksvoor, tegen de stoeprand)
-  {
-    const FX = -11.0;
-    const FZ = 8.5;
-    const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.07, 0.1, 7, 6), makeToonMat(0xd8dadd), 0.02, false);
-    pole.position.set(FX, 3.5, FZ);
-    g.add(pole);
-    const foot = createOutlinedMesh(new THREE.CylinderGeometry(0.45, 0.5, 0.3, 10), makeToonMat(0x9a958d), 0.02, false);
-    foot.position.set(FX, 0.15, FZ);
-    g.add(foot);
-    const flag = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.0, 1.6), blackMat), 0.018);
-    flag.position.set(FX, 6.4, FZ + 0.85);
-    g.add(flag);
-    const star = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.38, 0.38), makeToonMat(0xf4c430));
-    star.position.set(FX, 6.4, FZ + 0.5);
-    g.add(star);
-    const p = rotLocal(FX, FZ);
-    hardColliders.push({ x: p.x, z: p.z, r: 0.5 });
+  // achtergevel (zichtbaar vanaf het vliegveld)
+  const backWins = new THREE.Group();
+  backWins.rotation.y = Math.PI;
+  backWins.position.set(OX, 0, OZ);
+  station.add(backWins);
+  for (let k = 0; k < 6; k++) {
+    const wx = -OW / 2 + 1.6 + k * 2.8;
+    windowUnit(backWins, wx, Y0 + 1.8, OD / 2, 1.4, 1.8, bronzeWin);
+    windowUnit(backWins, wx, Y0 + 5.8, OD / 2, 1.4, 1.8, bronzeWin);
   }
 
-  // Vier politievakken tegen de voorgevel (neus naar het gebouw), twee aan elke kant van een smal looppad
-  // (gewoon asfalt) naar de deur, met daarvoor een ruime rijbaan die op de inrit aansluit.
-  const stopMat = makeToonMat(0xcfc8be);
-  const policeMarkMat = makeToonMat(0x2a6aff);
-  const BAY_W = PARK_BAY_W;      // standaardmaat
-  const BAY_Z0 = -0.6;           // achterkant van de vakken (tegen de sokkel van het gebouw)
-  const BAY_Z1 = BAY_Z0 + PARK_BAY_D; // voorkant: daarna de rijbaan tot de stoeprand (z 9,3)
-  const bayMid = (BAY_Z0 + BAY_Z1) / 2;
-  const WALK = 1.2;              // looppad voor de deur: x -1,2 .. 1,2
-  [-1, 1].forEach((side) => {
-    for (let k = 0; k <= 2; k++) {
-      const line = new THREE.Mesh(new THREE.PlaneGeometry(0.16, BAY_Z1 - BAY_Z0), lineMat);
-      line.rotation.x = -Math.PI / 2;
-      line.position.set(side * (WALK + k * BAY_W), 0.02, bayMid);
-      g.add(line);
+  // ---- Entreepaviljoen: x 2,4..9,2, voorkant z -2, 9,3 m hoog ----
+  const PX = 5.8, PW = 6.8, PH = 9.3, PZ0 = -12, PZ1 = -2;
+  texturedBlock(station, 'stone', STONE, PW, PH, PZ1 - PZ0, PX, Y0, (PZ0 + PZ1) / 2, ['front', 'left', 'right']);
+  box(station, PW + 0.4, 0.4, PZ1 - PZ0 + 0.4, stoneMat, PX, Y0 + PH + 0.2, (PZ0 + PZ1) / 2);
+  // glazen pui met bronzen stijlen (4,4 x 4,9 m) en een dubbele glazen deur
+  const glassW = 4.4, glassH = 4.9, gz = PZ1 + 0.03;
+  const pui = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(glassW, glassH), warmWindowMat));
+  pui.position.set(PX, Y0 + glassH / 2, gz);
+  station.add(pui);
+  houseWindows.push({ mesh: pui, timer: Math.random() * 10 });
+  box(station, glassW + 0.3, 0.2, 0.16, bronzeMat, PX, Y0 + glassH + 0.05, gz, 0.012);
+  [-2.2, -1.1, 1.1, 2.2].forEach((dx) => box(station, 0.1, glassH, 0.12, bronzeMat, PX + dx, Y0 + glassH / 2, gz + 0.03, 0.008));
+  box(station, glassW, 0.1, 0.12, bronzeMat, PX, Y0 + 2.75, gz + 0.03, 0.008);
+  // deur: 2,2 x 2,4 m, twee vleugels
+  const doorPane = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.4), makeToonMat(0x7fa9b8)));
+  doorPane.position.set(PX, Y0 + 1.2, gz + 0.05);
+  station.add(doorPane);
+  box(station, 0.08, 2.4, 0.1, bronzeMat, PX, Y0 + 1.2, gz + 0.08, 0.006);
+  [-0.25, 0.25].forEach((dx) => box(station, 0.05, 0.5, 0.08, makeToonMat(0xd8dadd), PX + dx, Y0 + 1.1, gz + 0.14, 0.005));
+  // bronzen luifel over de volle breedte met de naam in metalen letters
+  const canopy = createOutlinedMesh(new THREE.BoxGeometry(8.4, 0.7, 2.2), bronzeMat, 0.03, false);
+  canopy.position.set(PX, Y0 + 3.4, PZ1 + 1.1);
+  station.add(canopy);
+  const nameTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 86; // 8,4 x 0,7 m
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#4a3b2e';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#ecdfc0';
+    fitText(ctx, "SHERIFF'S OFFICE", 512, 45, 980, 74, { maxPx: 70 });
+    return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
+  })();
+  const name = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 0.7), new THREE.MeshBasicMaterial({ map: nameTex, ...SIGN_OPTS }));
+  name.position.set(PX, Y0 + 3.4, PZ1 + 2.21);
+  station.add(name);
+  // embleem: bronzen schijf met een gouden ring en ster (1,25 m straal) boven de pui
+  const seal = new THREE.Group();
+  seal.add(createOutlinedMesh(new THREE.CylinderGeometry(1.25, 1.25, 0.16, 28).rotateX(Math.PI / 2), bronzeMat, 0.02, false));
+  seal.add(createOutlinedMesh(new THREE.TorusGeometry(1.02, 0.06, 6, 32), goldMat, 0.008, false).translateZ(0.09));
+  const starShape = new THREE.Shape();
+  for (let k = 0; k < 10; k++) {
+    const r = k % 2 ? 0.32 : 0.78;
+    const a = Math.PI / 2 + (k * Math.PI) / 5;
+    if (k === 0) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r); else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const star = createOutlinedMesh(new THREE.ExtrudeGeometry(starShape, { depth: 0.08, bevelEnabled: false }), goldMat, 0.01, false);
+  star.position.z = 0.08;
+  seal.add(star);
+  seal.position.set(PX, Y0 + 7.3, PZ1 + 0.08);
+  station.add(seal);
+
+  // ---- Cellenvleugel: x -13..-3,6, z -13..-4, 7 m: dichte blokken met smalle raampjes ----
+  const CX = -8.3, CW = 9.4, CZ = -8.5, CD = 9, CH = 7.0;
+  texturedBlock(station, 'brick', BLOCK, CW, CH, CD, CX, Y0, CZ, ['front', 'left', 'back']);
+  box(station, CW + 0.3, 0.4, CD + 0.3, makeToonMat(0x6d655d), CX, Y0 + CH + 0.2, CZ);
+  const slits = [];
+  const slitFaces = [
+    { n: 6, len: CW, place: (t, y) => [CX - CW / 2 + t, y, CZ + CD / 2 + 0.03, 0] },
+    { n: 6, len: CD, place: (t, y) => [CX - CW / 2 - 0.03, y, CZ - CD / 2 + t, Math.PI / 2] },
+    { n: 6, len: CW, place: (t, y) => [CX - CW / 2 + t, y, CZ - CD / 2 - 0.03, 0] }
+  ];
+  slitFaces.forEach(({ n, len, place }) => {
+    for (let k = 0; k < n; k++) {
+      const t = (len / (n + 1)) * (k + 1);
+      [Y0 + 2.4, Y0 + 5.4].forEach((y) => {
+        const [x, yy, z, ry] = place(t, y);
+        slits.push(new THREE.BoxGeometry(0.26, 1.6, 0.1).rotateY(ry).translate(x, yy, z));
+      });
     }
   });
-  [-1, 1].flatMap((side) => [0, 1].map((k) => side * (WALK + (k + 0.5) * BAY_W))).forEach((bx) => {
+  station.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(slits), slitMat, 0.012, false));
+
+  // ---- Arrestantengarage (sally port): x 13,6..21,5, z -13..-4, 5,6 m, roldeur 4,2 x 3,6 m ----
+  const SX = 17.55, SW = 7.9, SZ = -8.5, SD = 9, SH = 5.6;
+  texturedBlock(station, 'brick', BLOCK, SW, SH, SD, SX, Y0, SZ, ['front', 'right', 'back']);
+  box(station, SW + 0.3, 0.4, SD + 0.3, makeToonMat(0x6d655d), SX, Y0 + SH + 0.2, SZ);
+  const sz = SZ + SD / 2;
+  box(station, 4.6, 3.85, 0.12, makeToonMat(0x6d655d), SX, Y0 + 1.9, sz + 0.02, 0.015);
+  box(station, 4.2, 3.6, 0.1, makeToonMat(0xa7adb3), SX, Y0 + 1.8, sz + 0.08, 0.015);
+  const slats = [];
+  for (let k = 1; k < 9; k++) slats.push(new THREE.BoxGeometry(4.2, 0.04, 0.04).translate(SX, Y0 + k * 0.4, sz + 0.14));
+  station.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(slats), makeToonMat(0x8d949b)));
+  const lamp = createOutlinedMesh(new THREE.BoxGeometry(0.6, 0.22, 0.3), new THREE.MeshBasicMaterial({ color: 0xfff1b8 }), 0.015, false);
+  lamp.position.set(SX, Y0 + 4.3, sz + 0.16);
+  station.add(lamp);
+
+  // botsranden van het gebouw
+  [[-10.8, -8.5, 4.2], [-6.0, -8.5, 4.2], [-0.6, -8, 4.6], [5.8, -6.8, 4.6], [10.8, -8, 4.6], [15.6, -8.5, 4.2], [19.5, -8.5, 4.2], [5.8, -10.5, 4.6]].forEach(([x, z, r]) => {
+    const p = rotLocal(x, z);
+    hardColliders.push({ x: p.x, z: p.z, r });
+  });
+
+  // ---- Voorplein van het paviljoen (betontegels) met paaltjes en plantvakken langs de gevel ----
+  const plaza = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.08, 4.0), makeToonMat(0xd9d2c5));
+  plaza.position.set(PX, 0.04, PZ1 + 2.0);
+  g.add(plaza);
+  [-3.4, -2.2, 2.2, 3.4].forEach((dx) => {
+    const b = createOutlinedMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.9, 8), makeToonMat(0x5b5f66), 0.012, false);
+    b.position.set(PX + dx, 0.45, PZ1 + 3.6);
+    g.add(b);
+  });
+  const bedMat = makeToonMat(0x6b5036);
+  [[-0.6, 6.0], [11.4, 4.4]].forEach(([bx, bw]) => {
+    const bed = createOutlinedMesh(new THREE.BoxGeometry(bw, 0.3, 0.9), makeToonMat(0xbdb6aa), 0.015, false);
+    bed.position.set(bx, 0.15, -2.5);
+    g.add(bed);
+    const soil = new THREE.Mesh(new THREE.BoxGeometry(bw - 0.2, 0.04, 0.7), bedMat);
+    soil.position.set(bx, 0.31, -2.5);
+    g.add(soil);
+    for (let s = -bw / 2 + 0.7; s <= bw / 2 - 0.6; s += 1.3) {
+      const sh = createShrubFast(0.55);
+      sh.position.set(bx + s, 0.3, -2.5);
+      g.add(sh);
+    }
+  });
+
+  // ---- Bezoekersvakken voor de kantoorvleugel (neus naar de gevel) ----
+  const stopMat = makeToonMat(0xcfc8be);
+  const VB_Z0 = -2.0, VB_Z1 = VB_Z0 + PARK_BAY_D;
+  const visitorBays = [-2.1, 0.5, 11.4];
+  [-3.4, -0.8, 1.8, 10.1, 12.7].forEach((lx) => {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.16, PARK_BAY_D), lineMat);
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(lx, 0.02, (VB_Z0 + VB_Z1) / 2);
+    g.add(line);
+  });
+  visitorBays.forEach((bx) => {
     const stop = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), stopMat);
-    stop.position.set(bx, 0.05, BAY_Z0 + 0.45);
+    stop.position.set(bx, 0.05, VB_Z0 + 0.45);
+    g.add(stop);
+    markBay(stop, (VB_Z0 + VB_Z1) / 2);
+  });
+
+  // ---- Dienstparkeerplaats rechts naast de sally port: vier vakken voor de patrouilleauto's, hek rondom ----
+  const policeMarkMat = makeToonMat(0x2a6aff);
+  const YB_X0 = 22.1, YB_Z0 = -13.6, YB_Z1 = YB_Z0 + PARK_BAY_D;
+  for (let k = 0; k <= 4; k++) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.16, PARK_BAY_D), lineMat);
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(YB_X0 + k * PARK_BAY_W, 0.02, (YB_Z0 + YB_Z1) / 2);
+    g.add(line);
+  }
+  for (let k = 0; k < 4; k++) {
+    const bx = YB_X0 + (k + 0.5) * PARK_BAY_W;
+    const stop = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), stopMat);
+    stop.position.set(bx, 0.05, YB_Z0 + 0.45);
     g.add(stop);
     const mark = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.35), policeMarkMat);
     mark.rotation.x = -Math.PI / 2;
-    mark.position.set(bx, 0.025, BAY_Z1 - 0.5);
+    mark.position.set(bx, 0.025, YB_Z1 - 0.5);
     g.add(mark);
-    const lp = rotLocal(bx, bayMid);
+    const lp = rotLocal(bx, (YB_Z0 + YB_Z1) / 2);
     garageSpots.push({ x: lp.x, z: lp.z, yaw: lot.yaw + Math.PI, taken: false });
+  }
+  // hek (gaas met zichtschermen, 2,2 m) langs de achterkant en de buitenkant; voorkant open
+  {
+    const FH = 2.2;
+    const runs = [[21.5, -14.1, 32.8, -14.1], [32.8, -14.1, 32.8, 1.0]];
+    const posts = [], rails = [];
+    const meshMat = new THREE.MeshBasicMaterial({ color: 0x6f767e, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+    runs.forEach(([x0, z0, x1, z1]) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const ry = Math.atan2(-(z1 - z0), x1 - x0);
+      const n = Math.ceil(len / 2.5);
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        const x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+        posts.push(new THREE.CylinderGeometry(0.05, 0.05, FH, 6).translate(x, FH / 2, z));
+        const p = rotLocal(x, z);
+        hardColliders.push({ x: p.x, z: p.z, r: 0.35 });
+        if (k < n) {
+          const xm = x0 + (x1 - x0) * (t + 0.5 / n), zm = z0 + (z1 - z0) * (t + 0.5 / n);
+          const hp = rotLocal(xm, zm);
+          hardColliders.push({ x: hp.x, z: hp.z, r: 0.35 });
+        }
+      }
+      rails.push(new THREE.BoxGeometry(len, 0.06, 0.06).rotateY(ry).translate((x0 + x1) / 2, FH, (z0 + z1) / 2));
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(len, FH - 0.1), meshMat);
+      panel.rotation.y = ry;
+      panel.position.set((x0 + x1) / 2, (FH - 0.1) / 2, (z0 + z1) / 2);
+      g.add(panel);
+    });
+    g.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(posts), makeToonMat(0x7d848c), 0.012, false));
+    g.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(rails), makeToonMat(0x7d848c), 0.01, false));
+  }
+
+  // ---- Drie vlaggenmasten (VS, staat, county) op het grasveld voor de cellenvleugel ----
+  const flagTex = (draw) => {
+    const c = document.createElement('canvas');
+    c.width = 192; c.height = 108;
+    draw(c.getContext('2d'));
+    return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace });
+  };
+  const flags = [
+    flagTex((x) => { // Amerikaanse vlag: strepen en een blauw kanton met sterretjes
+      for (let k = 0; k < 13; k++) { x.fillStyle = k % 2 ? '#ffffff' : '#b22234'; x.fillRect(0, (k * 108) / 13, 192, 108 / 13 + 1); }
+      x.fillStyle = '#3c3b6e'; x.fillRect(0, 0, 80, 58);
+      x.fillStyle = '#ffffff';
+      for (let r = 0; r < 4; r++) for (let q = 0; q < 5; q++) x.fillRect(7 + q * 15 + (r % 2) * 7, 6 + r * 13, 4, 4);
+    }),
+    flagTex((x) => { x.fillStyle = '#2f4f8a'; x.fillRect(0, 0, 192, 108); x.fillStyle = '#c9a227'; x.beginPath(); x.arc(96, 54, 28, 0, Math.PI * 2); x.fill(); x.fillStyle = '#2f4f8a'; x.beginPath(); x.arc(96, 54, 20, 0, Math.PI * 2); x.fill(); }),
+    flagTex((x) => { x.fillStyle = '#2f6b4a'; x.fillRect(0, 0, 192, 108); x.fillStyle = '#f7ead9'; x.fillRect(0, 44, 192, 20); })
+  ];
+  flags.forEach((tex, i) => {
+    const FX = -10.2 + i * 1.6, FZ = 3.6;
+    const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.05, 0.08, 10, 8), makeToonMat(0xd8dadd), 0.012, false);
+    pole.position.set(FX, 5.0, FZ);
+    g.add(pole);
+    const knob = createOutlinedMesh(new THREE.SphereGeometry(0.1, 8, 6), goldMat, 0.008, false);
+    knob.position.set(FX, 10.05, FZ);
+    g.add(knob);
+    const foot = createOutlinedMesh(new THREE.BoxGeometry(0.6, 0.4, 0.6), makeToonMat(STONE), 0.015, false);
+    foot.position.set(FX, 0.2, FZ);
+    g.add(foot);
+    const flag = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 0.03), [0, 1, 2, 3].map(() => makeToonMat(0xffffff, { map: tex })).concat([new THREE.MeshBasicMaterial({ map: tex }), new THREE.MeshBasicMaterial({ map: tex })])), 0.014);
+    flag.position.set(FX + 0.8, 9.4, FZ);
+    g.add(flag);
+    const p = rotLocal(FX, FZ);
+    hardColliders.push({ x: p.x, z: p.z, r: 0.35 });
   });
 
-  // Bos rondom in natuurlijke plukjes: links, rechts en achter het bureau (voorkant en parkeerplaats vrij)
+  // ---- Radiomast (vakwerk, 20 m) achter de cellenvleugel, rood licht in de top ----
+  {
+    const MX = -9.0, MZ = -17.5, MH = 20;
+    const parts = [];
+    const legs = [0, 1, 2].map((k) => (k * Math.PI * 2) / 3 + Math.PI / 6);
+    const R0 = 0.9, R1 = 0.3;
+    const legAt = (a, t) => [Math.cos(a) * (R0 + (R1 - R0) * t), Math.sin(a) * (R0 + (R1 - R0) * t)];
+    const bar = (p0, p1, r) => {
+      const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1);
+      const len = a.distanceTo(b);
+      const geo = new THREE.CylinderGeometry(r, r, len, 5);
+      geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+      geo.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      parts.push(geo);
+    };
+    const steps = 10;
+    for (let s = 0; s < steps; s++) {
+      const t0 = s / steps, t1 = (s + 1) / steps;
+      legs.forEach((a, i) => {
+        const [x0, z0] = legAt(a, t0), [x1, z1] = legAt(a, t1);
+        bar([x0, t0 * MH, z0], [x1, t1 * MH, z1], 0.06);
+        const b2 = legs[(i + 1) % 3];
+        const [x2, z2] = legAt(b2, t1);
+        bar([x0, t0 * MH, z0], [x2, t1 * MH, z2], 0.025);
+      });
+    }
+    const mast = createOutlinedMesh(BufferGeometryUtils.mergeGeometries(parts), makeToonMat(0x9aa3ad), 0.01, false);
+    mast.position.set(MX, 0, MZ);
+    g.add(mast);
+    [[0.32, 14.5], [-0.3, 17.5]].forEach(([dx, y]) => {
+      const ant = createOutlinedMesh(new THREE.BoxGeometry(0.25, 1.3, 0.25), makeToonMat(0xd8dadd), 0.012, false);
+      ant.position.set(MX + dx, y, MZ + 0.35);
+      g.add(ant);
+    });
+    const beaconLamp = createOutlinedMesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3b3b }), 0.012, false);
+    beaconLamp.position.set(MX, MH + 0.2, MZ);
+    g.add(beaconLamp);
+    const p = rotLocal(MX, MZ);
+    hardColliders.push({ x: p.x, z: p.z, r: 1.1 });
+  }
+
+  // parkeerlampen aan de voorrand van het plein
+  [[-3.6, 8.6], [21.0, 8.6], [32.3, 8.6]].forEach(([x, z]) => {
+    const p = rotLocal(x, z);
+    createSmashableStreetLampAt(p.x, lot.roadY - 0.02, p.z);
+  });
+
+  // Bos rondom in natuurlijke plukjes: links achter, achter de vleugels en rechts van de dienstparkeerplaats
   plantNaturalGrove({
     toWorld: rotLocal,
     clusters: [
-      [-19, -4, 7, 7, 0.6, 0.8],
-      [18.5, -2, 6, 4, 0.5, 1.4],
-      [-4, -19, 8, 8, 0.7, 0.75],
-      [11, -18, 5, 3, 0.6, 1.2]
+      [-18, -10, 6, 7, 0.6, 0.8],
+      [-3, -21, 8, 4, 0.6, 0.75],
+      [38, -6, 5, 6, 0.5, 1.2]
     ],
-    // niet op het schoolterrein ernaast
-    allowed: (lx, lz, x, z) => (Math.abs(lx) > 13.5 || lz < -13.5) && lz < 9 && !insideLotBox(schoolLot, x, z, 2.5)
+    allowed: (lx, lz) => (lx < PAD.x0 - 11 || lx > PAD.x1 + 2.5 || lz < PAD.z0 - 2.5) && lz < 9 && !(lx > -15 && lx < -3 && lz > -4)
   });
 
-  // geen wegwijzer aan de weg: SHERIFF'S OFFICE op de gevel zegt het al
+  // Natuurlijk bos tussen het bureau en de startbaan (stond eerder bij de school op deze plek); langs de baan en het
+  // platform blijft een grillige strook van 3,5 tot 7,5 m vrij
+  {
+    const airfield = ruralLots.find((o) => o.type === 'airfield');
+    const runwayBoxes = airfield ? [{ minLX: -12, maxLX: 0, minLZ: -132, maxLZ: -14 }, airfield.flatBoxes[0]] : [];
+    const runwayDist = (x, z) => (airfield ? Math.min(...runwayBoxes.map((b) => lotBoxDist(airfield, x, z, b))) : 99);
+    const c0 = rotLocal(30, -30);
+    plantForestPatch({
+      cx: c0.x, cz: c0.z, r: 80, seed: 5, coverage: 0.85, coreGap: 2.7, edgeGap: 3.8, minCharacter: 0.8,
+      blocked: (x, z) => {
+        if (lotBoxDist(lot, x, z, lot.flatBox) < edgeWobble(x, z, 1.2, 2.2)) return true;
+        if (runwayDist(x, z) < edgeWobble(x, z, 3.5, 4.0)) return true;
+        return ruralLots.some((o) => o !== lot && o !== airfield && o.flatBox && lotBoxDist(o, x, z, o.flatBox) < edgeWobble(x, z, 6));
+      },
+      edgeDist: (x, z) => Math.min(lotBoxDist(lot, x, z), runwayDist(x, z) - 3.5),
+      edgeWidth: 5
+    });
+  }
+
+  // geen wegwijzer aan de weg: SHERIFF'S OFFICE op de luifel zegt het al
 }
 buildStation();
 
