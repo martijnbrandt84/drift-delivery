@@ -502,7 +502,7 @@ body {
 }
 #race-hud[hidden] { display: none; }
 
-#harvest-hud {
+#harvest-hud, #spray-hud {
   position: absolute;
   top: 18px;
   left: 50%;
@@ -523,7 +523,7 @@ body {
   pointer-events: none;
   white-space: nowrap;
 }
-#harvest-hud[hidden] { display: none; }
+#harvest-hud[hidden], #spray-hud[hidden] { display: none; }
 #delivery-hud {
   position: absolute;
   top: 18px;
@@ -550,7 +550,12 @@ body {
 #delivery-hud .pct { background: #fff8ee; color: var(--ink); border-radius: 8px; padding: 1px 8px; }
 #delivery-hud .time { background: #ffc83d; color: var(--ink); border-radius: 8px; padding: 1px 8px; }
 #delivery-hud .time.low { background: #e85d4a; color: #fff8ee; }
-#harvest-hud b { color: #6cc04a; }
+#harvest-hud b, #spray-hud b { color: #6cc04a; }
+#spray-hud { border-color: #f2c14e; }
+#spray-hud b { color: #f2c14e; }
+#spray-hud .tank { background: #fff8ee; color: var(--ink); border-radius: 8px; padding: 1px 8px; }
+#spray-hud .tank.low { background: #e8661c; color: #fff8ee; }
+#spray-hud .hint { color: #f2c14e; }
 #harvest-hud .pct { background: #fff8ee; color: var(--ink); border-radius: 8px; padding: 1px 8px; }
 #harvest-hud .ok { background: #6cc04a; color: var(--ink); border-radius: 8px; padding: 1px 8px; }
 #race-hud b { color: var(--gold); }

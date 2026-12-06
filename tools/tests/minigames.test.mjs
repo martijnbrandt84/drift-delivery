@@ -34,4 +34,17 @@ const start = R.getRaceStartInfo();
 const racer = V.parkedCars.find((v) => v.isRaceCar);
 check(Math.hypot(start.x - motel.x, start.z - motel.z) < 90, `start/finish bij het motel (${Math.round(Math.hypot(start.x - motel.x, start.z - motel.z))} m van het terrein)`);
 check(!!racer && Math.hypot(racer.root.position.x - motel.x, racer.root.position.z - motel.z) < 20, 'raceauto staat bij het motel');
+// sproeien met het spuitvliegtuig: akkers met een gele rand, bijvullen bij AG AIR, een akker wordt klaar door erover te sproeien
+const CD = await mod('crop-dusting');
+const F = await mod('flight');
+const dfields = CD.dustingDebug.fields();
+const ref = F.agRefillSpot();
+const ag = F.planeObjects[1].position;
+check(dfields.length >= 3 && Math.hypot(ag.x - ref.x, ag.z - ref.z) < ref.r, `${dfields.length} akkers om te sproeien, spuitvliegtuig staat bij de bijvulplek`);
+{
+  const f = dfields[0];
+  for (let x = f.minX; x <= f.maxX; x += 8) for (let z = f.minZ; z <= f.maxZ; z += 8) CD.sprayAround(x, z, CD.dustingDebug.SPRAY_R);
+  check(f.spray.done && CD.dusting.fieldsDone === 1, 'een akker is klaar na er strook voor strook over te sproeien');
+  CD.dustingDebug.resetDusting();
+}
 done();

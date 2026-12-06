@@ -1,6 +1,6 @@
 import { rotateLocal } from './mall.js';
 import { getShopSignTexture } from './town-center.js';
-import { PARK_BAY_D, PARK_BAY_W, addRoofStringLights, nightLampHalos, createTrashBinAt, houseWindows, markBay, bayMarkers, sidewalkMat, storeAsphaltMat, storeLineMat, streetPostMat, warmWindowMat, wheelStopMat } from './town-kit.js';
+import { PARK_AISLE_ONE, PARK_BAY_D, PARK_BAY_W, addRoofStringLights, nightLampHalos, createTrashBinAt, houseWindows, markBay, bayMarkers, sidewalkMat, storeAsphaltMat, storeLineMat, streetPostMat, warmWindowMat, wheelStopMat } from './town-kit.js';
 
 // Fastfood-diner langs de strandboulevard en de koffiestop.
 import * as THREE from 'three';
@@ -166,6 +166,11 @@ export function buildRoadsideDiner() {
   // Plein stopt voor de weg; de oprit verbindt het met de weg. Krap rond restaurant, drive-thru en terras.
   const padFrontLZ = 14.6;
   const padDepth = padFrontLZ - padMinLZ;
+  // Parkeren: rij A voor de pui (neus naar het restaurant) en rij B langs de voorkant (neus naar de weg), met
+  // daartussen de rijbaan in één richting (pijlen) van de drive-thru-uitgang (linksvoor) naar de inrit: één rijstrook
+  // (PARK_AISLE_ONE). Rij B kijkt links op de voorrand van het terras (die loopt tot de achterkant van rij A).
+  const ROW_A = 2.3; // vakken z 0..4,6
+  const ROW_B = ROW_A + PARK_BAY_D + PARK_AISLE_ONE; // 11,7: vakken z 9,4..14,0
   const padX0 = -29.8;
   const padX1 = 10.0;
   const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(padX1 - padX0, slabH, padDepth), storeAsphaltMat), 'paved');
@@ -230,7 +235,7 @@ export function buildRoadsideDiner() {
     const x0 = -24.0;
     const x1 = -14.7;
     const z0 = -12.0; // achterkant gelijk met de sokkel van het restaurant (sokkel z -12,0 .. -1,0)
-    const z1 = 4.6; // tot de voorkant van de parkeervakken naast het restaurant
+    const z1 = ROW_A + PARK_BAY_D * 0.5; // 4,6: tot de achterkant van rij A, aan de rijbaan
     const floor = createOutlinedMesh(new THREE.BoxGeometry(x1 - x0, 0.16, z1 - z0), makeToonMat(0xe2d6c2), 0.03, false, true);
     floor.position.set((x0 + x1) * 0.5, 0.08, (z0 + z1) * 0.5);
     g.add(floor);
@@ -314,15 +319,15 @@ export function buildRoadsideDiner() {
   const bayD = PARK_BAY_D;
   const stripeGeo = new THREE.PlaneGeometry(0.16, bayD);
   const stopGeo = new THREE.BoxGeometry(1.55, 0.1, 0.22);
-  // Nieuwe indeling: rij A voor de pui (naast het terras), rij B langs de voorkant;
-  // daartussen een rijbaan van ~5 m die de uitgang van de drive-thru (linksvoor) verbindt met de inrit,
-  // en rechts van de inrit een vrije strook naar het begin van de drive-thru.
+  // Rij A voor de pui (naast het terras), rij B langs de voorkant, met de rijbaan (PARK_AISLE_ONE) ertussen (zie het
+  // plein hierboven). Elk vak kijkt achter zich op een ander vak of op de rand van het terras: rij A houdt op waar
+  // rij B ophoudt (bij de inrit, lx -3,4..3,4), en rechts van de inrit staan geen vakken (die keken op de aanloop
+  // naar de drive-thru); daar blijft het plein vrij voor wie naar het loket rijdt.
   // stop: -1 = stootrand aan de kant van het restaurant (rij A, je rijdt erin richting de pui),
-  //       +1 = stootrand aan de wegkant/zeekant (rij B en C, je rijdt erin richting de weg)
+  //       +1 = stootrand aan de wegkant (rij B, je rijdt erin richting de weg)
   const rows = [
-    { z: 2.3, x0: -13.5, n: 5, stop: -1 },  // rij A: x -13,5 .. -0,5, z 0 .. 4,6 (tegen de sokkel)
-    { z: 11.9, x0: -24.4, n: 8, stop: 1 },  // rij B: x -24,4 .. -3,6, z 9,6 .. 14,2 (rijpad 5 m)
-    { z: 11.9, x0: 4.6, n: 2, stop: 1 }     // rij C: twee vakken rechts van de inrit
+    { z: ROW_A, x0: -13.5, n: 4, stop: -1 }, // rij A: x -13,5 .. -3,1, z 0 .. 4,6 (tegen de sokkel)
+    { z: ROW_B, x0: -24.4, n: 8, stop: 1 }   // rij B: x -24,4 .. -3,6, z 9,4 .. 14,0
   ];
   rows.forEach(({ z: rowZ, x0, n, stop: stopSide }) => {
     for (let k = 0; k <= n; k++) {
@@ -339,8 +344,9 @@ export function buildRoadsideDiner() {
       }
     }
   });
-  // Pijlen op de rijbaan: van de drive-thru-uitgang naar de inrit
-  [[-22, 7.1], [-12, 7.1], [-3, 7.1]].forEach(([ax, az]) => {
+  // Pijlen op de rijbaan: van de drive-thru-uitgang naar de inrit (midden op de rijbaan)
+  const arrowZ = ROW_A + (PARK_BAY_D + PARK_AISLE_ONE) * 0.5; // 7,0
+  [[-22, arrowZ], [-12, arrowZ], [-3, arrowZ]].forEach(([ax, az]) => {
     const arrow = new THREE.Mesh(arrowGeo, storeLineMat);
     arrow.scale.y = 0.05;
     arrow.position.set(ax, 0.06, az);
@@ -694,12 +700,21 @@ export function buildCoffeeStop(lot) {
   const roadEdgeLZ = lot.dist - 4.6;
   const slabH = 3.2;
   const padMinLZ = -8;
+  // Drie parkeervakken (standaardmaat); de rijbaan erachter is in één richting, dus één rijstrook (PARK_AISLE_ONE)
+  // tot de kiosk of het terras. Helemaal rechts komt de inrit binnen (water-lots, drivewayLX 3,6: x 0,2..7,0).
+  const KIOSK_X0 = -2 - 2.3 - 1.6; // linkerrand van de botsranden van de kiosk (x -5,9)
+  const KIOSK_Z1 = -2.5 + 1.6; // voorkant van de botsranden van de kiosk (z -0,9)
+  const BAYS = 3;
+  // Prairie Road: de vakken aan de voorkant van het plein (x -8,8..-1,0) met de neus naar de weg; de rijbaan erachter
+  // loopt tot de kiosk en de voorrand van het terras (beide z -0,9): vakken z 3,9..8,5.
+  const BAY_X0 = -8.8;
+  const BAY_Z = KIOSK_Z1 + PARK_AISLE_ONE + PARK_BAY_D * 0.5; // 6,2
   // Het plein stopt een stuk voor de weg; een oprit (asfalt-inrit) verbindt het met de weg
-  const padFrontLZ = 8.0;
+  const padFrontLZ = alt ? 8.0 : BAY_Z + PARK_BAY_D * 0.5 + 0.3; // Prairie Road: 8,8
   const padDepth = padFrontLZ - padMinLZ;
-  // plein x -9..7: helemaal rechts komt de inrit binnen (lx 3,6), links aan de voorkant liggen de parkeervakken
-  // plein x -12..7: links het terras, helemaal rechts komt de inrit binnen (lx 3,6), voor links de parkeervakken
-  const padX0 = alt ? -16 : -12, padX1 = 7;
+  // Prairie Road: plein x -12..7: links het terras, helemaal rechts de inrit, voor links de parkeervakken.
+  // river: de vakken langs de linkerrand (x padX0..padX0 + 4,6) met de neus naar het bos, de rijbaan tot de kiosk.
+  const padX0 = alt ? KIOSK_X0 - PARK_AISLE_ONE - PARK_BAY_D : -12, padX1 = 7; // river: -15,3
   const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(padX1 - padX0, slabH, padDepth), storeAsphaltMat), 'paved');
   pad.position.set((padX0 + padX1) / 2, -slabH * 0.5, padMinLZ + padDepth * 0.5);
   pad.receiveShadow = true;
@@ -712,9 +727,10 @@ export function buildCoffeeStop(lot) {
   kiosk.userData.roofPosts.forEach(([px, pz]) => collide(-2 + px, -4 + pz, 0.3));
 
   // Houten terras links van de zaak met picknicktafels onder groene parasols en een plantenbak (alles omrijdbaar)
-  const deck = createOutlinedMesh(alt ? new THREE.BoxGeometry(9.0, 0.12, 4.4) : new THREE.BoxGeometry(5.4, 0.12, 6.6), makeToonMat(0x8a5a32), 0.025, false, true);
-  if (alt) deck.position.set(-7.5, 0.06, 5.0); // voor de kiosk, tussen de rijstrook en de weg
-  else deck.position.set(-9.0, 0.06, -4.0);
+  // Prairie Road: het terras z -7,3..-0,9, de voorrand gelijk met de voorkant van de kiosk (daar houdt de rijbaan op)
+  const deck = createOutlinedMesh(alt ? new THREE.BoxGeometry(6.6, 0.12, 5.0) : new THREE.BoxGeometry(5.4, 0.12, KIOSK_Z1 + 7.3), makeToonMat(0x8a5a32), 0.025, false, true);
+  if (alt) deck.position.set(padX0 + 3.3, 0.06, 5.1); // linksvoor aan de weg, los van de parkeervakken
+  else deck.position.set(-9.0, 0.06, (KIOSK_Z1 - 7.3) * 0.5);
   g.add(deck);
   const woodMat = makeToonMat(0xb07a48);
   const woodDark = makeToonMat(0x7a5232);
@@ -748,13 +764,16 @@ export function buildCoffeeStop(lot) {
     registerDestructible(o, w.x, surfaceY + 0.12, w.z, 1.0, 'small', 8, 'Picnic table');
   };
   if (alt) {
-    [[-10.3, 3.9], [-7.5, 3.9], [-4.7, 3.9], [-8.9, 6.2], [-6.1, 6.2]].forEach(([lx, lz]) => placeTable(lx, lz));
-    [-10.5, -7.5, -4.5].forEach((lx) => placePlanter(toWorld, yaw, surfaceY, lx, 7.6, 2.95)); // langs de wegkant, volle breedte
-    const t = toWorld(-2.4, 2.4); createTrashBinAt(t.x, surfaceY, t.z);
+    const dx = padX0 + 16; // alles schuift mee met de linkerrand van het plein
+    [[-14.4, 3.9], [-11.4, 3.9], [-14.4, 6.3], [-11.4, 6.3]].forEach(([lx, lz]) => placeTable(lx + dx, lz));
+    [-14.4, -11.2].forEach((lx) => placePlanter(toWorld, yaw, surfaceY, lx + dx, 8.0, 3.0)); // langs de wegkant
+    placePlanter(toWorld, yaw, surfaceY, -9.0 + dx, 5.1, 4.6, Math.PI / 2); // langs de rijstrook
+    const t = toWorld(-10.0 + dx, 3.0); createTrashBinAt(t.x, surfaceY + 0.12, t.z); // op het terras, uit de bocht naar de rijbaan
   } else {
-    [[-10.4, -5.8], [-7.6, -5.8], [-10.4, -2.4], [-7.6, -2.4]].forEach(([lx, lz]) => placeTable(lx, lz));
-    [-10.35, -7.65].forEach((lx) => placePlanter(toWorld, yaw, surfaceY, lx, -0.3, 2.68)); // volle breedte van het terras (5,4 m)
-    const t = toWorld(-6.0, 0.6); createTrashBinAt(t.x, surfaceY, t.z);
+    [[-10.4, -6.0], [-7.6, -6.0], [-10.4, -2.6], [-7.6, -2.6]].forEach(([lx, lz]) => placeTable(lx, lz));
+    // volle breedte van het terras (5,4 m), óp het terras langs de voorrand
+    [-10.35, -7.65].forEach((lx) => placePlanter(toWorld, yaw, surfaceY + 0.12, lx, KIOSK_Z1 - 0.4, 2.68));
+    const t = toWorld(-11.3, -4.3); createTrashBinAt(t.x, surfaceY + 0.12, t.z); // op het terras, tussen de tafels
   }
 
   // Drive-thru: groen menubord met plaatjes (koffie, muffin, shake) voor het loket (geen pijlen op de grond)
@@ -765,17 +784,15 @@ export function buildCoffeeStop(lot) {
   g.add(coffeeMenu);
   collide(6.3, 2.2, 0.6);
 
-  // Drie parkeervakjes (standaardmaat) links aan de voorkant van het plein (x -8,8..-1,0; de inrit begint pas bij
-  // x 0,2); je parkeert met de neus naar de weg
-  // (inrijden, voor de kiosk langs draaien en dan vooruit het vak in): de stootranden liggen aan de wegkant
-  const BAY_Z = 5.6; // vakken z 3,3..7,9; daarachter een rijstrook van ~4 m voor de kiosk
+  // Drie parkeervakjes (standaardmaat). Prairie Road: links aan de voorkant van het plein (x -8,8..-1,0; de inrit
+  // begint pas bij x 0,2); je parkeert met de neus naar de weg (inrijden, voor de kiosk langs draaien en dan vooruit
+  // het vak in): de stootranden liggen aan de wegkant
   const stripeGeo = new THREE.PlaneGeometry(0.16, PARK_BAY_D);
-  const BAYS = 3;
-  const BAY_X0 = -8.8;
   if (alt) {
-    // links op het plein drie vakken met de neus naar het bos (x -16..-11,4, z -7,9..-0,1), rijstrook ervoor
+    // vanaf de inrit een open plein voor de kiosk; links een rijbaan (x -10,7..-5,9, PARK_AISLE_ONE) naar drie vakken
+    // langs de linkerrand (x -15,3..-10,7, z -7,8..0) met de neus naar het bos; het terras ligt linksvoor, los van de vakken
     const sideStripe = new THREE.PlaneGeometry(PARK_BAY_D, 0.16);
-    const bx0 = padX0, bz0 = -7.9;
+    const bx0 = padX0, bz0 = -7.8;
     for (let k = 0; k <= BAYS; k++) {
       const stripe = new THREE.Mesh(sideStripe, storeLineMat);
       stripe.rotation.x = -Math.PI * 0.5;
@@ -809,7 +826,7 @@ export function buildCoffeeStop(lot) {
 
   // Ronde koffiezuil aan de weg
   const coffeePylon = createCoffeePylon();
-  const pylonX = alt ? -14.5 : -11;
+  const pylonX = alt ? padX0 + 1.5 : -11; // op het gras links aan de weg
   coffeePylon.position.set(pylonX, 0, roadEdgeLZ - 3.0); // links aan de weg, ver van de inrit
   coffeePylon.rotation.y = Math.PI * 0.5;
   g.add(coffeePylon);

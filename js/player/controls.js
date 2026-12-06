@@ -8,7 +8,7 @@ import { clearBtnEl, driftBtnEl, hijackPromptEl, nightBtnEl, policeBtnEl, resetB
 import { isFullMapOpen, toggleContours, toggleFullMap } from '../core/minimap.js';
 import { scene } from '../core/scene-setup.js';
 import { cycleDriftMode, isNightMode, showToast, toggleChristmasLandscape, toggleNightMode, toggleWeather } from '../core/ui-controls.js';
-import { canExitPlane, enterPlane, exitPlane, flight, planeIsNear, setFlightKey } from '../vehicles/flight.js';
+import { canExitPlane, enterPlane, exitPlane, flight, nearPlaneName, planeIsNear, setFlightKey } from '../vehicles/flight.js';
 import { markUnitLost } from '../vehicles/police.js';
 import { cancelRace, race, startRace } from '../vehicles/race.js';
 import { startDelivery } from '../vehicles/delivery.js';
@@ -235,7 +235,7 @@ export function updateSwitchPrompt() {
   } else if (flight.active) {
     hijackPromptEl.classList.remove('visible');
   } else if (planeIsNear(game.playerVeh.root.position.x, game.playerVeh.root.position.z)) {
-    hijackPromptEl.textContent = '[F] Board the plane';
+    hijackPromptEl.textContent = `[F] Board the ${nearPlaneName().toLowerCase()}`;
     hijackPromptEl.classList.add('visible');
   } else if (hijackCand) {
     hijackPromptEl.textContent = `[F] Switch to ${hijackCand.veh.name}`;

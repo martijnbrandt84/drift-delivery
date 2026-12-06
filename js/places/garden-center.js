@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, christmasGroup, deciduousFoliageObjects, pineSnowCapObjects, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible, destructibles } from '../physics/demolition.js';
-import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, markBay, createParkTree, createSmashableStreetLampAt, createBenchAt } from './town.js';
+import { houseWindows, warmWindowMat, PARK_AISLE, PARK_BAY_W, PARK_BAY_D, markBay, createParkTree, createSmashableStreetLampAt, createBenchAt } from './town.js';
 import { tagMap } from '../core/map-tags.js';
 import { createLogPile } from '../physics/log-piles.js';
 import { createPineFast, createDeciduousTreeFast } from '../world/props.js';
@@ -523,10 +523,15 @@ function buildGardenCenter() {
       }
     }
   };
-  row(-14.4, 5, -3.8, true);
-  row(1.6, 4, -3.8, true);
-  row(-14.4, 4, 10.0, false);
-  row(4.2, 3, 10.0, false);
+  // Tussen de rijen een rijbaan van PARK_AISLE (7,3 m). Rij A loopt niet door voor de inrit (x -4,0..4,2): een vak
+  // daar keek achteruit de inrit in (geen rijbaan maar open asfalt); zo ligt er een vrije strook naar de entree.
+  // Vóór de neuzen van rij B blijft 1,9 m asfalt tot de voorrand (één voorrand met kwekerij en seizoensplein).
+  const ROW_A = -3.8;
+  const ROW_B = ROW_A + PARK_BAY_D + PARK_AISLE; // 8,1
+  row(-14.4, 4, ROW_A, true);
+  row(4.2, 3, ROW_A, true);
+  row(-14.4, 4, ROW_B, false);
+  row(4.2, 3, ROW_B, false);
   // een paar losse winkelwagens/plantenkarren op het voorplein
   // (de karren uit de mall verhuizen niet; hier staat een plantenkar)
   {

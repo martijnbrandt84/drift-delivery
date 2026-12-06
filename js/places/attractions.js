@@ -8,7 +8,7 @@ import { LOOKOUT_HILL } from '../world/landscape.js';
 import { clearVegetationAround } from '../world/vegetation.js';
 import { getClosestNetworkRoad } from '../world/roads.js';
 import { getTerrainHeight, getTerrainCoverHeight, getLocalSlope } from '../world/terrain.js';
-import { houseWindows, warmWindowMat, createLogCabin, PARK_BAY_W, PARK_BAY_D, markBay, nightLampHalos, lampHaloMat, streetLampGlow, chimneySmokes, createBenchAt } from './town.js';
+import { houseWindows, warmWindowMat, createLogCabin, PARK_BAY_W, PARK_BAY_D, PARK_AISLE, markBay, nightLampHalos, lampHaloMat, streetLampGlow, chimneySmokes, createBenchAt } from './town.js';
 import { buildWoodenCoaster, updateCoasters } from './coaster.js';
 import { updateCinema } from './cinema.js';
 import { createCarousel, createFerrisWheel, createBigTop, createFoodStand, updateFairRides } from './fair-rides.js';
@@ -235,9 +235,13 @@ function buildMotel(lot) {
   const lineMat = makeToonMat(0xf2ede4);
   const roofMat = registerSeasonalMat(0x3f444c, 0xf2f6fb);
 
-  // Parkeerterrein voor de kamers
-  const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(30, 0.3, 16.5), asphalt), 'paved');
-  pad.position.set(0, 0.0, 1.75);
+  // Parkeerterrein voor de kamers: vakken lz -4,3..0,3 (neus naar de kamers), daarachter precies één rijbaan
+  // (PARK_AISLE) tot de voorrand van het asfalt; de oprit (water-lots, drivewayStopShort) komt daar op uit
+  const BAY_REAR = -2.0 + PARK_BAY_D / 2;
+  const PAD_FRONT = BAY_REAR + PARK_AISLE;
+  const PAD_BACK = -6.5;
+  const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(32, 0.3, PAD_FRONT - PAD_BACK), asphalt), 'paved');
+  pad.position.set(1.0, 0.0, (PAD_FRONT + PAD_BACK) / 2);
   g.add(pad);
 
   // L-vormig gebouw: lange rij kamers achteraan en een korte vleugel links, kantoor rechts
@@ -349,31 +353,36 @@ function buildMotel(lot) {
     markBay(stop, -2.0);
   }
 
-  // Klein omheind zwembad rechtsvoor
+  // Klein omheind zwembad rechts naast de vakken (niet erachter: de rijbaan achter vak 5 blijft vrij), op het asfalt
   {
-    const deck = createOutlinedMesh(new THREE.BoxGeometry(8.5, 0.2, 6.5), makeToonMat(0xe2d2b4), 0.02, false, true);
-    deck.position.set(10.0, 0.2, 5.5);
+    const PW = 8.0, PD = 6.5, PX = 12.5, PZ = 4.25; // deck x 8,5..16,5, z 1,0..7,5
+    const deck = createOutlinedMesh(new THREE.BoxGeometry(PW, 0.2, PD), makeToonMat(0xe2d2b4), 0.02, false, true);
+    deck.position.set(PX, 0.2, PZ);
     g.add(deck);
-    const water = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.06, 3.6), new THREE.MeshBasicMaterial({ color: 0x5fd0e6 }));
-    water.position.set(10.0, 0.32, 5.5);
+    const water = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.06, 3.6), new THREE.MeshBasicMaterial({ color: 0x5fd0e6 }));
+    water.position.set(PX, 0.32, PZ);
     g.add(water);
     const fenceMat = makeToonMat(0xf6f2ea);
-    [[10.0, 2.25, 8.5, 0.08], [10.0, 8.75, 8.5, 0.08], [5.75, 5.5, 0.08, 6.5], [14.25, 5.5, 0.08, 6.5]].forEach(([fx, fz, fw, fd]) => {
+    const x0 = PX - PW / 2, x1 = PX + PW / 2, z0 = PZ - PD / 2, z1 = PZ + PD / 2;
+    [[PX, z0, PW, 0.08], [PX, z1, PW, 0.08], [x0, PZ, 0.08, PD], [x1, PZ, 0.08, PD]].forEach(([fx, fz, fw, fd]) => {
       const rail = addOutline(new THREE.Mesh(new THREE.BoxGeometry(fw, 0.08, fd), fenceMat), 0.019);
       rail.position.set(fx, 1.1, fz);
       g.add(rail);
     });
     for (let a = 0; a < 14; a++) {
       const t = a / 14;
-      const per = [[5.75 + t * 8.5, 2.25], [5.75 + t * 8.5, 8.75], [5.75, 2.25 + t * 6.5], [14.25, 2.25 + t * 6.5]];
+      const per = [[x0 + t * PW, z0], [x0 + t * PW, z1], [x0, z0 + t * PD], [x1, z0 + t * PD]];
       per.forEach(([px, pz]) => {
         const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.08), fenceMat), 0.014);
         post.position.set(px, 0.6, pz);
         g.add(post);
       });
     }
-    const p = toWorld(10.0, 5.5);
-    hardColliders.push({ x: p.x, z: p.z, r: 4.6 });
+    // twee botsrondjes over de lengte (één groot rondje stak tot in de rijbaan)
+    [PX - 0.7, PX + 0.7].forEach((cx) => {
+      const p = toWorld(cx, PZ);
+      hardColliders.push({ x: p.x, z: p.z, r: PD / 2 + 0.05 });
+    });
   }
 
   // Neonzuil aan de weg: MOTEL + VACANCY (gloeit 's nachts)

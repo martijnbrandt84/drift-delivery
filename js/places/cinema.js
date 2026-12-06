@@ -1,6 +1,6 @@
 import { dinerNightLights, placePlanter } from './diner.js';
 import { rotateLocal } from './mall.js';
-import { PARK_BAY_D, PARK_BAY_W, addRoofStringLights, houseWindows, markBay, sidewalkMat, storeAsphaltMat, storeLineMat, warmWindowMat, wheelStopMat, createParkTree, createBenchAt, createTrashBinAt, nightLampHalos, lampHaloMat, terrazzoMat, terrazzoSpeckles, TERRAZZO_PPM } from './town-kit.js';
+import { PARK_AISLE_ONE, PARK_BAY_D, PARK_BAY_W, addRoofStringLights, houseWindows, markBay, sidewalkMat, storeAsphaltMat, storeLineMat, warmWindowMat, wheelStopMat, createParkTree, createBenchAt, createTrashBinAt, nightLampHalos, lampHaloMat, terrazzoMat, terrazzoSpeckles, TERRAZZO_PPM } from './town-kit.js';
 import { box, cyl, ironMat } from './downtown-kit.js';
 import { createStreetLantern } from './downtown-kit.js';
 
@@ -450,8 +450,13 @@ export function buildCinema() {
   // Parkeerplaats (lz -0,75 .. 18,4) en het plein rond het gebouw; aan de kant van Downtown (+x) loopt het plein door
   // tot de rand van het kavel (zijplein). Het asfalt begint precies waar het plein ophoudt en loopt opzij tot
   // dezelfde rand (lx 15): geen asfalt onder de stoep en geen stoep die over het gras uitsteekt.
+  // Twee rijen vakken met de neus naar de bioscoop; achter elke rij een rijbaan van één strook (PARK_AISLE_ONE,
+  // 4,8 m, eenrichting: zijtakken van de inrit tussen de rijen in): rij A (lz 1,9) kijkt achteruit op de neuzen van
+  // rij B, rij B op de rand van het asfalt aan de weg.
+  const ROW_A = 1.9;
+  const ROW_B = ROW_A + PARK_BAY_D + PARK_AISLE_ONE; // 11,3
   const slabH = 3.2;
-  const PAD = { x0: -14.5, x1: 15, z0: FRONT.z1, z1: 18.4 };
+  const PAD = { x0: -14.5, x1: 15, z0: FRONT.z1, z1: ROW_B + PARK_BAY_D * 0.5 + PARK_AISLE_ONE }; // 18,4
   const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(PAD.x1 - PAD.x0, slabH, PAD.z1 - PAD.z0), storeAsphaltMat), 'paved');
   pad.position.set((PAD.x0 + PAD.x1) * 0.5, -slabH * 0.5, (PAD.z0 + PAD.z1) * 0.5);
   pad.receiveShadow = true;
@@ -485,14 +490,14 @@ export function buildCinema() {
   g.add(booth);
 
   // Parkeervakken (standaardmaat) aan weerszijden van de inrit: twee rijen die allebei met de neus naar de
-  // bioscoop staan, elk met een eigen rijpad van 4,8 m ervoor (z 4,2..9,0 en 13,6..18,4; daar komt de inrit op uit)
+  // bioscoop staan, elk met een eigen rijbaan van 4,8 m erachter (z 4,2..9,0 en 13,6..18,4; daar komt de inrit op uit)
   const stripeGeo = new THREE.PlaneGeometry(0.16, PARK_BAY_D);
   const stopGeo = new THREE.BoxGeometry(1.55, 0.1, 0.22);
   const stopOff = PARK_BAY_D * 0.5 - 0.45;
   [[-14.0, -3.6], [3.6, 14.0]].forEach(([x0, x1]) => {
     for (let k = 0; x0 + k * PARK_BAY_W <= x1 + 0.01; k++) {
       const lx = x0 + k * PARK_BAY_W;
-      [[1.9, -1], [11.3, -1]].forEach(([rowZ, stopSide]) => {
+      [[ROW_A, -1], [ROW_B, -1]].forEach(([rowZ, stopSide]) => {
         const stripe = new THREE.Mesh(stripeGeo, storeLineMat);
         stripe.rotation.x = -Math.PI * 0.5;
         stripe.position.set(lx, 0.02, rowZ);

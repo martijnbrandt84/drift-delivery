@@ -12,7 +12,7 @@ import { tagMap } from '../core/map-tags.js';
 import { markDynamic } from '../core/static.js';
 import { fitText, signTexture } from '../core/sign-text.js';
 import { logoSignTexture } from '../core/logos.js';
-import { markBay } from '../places/town.js';
+import { markBay, PARK_BAY_W, PARK_BAY_D, PARK_AISLE } from '../places/town.js';
 import { declareScale } from '../core/scale.js';
 import { box, cyl, windowUnit } from '../places/downtown-kit.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
@@ -85,22 +85,28 @@ function buildAirfield() {
   const apron = tagMap(createOutlinedMesh(new THREE.BoxGeometry(51, 0.3, 25), concreteMat, 0.03, false, true), 'paved');
   apron.position.set(-7.5, 0.05, -13.5);
   g.add(apron);
-  const lot0 = tagMap(createOutlinedMesh(new THREE.BoxGeometry(20, 0.3, 11.5), runwayMat, 0.03, false, true), 'paved');
-  lot0.position.set(6.0, 0.05, 4.75);
+  // parkeerterrein: vijf vakken met de neus naar het station (neus op z 0,3), daarachter de rijbaan van PARK_AISLE
+  // (7,3 m) tot de voorrand, waar de inrit binnenkomt
+  const BAY_Z0 = 0.3;
+  const LOT_Z0 = -1.0;
+  const LOT_Z1 = BAY_Z0 + PARK_BAY_D + PARK_AISLE;
+  const lot0 = tagMap(createOutlinedMesh(new THREE.BoxGeometry(20, 0.3, LOT_Z1 - LOT_Z0), runwayMat, 0.03, false, true), 'paved');
+  lot0.position.set(6.0, 0.05, (LOT_Z0 + LOT_Z1) / 2);
   g.add(lot0);
   {
     const bayLine = new THREE.MeshBasicMaterial({ color: 0xf4f1ea });
+    const bayMidZ = BAY_Z0 + PARK_BAY_D / 2;
     for (let k = 0; k <= 5; k++) {
-      const l = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 4.6), bayLine);
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(0.16, PARK_BAY_D), bayLine);
       l.rotation.x = -Math.PI / 2;
-      l.position.set(3.0 + k * 2.6, 0.22, 2.6);
+      l.position.set(3.0 + k * PARK_BAY_W, 0.22, bayMidZ);
       g.add(l);
     }
     for (let k = 0; k < 5; k++) {
       const stop = createOutlinedMesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), makeToonMat(0xcfc8be), 0.01, false);
-      stop.position.set(3.0 + (k + 0.5) * 2.6, 0.25, 0.75);
+      stop.position.set(3.0 + (k + 0.5) * PARK_BAY_W, 0.25, BAY_Z0 + 0.45);
       g.add(stop);
-      markBay(stop, 2.6);
+      markBay(stop, bayMidZ);
     }
   }
   const runwayLen = 118;
@@ -343,53 +349,7 @@ function buildAirfield() {
       cyl(g, 0.6, 1.0, 0.25, 14, whiteMat, x, 0.2 + 2.72, z, 0.012);
       collide(x, z, 1.1);
     });
-    // geel spuitvliegtuig (laagdekker) voor de loods, neus naar het platform
-    const ag = new THREE.Group();
-    const yellow = makeToonMat(0xf2c14e);
-    const fus = createOutlinedMesh(new THREE.CylinderGeometry(0.55, 0.85, 7.2, 10).rotateX(Math.PI / 2), yellow, 0.03, false);
-    fus.position.set(0, 1.45, 0.4);
-    ag.add(fus);
-    const nose = createOutlinedMesh(new THREE.CylinderGeometry(0.75, 0.85, 1.2, 12).rotateX(Math.PI / 2), makeToonMat(0x3a3f45), 0.025, false);
-    nose.position.set(0, 1.45, -3.6);
-    ag.add(nose);
-    const prop = createOutlinedMesh(new THREE.BoxGeometry(2.6, 0.18, 0.08), darkMat, 0.012, false);
-    prop.position.set(0, 1.45, -4.25);
-    ag.add(prop);
-    const wing = createOutlinedMesh(new THREE.BoxGeometry(12.0, 0.16, 1.9), yellow, 0.025, false);
-    wing.position.set(0, 1.0, -1.4);
-    ag.add(wing);
-    const boom = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.05, 0.05), darkMat);
-    boom.position.set(0, 0.85, -0.5);
-    ag.add(boom);
-    const cockpit = createOutlinedMesh(new THREE.BoxGeometry(0.95, 0.75, 1.5), glassMat, 0.018, false);
-    cockpit.position.set(0, 2.15, -0.6);
-    ag.add(cockpit);
-    const fin = createOutlinedMesh(new THREE.BoxGeometry(0.1, 1.6, 1.2), yellow, 0.015, false);
-    fin.position.set(0, 2.3, 3.6);
-    ag.add(fin);
-    const stab = createOutlinedMesh(new THREE.BoxGeometry(4.0, 0.1, 1.0), yellow, 0.015, false);
-    stab.position.set(0, 1.6, 3.7);
-    ag.add(stab);
-    [-1.4, 1.4].forEach((x) => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), darkMat);
-      leg.position.set(x, 0.75, -1.6);
-      leg.rotation.z = x > 0 ? -0.35 : 0.35;
-      ag.add(leg);
-      const wheel = createOutlinedMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.22, 12).rotateZ(Math.PI / 2), darkMat, 0.012, false);
-      wheel.position.set(x * 1.25, 0.38, -1.6);
-      ag.add(wheel);
-    });
-    const tail = createOutlinedMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.1, 8).rotateZ(Math.PI / 2), darkMat, 0.008, false);
-    tail.position.set(0, 0.14, 3.7);
-    ag.add(tail);
-    ag.rotation.order = 'YXZ';
-    ag.rotation.y = -Math.PI / 2; // neus naar +x, voor de deur van de loods
-    ag.rotation.x = 0.07; // staartwiel: neus iets omhoog
-    ag.position.set(-18.0, 0.2, -6.0);
-    g.add(ag);
-    collide(-18.0, -6.0, 2.4);
-    collide(-19.4, -11.0, 1.0);
-    collide(-19.4, -1.0, 1.0);
+    // het gele spuitvliegtuig staat voor de loods en is bestuurbaar (zie createAgPlane en CRAFTS onderaan)
   }
 
   // Windzak
@@ -614,21 +574,238 @@ function createPlane() {
   return g;
 }
 
-const GEAR_H = 1.13; // hoogte van het midden boven de grond als hij op zijn wielen staat
-const plane = createPlane();
-export const planeObject = plane;
+// Geel spuitvliegtuig van PINEWOOD AG AIR (laagdekker met staartwiel, zoals een echte sproeivlieger): lange
+// motorkap met uitlaten, de sproeitank (hopper) voor de cabine, een hoge glazen cabine met draadsnijder, lage vleugel
+// met V-stelling, sproeiboom met sproeiers langs de achterrand, windmolenpompje onder de romp, grote banden, blauwe
+// bies in de kleur van AG AIR. Neus naar +z. Het model staat in 'body' met de hoofdwielen op y = 0; body hangt
+// AG_GEAR_H onder het midden en kantelt op de grond met de staart omlaag (staartwiel).
+const AG_GEAR_H = 1.35;
+const AG_TAIL_TILT = 0.12;
+function createAgPlane() {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = -AG_GEAR_H;
+  g.add(body);
+  const yellow = makeToonMat(0xf2c14e);
+  const blue = makeToonMat(0x2f5d8a);
+  const grey = makeToonMat(0x3a3f45);
+  const chrome = makeToonMat(0xc8ccd2);
+  const W = 1.1;
+  // romp: van de motor (z 2,3) tot de staart (z -5,2), bovenlangs hoger bij de hopper
+  body.add(createOutlinedMesh(planeProfile([[2.3, 0.85], [2.35, 1.95], [0.4, 2.05], [-1.7, 1.92], [-4.9, 1.78], [-5.25, 1.55], [-5.0, 1.3], [-1.7, 0.78], [0.4, 0.68], [1.6, 0.7]], W, 0.1), yellow, 0.045));
+  // blauwe bies langs de romp en een donkere strook onder de cabine
+  [-1, 1].forEach((sd) => {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 6.6), blue);
+    stripe.position.set(sd * (W / 2 + 0.02), 1.32, -1.5);
+    stripe.rotation.x = 0.03;
+    body.add(stripe);
+    const stripe2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 6.6), blue);
+    stripe2.position.set(sd * (W / 2 + 0.02), 1.12, -1.5);
+    stripe2.rotation.x = 0.03;
+    body.add(stripe2);
+    // instaptrede en handgreep links en rechts van de cabine
+    const step = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.04, 0.2), grey), 0.01);
+    step.position.set(sd * (W / 2 + 0.14), 0.72, -0.9);
+    body.add(step);
+  });
+  // motorkap (lange turbine-neus): sluit achter vlak aan op de romp en loopt taps toe naar de spinner
+  // (achtkant, zoals de staart van het witte vliegtuigje), luchtinlaat onder de spinner
+  const cowl = createOutlinedMesh(new THREE.CylinderGeometry(0.33, 0.6, 2.2, 8).rotateY(Math.PI / 8).rotateX(Math.PI / 2), yellow, 0.035, false);
+  cowl.scale.set(1, 1.0, 1);
+  cowl.position.set(0, 1.4, 3.4);
+  body.add(cowl);
+  const intake = createOutlinedMesh(new THREE.BoxGeometry(0.4, 0.16, 0.5), grey, 0.012, false);
+  intake.position.set(0, 1.08, 4.1);
+  intake.rotation.x = -0.12;
+  body.add(intake);
+  [-1, 1].forEach((sd) => {
+    const ex = createOutlinedMesh(new THREE.CylinderGeometry(0.11, 0.13, 0.45, 8).rotateZ(Math.PI / 2), grey, 0.015, false);
+    ex.position.set(sd * 0.62, 1.42, 2.55);
+    ex.rotation.y = sd * 0.35;
+    body.add(ex);
+    // naden van de motorkap
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 0.04), grey);
+    seam.position.set(sd * 0.52, 1.4, 2.9);
+    body.add(seam);
+  });
+  // hopper (sproeitank) voor de cabine: bolle bovenkant met een ronde vuldeksel
+  const hopper = createOutlinedMesh(planeProfile([[2.2, 1.9], [2.0, 2.22], [0.55, 2.24], [0.4, 1.98]], W - 0.12, 0.08), yellow, 0.03);
+  body.add(hopper);
+  const lid = createOutlinedMesh(new THREE.CylinderGeometry(0.26, 0.26, 0.08, 12), grey, 0.012, false);
+  lid.position.set(0, 2.3, 1.3);
+  body.add(lid);
+  // hoge cabine: glas met stijlen en een geel dak
+  body.add(createOutlinedMesh(planeProfile([[0.45, 2.0], [-0.1, 2.62], [-1.35, 2.68], [-1.8, 1.92]], W - 0.18, 0.06), glassMat, 0.035));
+  body.add(createOutlinedMesh(planeProfile([[-0.15, 2.6], [-1.35, 2.66], [-1.37, 2.76], [-0.12, 2.7]], W - 0.14, 0.04), yellow, 0.025));
+  [[0.15, -0.85], [-0.75, 0], [-1.55, 0.6]].forEach(([z, tilt]) => [-1, 1].forEach((sd) => {
+    const p = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.66, 0.09), yellow), 0.012);
+    p.position.set(sd * (W / 2 - 0.1), 2.3, z);
+    p.rotation.x = tilt;
+    body.add(p);
+  }));
+  // draadsnijder voor de voorruit en de kabel van het cabinedak naar de staart
+  const cutter = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.06), grey), 0.01);
+  cutter.position.set(0, 2.45, 0.55);
+  cutter.rotation.x = 0.35;
+  body.add(cutter);
+  {
+    const a = new THREE.Vector3(0, 2.76, -1.3);
+    const b = new THREE.Vector3(0, 3.35, -5.1);
+    const len = a.distanceTo(b);
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, len, 4), grey);
+    wire.position.copy(a).add(b).multiplyScalar(0.5);
+    wire.rotation.x = Math.atan2(b.z - a.z, b.y - a.y);
+    body.add(wire);
+  }
+  // lage vleugel in twee helften met V-stelling, blauwe tippen, rolroeren en kleppen, navigatielichten
+  const airfoil = [[1.95, 0.0], [1.7, 0.12], [0.7, 0.17], [-0.25, 0.06], [-0.25, 0.0], [1.7, -0.05]];
+  [-1, 1].forEach((sd) => {
+    const half = new THREE.Group();
+    half.position.set(sd * 0.45, 0.78, 0);
+    half.rotation.z = sd * 0.06;
+    body.add(half);
+    const w = createOutlinedMesh(planeProfile(airfoil, 6.1, 0.04), yellow, 0.04);
+    w.position.x = sd * 3.05;
+    half.add(w);
+    const tip = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.15, 1.9), blue), 0.02);
+    tip.position.set(sd * 5.9, 0.08, 0.85);
+    half.add(tip);
+    // naad van rolroer (buiten) en klep (binnen) langs de achterrand
+    const hinge = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.03, 0.04), grey);
+    hinge.position.set(sd * 3.0, 0.11, 0.25);
+    half.add(hinge);
+    const split = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.5), grey);
+    split.position.set(sd * 3.4, 0.11, 0.0);
+    half.add(split);
+    const nav = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), new THREE.MeshBasicMaterial({ color: sd > 0 ? 0xff3030 : 0x30e070 })), 0.01);
+    nav.position.set(sd * 6.22, 0.08, 1.2);
+    half.add(nav);
+    // sproeiboom onder de achterrand met sproeiers
+    const boomGeos = [new THREE.CylinderGeometry(0.035, 0.035, 5.6, 6).rotateZ(Math.PI / 2).translate(sd * 3.05, -0.12, -0.15)];
+    for (let k = 0; k < 10; k++) boomGeos.push(new THREE.BoxGeometry(0.05, 0.12, 0.05).translate(sd * (0.6 + k * 0.55), -0.19, -0.15));
+    half.add(addOutline(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(boomGeos), grey), 0.008));
+  });
+  // windmolenpompje onder de romp (drijft de sproeipomp aan)
+  {
+    const pump = createOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.4, 8).rotateX(Math.PI / 2), grey, 0.012, false);
+    pump.position.set(0, 0.5, 0.9);
+    body.add(pump);
+    const fan = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.03), grey), 0.008);
+    fan.position.set(0, 0.5, 1.12);
+    body.add(fan);
+  }
+  // hoofdwielen: verende stalen poten van de romp schuin naar buiten, grote banden
+  [-1, 1].forEach((sd) => {
+    const top = { x: sd * 0.4, y: 0.78 };
+    const bot = { x: sd * 1.5, y: 0.42 };
+    const dx = top.x - bot.x, dy = top.y - bot.y;
+    const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.1, Math.hypot(dx, dy), 0.2), grey), 0.014);
+    leg.position.set((top.x + bot.x) / 2, (top.y + bot.y) / 2, 0.1);
+    leg.rotation.z = -Math.atan2(dx, dy);
+    body.add(leg);
+    const tire = createOutlinedMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 14).rotateZ(Math.PI / 2), darkMat, 0.02, false);
+    tire.position.set(sd * 1.6, 0.42, 0.1);
+    body.add(tire);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.32, 10).rotateZ(Math.PI / 2), chrome);
+    hub.position.set(sd * 1.6, 0.42, 0.1);
+    body.add(hub);
+  });
+  // staartwiel (hoger in het model: op de grond kantelt het toestel met de staart omlaag)
+  {
+    const ty = 5.0 * Math.sin(AG_TAIL_TILT);
+    const legH = 1.35 - (ty + 0.16); // van de onderkant van de staart tot de as van het staartwiel
+    const tLeg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.07, legH, 0.07), grey), 0.01);
+    tLeg.position.set(0, (1.35 + ty + 0.16) / 2, -4.9);
+    body.add(tLeg);
+    const tw = createOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 10).rotateZ(Math.PI / 2), darkMat, 0.01, false);
+    tw.position.set(0, ty + 0.16, -4.95);
+    body.add(tw);
+  }
+  // staart: hoog richtingsroer met blauwe band en flitslicht, hoogteroer met schoren
+  body.add(createOutlinedMesh(planeProfile([[-3.9, 1.85], [-4.95, 3.35], [-5.5, 3.4], [-5.45, 1.6]], 0.12, 0.03), yellow, 0.03));
+  body.add(createOutlinedMesh(planeProfile([[-4.68, 2.95], [-4.98, 3.37], [-5.5, 3.42], [-5.48, 2.95]], 0.15, 0.02), blue, 0.02));
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0xff3030 }));
+  beacon.position.set(0, 3.47, -5.2);
+  body.add(beacon);
+  body.add(createOutlinedMesh(planeProfile([[-4.55, 1.62], [-4.7, 1.7], [-5.35, 1.7], [-5.5, 1.62]], 4.6, 0.03), yellow, 0.03));
+  [-1, 1].forEach((sd) => {
+    const stabTip = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.09, 0.9), blue), 0.015);
+    stabTip.position.set(sd * 2.15, 1.66, -5.05);
+    body.add(stabTip);
+    const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.45, 4), grey);
+    brace.position.set(sd * 0.7, 2.05, -5.0);
+    brace.rotation.z = -sd * 1.0;
+    body.add(brace);
+  });
+  // drieblads propeller met spinner en een vage schijf als hij snel draait
+  const prop = new THREE.Group();
+  prop.position.set(0, 1.4, 4.52);
+  for (let k = 0; k < 3; k++) {
+    const arm = new THREE.Group();
+    arm.rotation.z = (k * Math.PI * 2) / 3;
+    const blade = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.17, 1.15, 0.05), darkMat), 0.014);
+    blade.position.y = 0.62;
+    blade.rotation.y = 0.3;
+    arm.add(blade);
+    const bladeTip = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.06), yellow), 0.011);
+    bladeTip.position.y = 1.13;
+    bladeTip.rotation.y = 0.3;
+    arm.add(bladeTip);
+    prop.add(arm);
+  }
+  const spinner = createOutlinedMesh(new THREE.ConeGeometry(0.3, 0.55, 12), yellow, 0.02, false);
+  spinner.rotation.x = Math.PI / 2;
+  spinner.position.z = 0.22;
+  prop.add(spinner);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.22, 24), new THREE.MeshBasicMaterial({ color: 0x2b2b2b, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+  disc.position.z = 0.03;
+  disc.visible = false;
+  prop.add(disc);
+  body.add(prop);
+  g.userData.prop = prop;
+  g.userData.propDisc = disc;
+  g.userData.body = body;
+  return g;
+}
+
+// Twee bestuurbare toestellen: het witte vliegtuigje (rondvluchten) en het spuitvliegtuig van AG AIR. Er vliegt er
+// één tegelijk; 'flight' is de toestand van het toestel waar je in zit (of het laatst in zat). Een toestel dat
+// stilstaat waar je het neerzette is voor auto's een obstakel (hardColliders), het actieve toestel niet (dat
+// regelt impacts.js).
+const CRAFTS = [
+  { obj: createPlane(), gearH: 1.13, maxSpeed: 58, name: 'Plane', park: { lx: -6, lz: -8, yawOff: Math.PI } },
+  { obj: createAgPlane(), gearH: AG_GEAR_H, maxSpeed: 52, name: 'Crop duster', tailTilt: AG_TAIL_TILT, park: { lx: -18, lz: -6, yawOff: Math.PI } }
+];
+let current = CRAFTS[0];
+let plane = current.obj;
+export let planeObject = plane;
+export const planeObjects = CRAFTS.map((c) => c.obj);
+export function planeGearH() { return current.gearH; }
+// zit je in het spuitvliegtuig? (sproei-minigame, crop-dusting.js)
+export function isCropDusterActive() { return current === CRAFTS[1]; }
+// bijvulplek voor de sproeitank: het platform voor de loods van AG AIR
+export function agRefillSpot() {
+  const w = toWorld(CRAFTS[1].park.lx, CRAFTS[1].park.lz);
+  return { x: w.x, z: w.z, r: 14 };
+}
 // Het vliegtuig als obstakel voor voertuigen: alleen als het op of vlak boven de grond is
 export const PLANE_BODY_R = 3.0;
 // hoogte van de wielen boven de grond of het water
 export function planeAltitude() {
-  return Math.max(0, flight.y - GEAR_H - Math.max(getTerrainHeight(flight.x, flight.z), WATER_LEVEL));
+  return Math.max(0, flight.y - current.gearH - Math.max(getTerrainHeight(flight.x, flight.z), WATER_LEVEL));
 }
 export function planeOnGroundLevel() {
   if (!lot || flight.crashTimer > 0) return false;
-  return flight.y - GEAR_H - Math.max(getTerrainHeight(flight.x, flight.z), WATER_LEVEL) < 2.2;
+  return flight.y - current.gearH - Math.max(getTerrainHeight(flight.x, flight.z), WATER_LEVEL) < 2.2;
 }
-scene.add(plane);
-markDynamic(plane); // beweegt (zie core/static.js)
+CRAFTS.forEach((c) => {
+  scene.add(c.obj);
+  markDynamic(c.obj); // beweegt (zie core/static.js)
+  // botsrand voor auto's zolang het toestel stilstaat en niet het actieve is (romp en beide vleugels)
+  c.cols = [{ x: 1e6, z: 1e6, r: 2.0 }, { x: 1e6, z: 1e6, r: 1.2 }, { x: 1e6, z: 1e6, r: 1.2 }];
+  c.cols.forEach((col) => hardColliders.push(col));
+  c.state = null;
+});
 
 export const flight = {
   active: false,
@@ -639,14 +816,14 @@ export const flight = {
   crashTimer: 0
 };
 const input = { up: false, down: false, left: false, right: false, climb: false, dive: false, brake: false };
-const parkSpot = { lx: -6, lz: -8 };
+export const flightInput = input; // alleen lezen (sproeien met Space in de lucht)
 
 function parkPlane() {
-  const w = toWorld(parkSpot.lx, parkSpot.lz);
+  const w = toWorld(current.park.lx, current.park.lz);
   flight.x = w.x;
   flight.z = w.z;
-  flight.y = groundY + 0.2 + GEAR_H;
-  flight.heading = runwayYaw;
+  flight.y = groundY + 0.2 + current.gearH;
+  flight.heading = runwayYaw - Math.PI + current.park.yawOff;
   flight.pitch = 0;
   flight.roll = 0;
   flight.speed = 0;
@@ -660,11 +837,49 @@ function applyPlaneTransform() {
   plane.position.set(flight.x, flight.y, flight.z);
   plane.rotation.order = 'YXZ';
   plane.rotation.set(-flight.pitch, flight.heading, -flight.roll);
+  // staartwielkist: op de grond met de staart omlaag, in de lucht recht
+  if (current.tailTilt) plane.userData.body.rotation.x = flight.airborne ? 0 : -current.tailTilt;
 }
-if (lot) parkPlane();
+// een stilstaand toestel (niet het actieve) als obstakel neerzetten, langs zijn vleugels
+function placeCraftColliders(c, st) {
+  const rx = Math.cos(st.heading), rz = -Math.sin(st.heading);
+  [0, 3.6, -3.6].forEach((off, i) => { c.cols[i].x = st.x + rx * off; c.cols[i].z = st.z + rz * off; });
+}
+function hideCraftColliders(c) { c.cols.forEach((col) => { col.x = 1e6; col.z = 1e6; }); }
+if (lot) {
+  // eerst het spuitvliegtuig op zijn plek voor de loods, dan het witte vliegtuigje als actief toestel
+  for (let i = CRAFTS.length - 1; i >= 0; i--) {
+    current = CRAFTS[i];
+    plane = current.obj;
+    parkPlane();
+    current.state = { ...flight };
+    if (i > 0) placeCraftColliders(current, flight);
+  }
+  planeObject = plane;
+}
 
+// Bij welk toestel staat de speler (binnen 7 m)? Het actieve toestel kijkt naar flight, de andere naar hun eigen stand.
+let nearCraft = null;
 export function planeIsNear(px, pz) {
-  return !flight.active && flight.crashTimer <= 0 && Math.hypot(px - flight.x, pz - flight.z) < 7;
+  nearCraft = null;
+  if (flight.active || flight.crashTimer > 0) return false;
+  for (const c of CRAFTS) {
+    const st = c === current ? flight : c.state;
+    if (st && Math.hypot(px - st.x, pz - st.z) < 7) { nearCraft = c; return true; }
+  }
+  return false;
+}
+export function nearPlaneName() { return nearCraft ? nearCraft.name : 'Plane'; }
+function switchToCraft(c) {
+  if (c === current) return;
+  current.state = { ...flight, active: false };
+  placeCraftColliders(current, flight);
+  current = c;
+  plane = c.obj;
+  planeObject = plane;
+  Object.assign(flight, c.state);
+  hideCraftColliders(c);
+  applyPlaneTransform();
 }
 
 export function canExitPlane() {
@@ -672,9 +887,10 @@ export function canExitPlane() {
 }
 
 export function enterPlane() {
+  if (nearCraft) switchToCraft(nearCraft);
   flight.active = true;
   Object.keys(input).forEach((k) => { input[k] = false; });
-  showToast('Plane: W/S throttle · A/D steer · ↑ climb · ↓ dive · F get out · To land: S to slow down and glide in, Space to brake');
+  showToast(`${current.name}: W/S throttle · A/D steer · ↑ climb · ↓ dive · F get out · To land: S to slow down and glide in, Space to brake`);
 }
 
 // Geeft een plek naast het vliegtuig terug om de auto neer te zetten
@@ -744,7 +960,7 @@ export function updateFlight(dt, elapsed) {
   // Gas
   if (input.up) flight.throttle = Math.min(1, flight.throttle + dt * 0.9);
   if (input.down) flight.throttle = Math.max(0, flight.throttle - dt * 0.8);
-  const targetSpeed = flight.throttle * 58;
+  const targetSpeed = flight.throttle * current.maxSpeed;
   const accel = flight.speed < targetSpeed ? 9.5 : 4;
   flight.speed += Math.sign(targetSpeed - flight.speed) * Math.min(Math.abs(targetSpeed - flight.speed), accel * dt);
   if (input.brake && !flight.airborne) flight.speed = Math.max(0, flight.speed - 14 * dt);
@@ -759,7 +975,7 @@ export function updateFlight(dt, elapsed) {
     flight.roll *= Math.max(0, 1 - 6 * dt);
     const wantsUp = input.climb && flight.speed > 16.5;
     flight.pitch = THREE.MathUtils.lerp(flight.pitch, wantsUp ? 0.25 : 0, 4 * dt);
-    flight.y = ground + GEAR_H;
+    flight.y = ground + current.gearH;
     if (wantsUp && flight.pitch > 0.12) {
       flight.airborne = true;
       flight.vy = 2;
@@ -781,7 +997,7 @@ export function updateFlight(dt, elapsed) {
     flight.vy = THREE.MathUtils.lerp(flight.vy, Math.sin(flight.pitch) * flight.speed * 0.55 + lift + sink, 3 * dt);
     // Landingshulp vlak boven de grond (niet boven water): vleugels recht, neus niet te ver omlaag en de
     // daalsnelheid afremmen (uitronden), zodat een rustige nadering ook echt een landing wordt
-    const altNow = flight.y - GEAR_H - ground;
+    const altNow = flight.y - current.gearH - ground;
     // (alleen bij naderingssnelheid: wie met vol gas naar beneden duikt, crasht nog steeds)
     if (altNow < 9 && flight.vy < 0 && flight.speed < 40 && getTerrainHeight(flight.x, flight.z) >= WATER_LEVEL - 0.1) {
       const k = 1 - Math.max(0, altNow) / 9;
@@ -793,13 +1009,13 @@ export function updateFlight(dt, elapsed) {
     if (flight.y > ground + 120) { flight.y = ground + 120; flight.vy = Math.min(0, flight.vy); }
 
     // Contact met de grond: landen of crashen
-    if (flight.y <= ground + GEAR_H) {
+    if (flight.y <= ground + current.gearH) {
       const overWater = getTerrainHeight(flight.x, flight.z) < WATER_LEVEL - 0.1;
       if (overWater) crash('Splash! The plane is in the water');
       else if (flight.vy < -8.5 || Math.abs(flight.roll) > 0.5 || flight.pitch < -0.35) crash('Crash! Landed too hard or too crooked');
       else {
         flight.airborne = false;
-        flight.y = ground + GEAR_H;
+        flight.y = ground + current.gearH;
         flight.vy = 0;
         showToast('Nice landing!');
       }
@@ -833,7 +1049,7 @@ const PLANE_R = 2.2;
 function hitsObstacle() {
   if (flight.speed < 2) return false;
   const ground = Math.max(getTerrainHeight(flight.x, flight.z), WATER_LEVEL);
-  const bottom = flight.y - GEAR_H;
+  const bottom = flight.y - current.gearH;
   if (bottom - ground > 12) return false;
   for (let i = 0; i < hardColliders.length; i++) {
     const c = hardColliders[i];

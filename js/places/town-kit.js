@@ -92,6 +92,12 @@ export const wheelStopMat = makeToonMat(0xcfc8be);
 // Standaardmaat van een parkeervak op het hele eiland (breed x diep, in meters)
 export const PARK_BAY_W = 2.6;
 export const PARK_BAY_D = 4.6;
+// Rijbanen op parkeerterreinen: een rijbaan waar in één richting wordt gereden (tussen de vakken, auto's wachten op
+// elkaar) is één rijstrook breed, zoals de helft van een weg; alleen waar verkeer in twee richtingen loopt (de baan
+// waar de inrit op uitkomt, de baan langs de winkels) 7,3 m (Amerikaanse norm, 24 ft). Gemeten van de achterkant van
+// een vak tot het volgende vak, de stoep, de haag of de rand van het terrein (tools/tests/parking.test.mjs).
+export const PARK_AISLE_ONE = 4.8;
+export const PARK_AISLE = 7.3;
 
 export const xmasBulbMats = [
   new THREE.MeshBasicMaterial({ color: 0xff3b3b }),

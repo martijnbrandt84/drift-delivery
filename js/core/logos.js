@@ -139,7 +139,7 @@ function drawLogo(ctx, svg, x, y, size, tex, viewBox = '0 0 200 200') {
 // plate: kleur van een rondje achter het logo (als het logo dezelfde kleur heeft als het bord); role: zie fitText.
 // Zonder lines: alleen het volledige logo, gecentreerd.
 // fit: deel van het bord dat het volledige logo inneemt (0,7 voor een rond bord, zodat een vierkant logo erin past).
-export function logoSignTexture(key, { lines = null, worldW, worldH, bg = null, fg = '#ffffff', plate = null, role = 'name', weight = 900, fit = 1 } = {}) {
+export function logoSignTexture(key, { lines = null, worldW, worldH, bg = null, fg = '#ffffff', plate = null, role = 'name', weight = 900, fit = 1, stack = false } = {}) {
   const logo = LOGOS[key];
   if (!logo) throw new Error(`geen logo voor ${key}`);
   const c = signCanvas(worldW, worldH, 1024);
@@ -154,6 +154,31 @@ export function logoSignTexture(key, { lines = null, worldW, worldH, bg = null, 
   if (!lines) {
     const size = Math.min(W, H) * fit;
     drawLogo(ctx, logo.full, (W - size) / 2, (H - size) / 2, size, tex, logo.fullBox.join(' '));
+    return tex;
+  }
+  // stack: beeldmerk bovenaan, de regels eronder over de volle breedte (hoge borden zoals de zuil van de mall)
+  if (stack) {
+    const pad = Math.round(W * 0.05);
+    const size = Math.min(W - pad * 2, H * 0.42);
+    let markSize = size;
+    if (plate) {
+      ctx.fillStyle = plate;
+      ctx.beginPath();
+      ctx.arc(W / 2, pad + size / 2, size / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#2a1810';
+      ctx.lineWidth = Math.max(2, size * 0.03);
+      ctx.stroke();
+      markSize = size * 0.68;
+    }
+    drawLogo(ctx, logo.mark, (W - markSize) / 2, pad + (size - markSize) / 2, markSize, tex, logo.markBox.join(' '));
+    ctx.fillStyle = fg;
+    const y0 = pad * 2 + size;
+    const boxW = W - pad * 2;
+    const boxH = H - y0 - pad;
+    const lineH = boxH / lines.length;
+    const px = Math.min(...lines.map((l) => fitSize(ctx, l, boxW, lineH, { weight })));
+    fitLines(ctx, lines, pad, y0, boxW, boxH, null, { role, weight, maxPx: px });
     return tex;
   }
   const pad = Math.round(H * 0.06);

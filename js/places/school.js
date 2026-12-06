@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible } from '../physics/demolition.js';
-import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, markBay } from './town.js';
+import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, PARK_AISLE, markBay } from './town.js';
 import { box, texturedBlock, windowUnit } from './downtown-kit.js';
 import { createShrubFast } from '../world/props.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
@@ -17,8 +17,9 @@ import { declareScale } from '../core/scale.js';
 // natuursteen, de naam in de steen, een gymzaal erachter, een parkeerterrein, het busvak voor de deur en een basketbalveld.
 // Lokaal: lx langs de weg, lz richting de weg (+). De inrit komt binnen op lx = 10 (drivewayLX).
 //   gebouw        x -16 .. 16      z -15 .. -4 (entreepartij tot -2,9), gymzaal x -8 .. 8, z -31 .. -15
-//   stoep         z -3,2 .. -1,2 langs de gevel; rijbaan x -31 .. 18,5, z -1,2 .. 11,5 met het busvak aan de stoep
-//                 (x 5 .. 18) en één rij parkeervakken langs de wegkant (x -29,6 .. 1,6)
+//   stoep         z -3,2 .. -1,2 langs de gevel; rijbaan x -31 .. 18,5, z -1,2 .. 10,7 met het busvak aan de stoep
+//                 (x 5 .. 18) en één rij parkeervakken langs de wegkant (x -29,6 .. 1,6, z 6,1 .. 10,7): tussen de stoep
+//                 en de vakken precies één rijbaan (PARK_AISLE)
 //   basketbalveld x 21,5 .. 36,5   z -14 .. 12
 // =========================================================
 const lot = ruralLots.find((l) => l.type === 'school');
@@ -71,8 +72,11 @@ function buildSchool() {
   };
   // Voorrit zoals bij een Amerikaanse school: stoep langs de gevel, busvak aan de stoep, rijbaan en één rij
   // parkeervakken langs de wegkant (neus naar de weg)
-  slab(-31, 18.5, -1.2, 11.5, asphaltMat);  // rijbaan met busvak en parkeerrij
-  slab(-17.0, 21.0, -3.2, -1.2, paveMat, 'paved', 0.12); // stoep langs de voorgevel (met stoeprand)
+  const CURB_Z = -1.2;                              // stoeprand langs de gevel
+  const ROW_Z0 = CURB_Z + PARK_AISLE;               // achterkant van de parkeervakken
+  const ROW_Z1 = ROW_Z0 + PARK_BAY_D;               // voorkant (neus naar de weg) = voorrand van het asfalt
+  slab(-31, 18.5, CURB_Z, ROW_Z1, asphaltMat);  // rijbaan met busvak en parkeerrij
+  slab(-17.0, 20.5, -3.2, -1.2, paveMat, 'paved', 0.12); // stoep langs de voorgevel (met stoeprand), tot het veld
   const soil = new THREE.Mesh(new THREE.BoxGeometry(BW_ALL, 0.1, 0.8), makeToonMat(0x6b5036));
   soil.position.set(0, 0.05, -3.6);
   g.add(soil);
@@ -103,19 +107,21 @@ function buildSchool() {
     }
   });
   // zijgevels (twee ramen per laag) en achtergevel (buiten de gymzaal)
-  const side = (rotY, ox, oz, xs, faceZ) => {
+  const side = (rotY, ox, oz, xs, faceZ, groundXs = xs) => {
     const sg = new THREE.Group();
     sg.rotation.y = rotY;
     sg.position.set(ox, 0, oz);
     school.add(sg);
-    xs.forEach((x) => [Y0 + 0.9, Y0 + 4.9].forEach((yb) => windowUnit(sg, x, yb + 0.95, faceZ, 2.0, 1.9, winOpts)));
+    groundXs.forEach((x) => windowUnit(sg, x, Y0 + 0.9 + 0.95, faceZ, 2.0, 1.9, winOpts));
+    xs.forEach((x) => windowUnit(sg, x, Y0 + 4.9 + 0.95, faceZ, 2.0, 1.9, winOpts));
   };
-  side(Math.PI / 2, BW / 2, BZ, [-2.6, 2.6], 0);
+  // rechts: beneden schuiven de ramen op voor de zijdeur (z -13,0) naar het basketbalveld
+  side(Math.PI / 2, BW / 2, BZ, [-2.6, 2.6], 0, [-3.6, 0.6]);
   side(-Math.PI / 2, -BW / 2, BZ, [-2.6, 2.6], 0);
   side(Math.PI, 0, BZ, [-14, -11, 11, 14], BD / 2);
   school.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(sillGeos), limeMat, 0.01, false));
   // entreepartij (7,2 m breed, steekt 1 m uit), boogdeur, raam erboven, naam in de steen
-  const EZ = front + 1.0;
+  const EZ = front + 1.1 + 0.02; // voorkant van de stenen entreepartij: deur, boog en raam liggen erop, niet erin
   texturedBlock(school, 'stone', LIME, 7.2, 10.0 - Y0, 2.2, 0, Y0, front, ['front', 'left', 'right']);
   box(school, 7.2 + 0.6, Y0, 2.8, limeMat, 0, Y0 / 2, front);
   box(school, 7.8, 0.4, 2.6, limeDMat, 0, 10.2, front);
@@ -181,15 +187,16 @@ function buildSchool() {
   {
     const dg = new THREE.Group();
     dg.rotation.y = Math.PI / 2;
-    dg.position.set(BW / 2, 0, -12.5);
+    dg.position.set(BW / 2, 0, -13.0);
     school.add(dg);
     box(dg, 2.2, 2.85, 0.12, limeMat, 0, Y0 + 1.2, 0.04, 0.012);
     box(dg, 1.8, 2.4, 0.1, makeToonMat(0x7b2d26), 0, Y0 + 1.2, 0.1, 0.012);
     box(dg, 2.4, 0.15, 1.0, limeMat, 0, Y0 + 2.6, 0.5, 0.012);
     box(dg, 1.8, Y0, 1.4, limeMat, 0, Y0 / 2, 0.7, 0.012);
   }
-  slab(16.4, 21.0, -14.2, -10.8, paveMat, 'paved', 0.12);
-  slab(19.6, 21.0, -10.8, -3.2, paveMat, 'paved', 0.12);
+  // het pad houdt op waar het groene veld om het basketbalveld begint (x 20,5), niet eroverheen
+  slab(16.4, 20.5, -14.6, -11.4, paveMat, 'paved', 0.12);
+  slab(19.1, 20.5, -11.4, -3.2, paveMat, 'paved', 0.12);
 
   // botsranden
   [[-12.5, BZ, 5.6], [-6.5, BZ, 5.6], [0, BZ, 5.6], [6.5, BZ, 5.6], [12.5, BZ, 5.6], [-14.2, BZ, 4.0], [14.2, BZ, 4.0], [0, front - 2.6, 4.0],
@@ -226,7 +233,7 @@ function buildSchool() {
   // ---- Parkeerrij langs de wegkant (neus naar de weg), links van de inrit ----
   const stopMat = makeToonMat(0xcfc8be);
   {
-    const PX0 = -29.6, N = 12, z1 = 11.5, z0 = z1 - PARK_BAY_D, mid = (z0 + z1) / 2;
+    const PX0 = -29.6, N = 12, z1 = ROW_Z1, z0 = ROW_Z0, mid = (z0 + z1) / 2;
     for (let k = 0; k <= N; k++) {
       const line = new THREE.Mesh(new THREE.PlaneGeometry(0.16, PARK_BAY_D), lineMat);
       line.rotation.x = -Math.PI / 2;

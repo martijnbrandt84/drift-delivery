@@ -188,6 +188,11 @@ een bandbreedte per functie `home`/`work`/`hall`/`small`; afgesproken uitzonderi
 `tools/tests/scale.test.mjs` controleert de opgave tegen de maatstaf, `tools/audits/proportions.mjs` meet deuren, ramen en verdiepingen in
 het model. Zie CLAUDE.md, "Schaal" (ook de herstelronde voor bestaande gebouwen).
 
+**Parkeerterreinen**: vakken `PARK_BAY_W` x `PARK_BAY_D` en de rijbanen `PARK_AISLE_ONE` (4,8 m, één richting) en `PARK_AISLE` (7,3 m, twee richtingen) staan in `places/town-kit.js`;
+bouw rijen en verharding vanuit die maten (geen losse getallen) en meld elk vak aan met `markBay` of `bayMarkers`.
+`tools/tests/parking.test.mjs` meet achter elk vak de vrije rijbaan (tot het volgende vak, een botsrand, een haag of
+het eind van de verharding) en eist 4,8 of 7,3 m (±0,35), niets ertussenin.
+
 **Een woonhuis** (`places/homes.js`): bouwfuncties per ontwerp (`createCabinA/C`, `createHouseA/C(palet, seed)`,
 `createFarmhouseA/C`) met gedeelde bouwstenen in hetzelfde bestand (dak als dikke V met lijst `gableRoof`, kopgevel
 `gablePrism`, naden `seams`, blokhoeken `logCorners`, `windowAt`, `doorAt`, `porch`, `chimney`). Spiegelen via een

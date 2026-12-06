@@ -719,8 +719,9 @@ ruralLots.filter((l) => l.type === 'coffee').forEach((lot, i) => {
       cx, cz, r: 50, seed: 53, coverage: 0.62, coreGap: 3.6, edgeGap: 5.0, pineShare: 0.45, minCharacter: 0.75,
       blocked: (x, z) => {
         const [lx, lz] = lotLocal(lot, x, z);
-        if (lz < 22.6 + edgeWobble(x, z, 0, 1.2) || lx < -31 || lx > 44.5) return true;
-        return Math.hypot(lx + 1.4, lz - 23.8) < 4.2; // de zuil blijft vrij te zien
+        // achter de haag (parkeerterrein tot lz 22,9, zie buildGeneralStore)
+        if (lz < 25.6 + edgeWobble(x, z, 0, 1.2) || lx < -31 || lx > 44.5) return true;
+        return Math.hypot(lx + 1.1, lz - 26.3) < 4.2; // de zuil (en de sneeuwpop ernaast) blijft vrij te zien
       }
     });
   }

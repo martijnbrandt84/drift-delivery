@@ -3,7 +3,7 @@ import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js'
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, bakeOutlineScale, addOutline, addFrameOutline, outlineFor } from '../core/scene-setup.js';
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible, destructibles, syncInstancedDestructible } from '../physics/demolition.js';
-import { PARK_BAY_W, PARK_BAY_D, markBay, houseWindows, warmWindowMat } from './town.js';
+import { PARK_BAY_W, PARK_BAY_D, PARK_AISLE, markBay, houseWindows, warmWindowMat } from './town.js';
 import { tagMap } from '../core/map-tags.js';
 import { declareScale } from '../core/scale.js';
 import { fitText, signTexture as canvasTexture } from '../core/sign-text.js';
@@ -17,7 +17,8 @@ import { drapeLane } from '../world/ground-layers.js';
 // picknicktafels onder lichtslingers. Achter het plein loopt het land op tot een kaap van ~6 m met de zee erachter:
 // een pad met lantaarntjes over de kaap naar het strand.
 // Lokaal: lx langs de weg, lz richting de weg (+); de oprit komt binnen op lx = 0.
-//   plein        x -17..14, z -9..5.5      vakken x -16..-0.4 (zes), neus naar achteren
+//   plein        x -17..14, z -9..5.5 (links achter de vakken alleen tot z -7.4)
+//   vakken       x -16..-0.4, z -6.4..-1.8 (zes), neus naar achteren; daarvoor de rijbaan van 7,3 m tot de voorrand
 //   lobster shack x 4.5..12.5, z -7.5..-1.5  terras x 4..13, z -1.5..3.5
 //   pad          van de achterhoek van het plein (13, -8) over de kaap naar het strand (2, -46)
 // =========================================================
@@ -148,24 +149,32 @@ function buildLobsterShack() {
   const bulbMats = [new THREE.MeshBasicMaterial({ color: 0xffe08a }), new THREE.MeshBasicMaterial({ color: 0xffb3d1 }), new THREE.MeshBasicMaterial({ color: 0xa8e6f0 })];
 
   // ---- Grindplein aan de weg ----
+  // De voorrand (z 5,5) ligt vast aan de oprit; de vakken liggen PARK_AISLE (7,3 m) daarachter. Links reikt het
+  // grind tot 1 m achter de neuzen van de auto's, rechts (shack, tonnen, begin van het pad) tot z -9.
   const slabH = 3.0;
-  const plaza = tagMap(new THREE.Mesh(new THREE.BoxGeometry(31, slabH, 14.5), gravelMat), 'paved');
-  plaza.position.set(-1.5, -slabH / 2 + 0.02, -1.75);
-  plaza.receiveShadow = true;
-  g.add(plaza);
+  const PLAZA_FRONT = 5.5;
+  const BZ1 = PLAZA_FRONT - PARK_AISLE; // achterkant van de vakken (kant van de rijbaan)
+  const BZ0 = BZ1 - PARK_BAY_D; // neus
+  const SPLIT_X = 1.5;
+  [[-17, SPLIT_X, BZ0 - 1.0], [SPLIT_X, 14, -9]].forEach(([x0, x1, z0]) => {
+    const plaza = tagMap(new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, slabH, PLAZA_FRONT - z0), gravelMat), 'paved');
+    plaza.position.set((x0 + x1) / 2, -slabH / 2 + 0.02, (PLAZA_FRONT + z0) / 2);
+    plaza.receiveShadow = true;
+    g.add(plaza);
+  });
 
   // ---- Zes parkeervakken links (neus naar achteren, houten stootbalken) ----
   const BX0 = -16.0;
   for (let k = 0; k <= 6; k++) {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, PARK_BAY_D), whiteMat);
     line.rotation.x = -Math.PI / 2;
-    line.position.set(BX0 + k * PARK_BAY_W, 0.04, -8.6 + PARK_BAY_D / 2);
+    line.position.set(BX0 + k * PARK_BAY_W, 0.04, BZ0 + PARK_BAY_D / 2);
     g.add(line);
     if (k < 6) {
       const stop = createOutlinedMesh(new THREE.BoxGeometry(1.6, 0.14, 0.22), woodDark, 0.012, false);
-      stop.position.set(BX0 + (k + 0.5) * PARK_BAY_W, 0.09, -8.15);
+      stop.position.set(BX0 + (k + 0.5) * PARK_BAY_W, 0.09, BZ0 + 0.45);
       g.add(stop);
-      markBay(stop, -8.6 + PARK_BAY_D / 2);
+      markBay(stop, BZ0 + PARK_BAY_D / 2);
     }
   }
 

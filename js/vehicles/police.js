@@ -7,7 +7,7 @@ import {
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, markLastPlanted, registerDestructible } from '../physics/demolition.js';
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
-import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, markBay, createSmashableStreetLampAt } from '../places/town.js';
+import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, PARK_AISLE, markBay, createSmashableStreetLampAt } from '../places/town.js';
 import { box, texturedBlock, windowUnit } from '../places/downtown-kit.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { tagMap } from '../core/map-tags.js';
@@ -58,7 +58,9 @@ function buildStation() {
 
   // ---- Plein (asfalt) met stoeprand; links van het paviljoen een grasveld met de vlaggen voor de cellenvleugel ----
   const slabH = 3.2;
-  const PAD = { x0: -4.4, x1: 33.2, z0: -14.4, z1: 9.5 };
+  // voorrand: achter de bezoekersvakken (z -2,0..2,6) precies één rijbaan (PARK_AISLE); de stoeprand ligt erbuiten
+  const VB_Z0 = -2.0, VB_Z1 = VB_Z0 + PARK_BAY_D;
+  const PAD = { x0: -4.4, x1: 33.2, z0: -14.4, z1: VB_Z1 + PARK_AISLE };
   const padW = PAD.x1 - PAD.x0, padD = PAD.z1 - PAD.z0;
   const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(padW, slabH, padD), makeToonMat(0x4a474c)), 'paved');
   pad.position.set((PAD.x0 + PAD.x1) / 2, -slabH * 0.5, (PAD.z0 + PAD.z1) / 2);
@@ -67,11 +69,11 @@ function buildStation() {
   const kerbMat = makeToonMat(0xbdb6aa);
   const DRIVE_X = lot.drivewayLX ?? 0;
   const kerbs = [
-    [PAD.x0 + 0.2, (PAD.z0 + PAD.z1) / 2, 0.4, padD],
-    [PAD.x1 - 0.2, (PAD.z0 + PAD.z1) / 2, 0.4, padD],
+    [PAD.x0 + 0.2, (PAD.z0 + PAD.z1 + 0.4) / 2, 0.4, padD + 0.4],
+    [PAD.x1 - 0.2, (PAD.z0 + PAD.z1 + 0.4) / 2, 0.4, padD + 0.4],
     [(PAD.x0 + PAD.x1) / 2, PAD.z0 + 0.2, padW, 0.4],
-    [(PAD.x0 + DRIVE_X - 3.8) / 2, PAD.z1 - 0.2, DRIVE_X - 3.8 - PAD.x0, 0.4],
-    [(DRIVE_X + 3.8 + PAD.x1) / 2, PAD.z1 - 0.2, PAD.x1 - DRIVE_X - 3.8, 0.4]
+    [(PAD.x0 + DRIVE_X - 3.8) / 2, PAD.z1 + 0.2, DRIVE_X - 3.8 - PAD.x0, 0.4],
+    [(DRIVE_X + 3.8 + PAD.x1) / 2, PAD.z1 + 0.2, PAD.x1 - DRIVE_X - 3.8, 0.4]
   ];
   kerbs.forEach(([kx, kz, kw, kd]) => {
     const kerb = createOutlinedMesh(new THREE.BoxGeometry(kw, 0.22, kd), kerbMat, 0.02, false, true);
@@ -238,7 +240,6 @@ function buildStation() {
 
   // ---- Bezoekersvakken voor de kantoorvleugel (neus naar de gevel) ----
   const stopMat = makeToonMat(0xcfc8be);
-  const VB_Z0 = -2.0, VB_Z1 = VB_Z0 + PARK_BAY_D;
   const visitorBays = [-2.1, 0.5, 11.4];
   [-3.4, -0.8, 1.8, 10.1, 12.7].forEach((lx) => {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(0.16, PARK_BAY_D), lineMat);
@@ -383,7 +384,7 @@ function buildStation() {
   }
 
   // parkeerlampen aan de voorrand van het plein
-  [[-3.6, 8.6], [21.0, 8.6], [32.3, 8.6]].forEach(([x, z]) => {
+  [[-3.6, PAD.z1 - 0.9], [21.0, PAD.z1 - 0.9], [32.3, PAD.z1 - 0.9]].forEach(([x, z]) => {
     const p = rotLocal(x, z);
     createSmashableStreetLampAt(p.x, lot.roadY - 0.02, p.z);
   });

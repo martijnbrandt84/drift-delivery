@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline, addFrameOutline, outlineFor } from '../core/scene-setup.js';
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible, destructibles } from '../physics/demolition.js';
-import { houseWindows, warmWindowMat, stoneMat, chimneySmokes, nightLampHalos, lampHaloMat, streetLampGlow, PARK_BAY_W, PARK_BAY_D, markBay, blockLawnMat, clearPaths } from './town-kit.js';
+import { houseWindows, warmWindowMat, stoneMat, chimneySmokes, nightLampHalos, lampHaloMat, streetLampGlow, PARK_BAY_W, PARK_BAY_D, PARK_AISLE, PARK_AISLE_ONE, markBay, blockLawnMat, clearPaths } from './town-kit.js';
 import { tagMap } from '../core/map-tags.js';
 import { declareScale } from '../core/scale.js';
 import { plantForestPatch, lotBoxDist, edgeWobble } from '../world/island-scenery.js';
@@ -18,14 +18,15 @@ import { getClosestNetworkRoad } from '../world/roads.js';
 // waarachter de lobby tot in de nok open is. Voor de ingang een overdekt oprijdak met de naam, en een rond
 // voorplein van grind met een vuurplaats in het midden en vier parkeervakken aan elke kant.
 // Lokaal: lx langs de weg, lz richting de weg (+); de weg ligt op lz ~30 (rand ~25), de inrit loopt van daar
-// naar het voorplein (rand op lz 19).
+// naar het voorplein (rand op lz 17,2).
 //   vleugels      x ±5,5 .. ±15,5   z -14,5 .. -6,5   (2 lagen, 6 m)
 //   middenstuk    x -5,5 .. 5,5     z -15,5 .. -5,5   (A-gevel, nok 12,6 m)
 //   oprijdak      x -4,2 .. 4,2     z -5,5 .. -0,3
 //   parkeren      x ±6,6 .. ±17,0   z -4,9 .. -0,3  (vier vakken per kant langs de gevel, neus naar het gebouw)
-//   rijstrook     x -18,5 .. 18,5   z -0,3 .. 6,5   (langs de vakken en onder het oprijdak door)
-//   vuurplaats    rond (0, 9,8), straal 2,6, met een rondgaande rijbaan eromheen (buitenrand straal 9,2)
-//   voorplein     rechthoek (vakken + rijstrook) met een rond deel naar de weg; de inrit (~6 m) komt binnen op x 0, z ~19
+//   rijstrook     x -18,5 .. 18,5   z -0,3 .. 7,0   (PARK_AISLE 7,3 m, tweerichting: de inrit komt erop uit)
+//   vuurplaats    rond (0, 9,8), straal 2,6, met een rondgaande rijbaan van één strook eromheen (PARK_AISLE_ONE,
+//                 4,8 m, eenrichting; buitenrand straal 7,4)
+//   voorplein     rechthoek (vakken + rijstrook) met een rond deel naar de weg; de inrit (~8 m) komt binnen op x 0, z ~17,2
 // =========================================================
 const lot = ruralLots.find((l) => l.tag === 'moose_lodge');
 
@@ -165,23 +166,28 @@ function buildLodge() {
   const slabH = 3.2;
   // vorm: rechthoek langs de gevel (vakken en rijstrook) met een rond deel rond de vuurplaats, zodat je eromheen
   // kunt rijden en zonder steken een vak in draait. In het x/y-vlak getekend (y = -z), daarna plat gelegd.
-  const PR = 9.2;
+  // Rijstrook achter de vakken (neus op lz -4,9) tot de voorrand ZF: PARK_AISLE (7,3 m), want daar komt de inrit op
+  // uit en rijdt iedereen heen en terug. De ring om de vuurplaats is eenrichting (rondje): één strook,
+  // PARK_AISLE_ONE (4,8 m). Zo smal dat de cirkel niet achter het binnenste vak (lx ±6,6) komt: daar houdt de
+  // rijstrook gewoon op bij ZF.
+  const ZF = -4.9 + PARK_BAY_D + PARK_AISLE; // 7,0
   const PZ = 9.8;
+  const PR = 2.6 + PARK_AISLE_ONE; // 7,4 (eilandje 2,6 + ring)
   const PW = 18.5;
-  const meet = Math.sqrt(PR * PR - (PZ - 6.5) ** 2); // waar de cirkel de rechthoek raakt (z = 6,5)
+  const meet = Math.sqrt(PR * PR - (PZ - ZF) ** 2); // waar de cirkel de rechthoek raakt (z = ZF)
   // (shape-coördinaten: x = lx, y = -lz; na rotateX(-90°) wordt y weer lz)
   const P = (lx, lz) => [lx, -lz];
   const plazaShape = new THREE.Shape();
-  plazaShape.moveTo(...P(-PW, 6.5));
+  plazaShape.moveTo(...P(-PW, ZF));
   plazaShape.lineTo(...P(-PW, -5.0));
   plazaShape.quadraticCurveTo(...P(-PW, -6.5), ...P(-PW + 1.5, -6.5));
   plazaShape.lineTo(...P(PW - 1.5, -6.5));
   plazaShape.quadraticCurveTo(...P(PW, -6.5), ...P(PW, -5.0));
-  plazaShape.lineTo(...P(PW, 6.5));
-  plazaShape.lineTo(...P(meet, 6.5));
-  const a0 = Math.atan2(PZ - 6.5, meet);
+  plazaShape.lineTo(...P(PW, ZF));
+  plazaShape.lineTo(...P(meet, ZF));
+  const a0 = Math.atan2(PZ - ZF, meet);
   plazaShape.absarc(0, -PZ, PR, a0, -Math.PI - a0, true);
-  plazaShape.lineTo(...P(-PW, 6.5));
+  plazaShape.lineTo(...P(-PW, ZF));
   const plazaGeo = new THREE.ExtrudeGeometry(plazaShape, { depth: slabH, bevelEnabled: false, curveSegments: 40 });
   plazaGeo.rotateX(-Math.PI / 2);
   const plaza = tagMap(new THREE.Mesh(plazaGeo, gravelMat), 'yard');
@@ -627,7 +633,7 @@ function buildLodge() {
     // Vrij blijven: het plein en het gebouw, de inrit, de weg, het bord en de lantaarns.
     const rectDist = (lx, lz, x0, x1, z0, z1) => Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(z0 - lz, 0, lz - z1));
     const usedDist = (lx, lz) => Math.min(
-      rectDist(lx, lz, -PW, PW, -6.5, 6.5),
+      rectDist(lx, lz, -PW, PW, -6.5, ZF),
       Math.max(0, Math.hypot(lx, lz - PZ) - PR),
       rectDist(lx, lz, -18.2, 16.3, -15.9, -4.9)
     );

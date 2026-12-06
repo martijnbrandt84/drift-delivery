@@ -172,6 +172,10 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   en tarweakkers tellen mee (geen hek of boom ervoor), pompoenen en boomgaard niet. Zolang je in de tractor zit hebben de percelen die
   nog gemaaid moeten worden een gele streepjesrand met donkere lijn (een klaar perceel niet meer); wat je maait
   verdwijnt helemaal (geen stoppels), de laatste 3% van een perceel gaat vanzelf mee.
+  **Sproeien** (`vehicles/crop-dusting.js`, spuitvliegtuig van AG AIR, pijl boven het toestel): laag (< 10 m) over de
+  akkers van beide boerderijen vliegen en Space (DRIFT op touch) ingedrukt houden; nog te sproeien akkers hebben de
+  gele streepjesrand, nevel onder de vleugels. De tank is na ~20 s sproeien leeg: stilstaan bij de loods van AG AIR
+  vult hem bij. $150 per akker, alle akkers samen $1000 bonus; de tijd loopt mee.
 - **Woonhuizen** (`places/homes.js`, kwaliteitsronde, gekozen A en C per type na vier pitchrondes): knus, maar in
   de stijl die het eiland al heeft (geen regiostijl en geen nieuwe vormtaal: geen bolle daken, boogdeuren, ronde
   raampjes, gordijntjes of rookwolkjes in de tekening; afgewezen). Rechte zadeldaken met een crème lijst, hout en
@@ -204,21 +208,23 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   op de gevel; geen pijlen op de drive-thru-baan; links een houten terras met groene parasols en plantenbakken over de volle breedte, inbouwspots onder het overstek (donkere ring; 's avonds een lichtbundel die zo breed begint als de lamp en een lichtvlek op de baan); raam en deur even hoog met een stuk gevel ertussen.
   Er zijn **twee Pine Coffees**: de eerste aan de Prairie Road bij Moose Lake (zwart gebrand hout), de tweede aan de Pine
   River Road op weg naar het motel, aan de bosrand tegenover de rivier: dezelfde kiosk in de huisstijl (zwart hout,
-  groene rand), maar een eigen indeling (variant `river`): het terras aan de voorkant naar de weg met plantenbakken
-  langs de wegkant, de parkeervakken links op het plein met de neus naar het bos.
+  groene rand), maar een eigen indeling (variant `river`): vanaf de inrit een open plein voor de kiosk, links een
+  rijstrook naar drie vakken langs de linkerrand (neus naar het bos), en linksvoor aan de weg een terras met
+  plantenbakken langs de weg en de rijstrook. Vakken staan nooit tegen het terras aan (afgewezen), en de route naar de
+  vakken loopt niet tussen kiosk en terras door (afgewezen).
   Beide hebben een menubord bij de drive-thru in hun eigen kleur met getekende plaatjes van eten (geen tekst), Pine
   Burger ook posters achter het glas. Borden aan de weg op de oude hoogte (goed zichtbaar), rand minstens 1,5 m van
   het asfalt: Pine Burger een rood logobord van 4,6 x 2,3 m (niet breder) op één donkere stalen paal, Pine Coffee het
   ronde logo op een paal van donker hout. Logo en naam staan direct op het bord of de dakrand (geen eigen
   achtergrondkleur). Plantenbakken met alleen siergras (een fontein van gebogen sprieten in twee groenen met lichte pluimen; geen haag); bij het burgerterras sluiten ze de achterkant en
-  de zijkant langs de drive-thru over de hele lengte af; het terras loopt door tot de voorkant van de parkeervakken.
+  de zijkant langs de drive-thru over de hele lengte af; het terras loopt door tot de voorkant van de parkeervakken. Twee rijen voor het restaurant (rij A, 4 vakken, voor de pui; rij B, 8 vakken, langs de voorkant) met ertussen de rijbaan in één richting (pijlen) van de drive-thru naar de inrit; rechts van de inrit geen vakken (aanloop naar de drive-thru).
 - **Moose Lake Lodge** (`places/lodge.js`, gekozen ontwerp A1): klein hotel (~14 kamers, twee lagen), niet groter,
   zodat het niet misstaat. Veldsteen onderin, blokhout bovenin, groene schilddaken, in het midden een hoge A-gevel
   met glazen pui (lobby tot in de nok) en oprijdak met de naam en een elandgewei op de gevel; tegen de linker
   kopgevel een kanorek met drie kano's ondersteboven. Het voorplein is geen rechthoek: vier
   parkeervakken per kant direct langs de gevel (neus naar het gebouw, geen lege strook ertussen), een brede
-  rijstrook ervoor, en een rond deel met de vuurplaats waar je helemaal omheen rijdt (rijbaan ~6,5 m breed), zodat
-  je zonder steken een vak in draait. Een inrit van ~6 m naar de weg. Aan de weg
+  rijstrook ervoor, en een rond deel met de vuurplaats waar je helemaal omheen rijdt (eenrichting, één strook van 4,8 m), zodat
+  je zonder steken een vak in draait; de rijstrook voor de vakken is 7,3 m (de inrit komt erop uit). Een inrit van ~8 m naar de weg. Aan de weg
   een eigen bord met logo op twee palen (geen wegwijzer). Het meer ligt aan de overkant van de weg en speelt geen
   rol. Geen gekruiste dakspanten op de nok (oogden als losse puntjes); balkkoppen steken hooguit 0,2 m uit.
 - **Zagerij Pinewood Timber** (`buildSawmill` in `places/attractions.js`, kwaliteitsslag Z-A: doorontwikkeld, geen
@@ -256,11 +262,18 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   Link, met een entreepartij van natuursteen (boogdeur, bordes, naam in de steen), een gymzaal erachter en een naambord
   aan de weg. Voorrit zoals in Amerika: stoep langs de gevel, busvak aan de stoep naast de entree (de deur blijft vanaf de
   weg zichtbaar), rijbaan en één rij parkeervakken langs de wegkant. Het basketbalveld hoort bij de school: zijdeur met een
-  pad ernaartoe; geen hek eromheen (open veld oogt mooier). Bos rondom.
+  pad ernaartoe (de ramen beneden schuiven op voor de deur; het pad houdt op bij het groene veld om de baan, niet
+  eroverheen); geen hek eromheen (open veld oogt mooier). Deur, boog en raam liggen óp de stenen entreepartij (niet
+  erin, anders vallen ze vanuit een hoek weg). Bos rondom.
 - **Pinewood Airfield** (`vehicles/flight.js`, gekozen D2): geen verkeerstoren (te groot voor zo'n veld). Wit
   stationsgebouwtje uit de jaren 40 met afgeronde kop, blauwe banden en een bescheiden uitkijkterras; een halfronde
   golfplaathangar PINEWOOD AIR; links de landbouwvlieger PINEWOOD AG AIR (stalen loods met blauw lessenaarsdak, twee
   tanks, geel spuitvliegtuig); draaiend groen-wit baken op een vakwerkmast. Geen loket voor rondvluchten (afgewezen).
+  **Beide vliegtuigen zijn bestuurbaar** (zelfde besturing; `CRAFTS` in `vehicles/flight.js`, er vliegt er één
+  tegelijk, een stilstaand toestel is een obstakel). Het spuitvliegtuig is een echte sproeivlieger: laagdekker met
+  staartwiel (staat met de staart omlaag), lange motorkap met uitlaten, sproeitank voor een hoge glazen cabine met
+  draadsnijder, vleugel met V-stelling en sproeiboom met sproeiers, windmolenpompje, grote banden, drieblads propeller,
+  geel met de blauwe bies van AG AIR; het staat voor de loods met de neus langs de baan.
 - **Pinewood Garden Center** (`places/garden-center.js`, gekozen U1): een echt tuincentrum, dichter bij de weg. Een
   venlo-kas (rij glazen zadeldakjes, aluminium stijlen, open luchtramen) op een veldstenen voet, in het midden een
   entreepaviljoen van ceder op veldsteen met een donkere luifel met spots en PINEWOOD GARDEN CENTER op de gevel;
@@ -276,19 +289,21 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   PINEWOOD MALL, lichtstraat; blijft zoals hij is), twee winkeltjes BAKERY en DINER onder een galerij op cederpalen
   (14 m) en PINEWOOD OUTFITTERS (13 m, veldsteen en ceder, groene puntgevel met wit naambord). Natuursteen onder,
   donkere baksteen boven, bronzen kozijnen (zoals het sheriff's office). **Niet alle panden even diep** (supermarkt en
-  mall diep, winkeltjes ondiep). Een stoep langs de hele gevel. **Parkeren zoals in Amerika**: een rijbaan langs de
-  winkels, rijpaden haaks op de gevel met aan weerszijden vakken (alleen dubbele rijen, rug aan rug), eilanden met
-  bomen aan de uiteinden, achter de vakken een rijbaan waar de inrit (8,8 m, op het rijpad voor de mall) op uitkomt,
-  links een gewone rijbaan langs de rand; karrenstallingen in een vak. **Geen** pijlen, zebrapaden, groene middenstrook,
-  weg achter of naast de winkels, of rij bomen langs de weg. Rondom het parkeerterrein een lage haag (open bij de inrit
-  en langs de stoep), **binnen** de rechthoek van winkels en parkeerterrein (op de rand van het asfalt; de rijbanen
-  langs de rand blijven ~6 m); naar de weg gras met de stenen zuil naast de inrit en losse bomen en struiken in
-  groepjes (geen rij), de zuil blijft vrij. Ruim afstand tot de rivier (~8 m) en de
-  zijweg (~4 m). Parkeerlampen alleen langs de randen (net buiten de haag), op de eilanden bomen. De zuil is ~10 m
-  hoog met een groot logopaneel. Achterkant: een stoep achter alle panden (loopt over in die van de buren, langs de
-  zijgevel waar een pand dieper is) en rechts langs Outfitters naar de stoep aan de voorkant (links niet: daar loopt de
-  oever van de rivier vlak achter de supermarkt af); roldeuren voor de bevoorrading, dienstdeuren met lampje en
-  afvalcontainers (omver te duwen). Geen weg achter de winkels.
+  mall diep, winkeltjes ondiep). Een stoep langs de hele gevel. **Parkeren zoals in Amerika**: vier dubbele blokken (rug aan rug, 38 vakken)
+  symmetrisch voor de gevelrij; de rijpaden tussen de blokken en langs de linker- en rechterhaag zijn eenrichting,
+  één strook (4,8 m); de rijbaan langs de winkels en de achterste rijbaan waar de inrit (8,8 m, in het verlengde van het
+  middelste rijpad) op uitkomt zijn tweerichting (7,3 m). Eilanden met bomen aan de uiteinden van elk blok,
+  karrenstallingen in een vak. **Geen** pijlen, zebrapaden, groene middenstrook, weg achter of naast de winkels, of rij
+  bomen langs de weg. Rondom het parkeerterrein een lage haag (open bij de inrit en langs de stoep) op de rand van het
+  asfalt; het asfalt houdt aan beide kanten ~2,9 m binnen de gevelrij op, daarbuiten gras. Naar de weg gras met de
+  stenen zuil links naast de inrit en losse bomen en struiken in groepjes (geen rij), de zuil blijft vrij. Ruim afstand tot de rivier (~8 m) en de
+  zijweg (~4 m). Parkeerlampen alleen langs de randen, **in** de haag; op de eilanden bomen. Karrenstallingen staan in
+  de lengte van het vak. Op de stoep niets in elkaar: geen lantaarn in een paal van de galerij, bankjes naast de
+  plantenbakken (niet erin). De zuil is ~11 m hoog met een groot paneel in drie regels: logo, PINEWOOD, MALL (de naam
+  over de volle breedte, goed leesbaar vanaf de weg), daaronder de winkels. Achterkant: een stoep achter alle panden
+  (loopt over in die van de buren, langs de zijgevel waar een pand dieper is), **geen** stoep langs de zijkanten naar
+  voren; roldeuren voor de bevoorrading, dienstdeuren met lampje en afvalcontainers (omver te duwen). Geen weg achter
+  de winkels.
 - **Logo's van bedrijven**: eenvoudige vlakke vormen met inktlijn, zoals de eerste logoronde (de verfijndere
   variant met schaduwtinten en boogtekst is afgewezen). De naam staat altijd helemaal op één ondergrond: niet half
   over de rand van een vlak, niet buiten het logo en niet achter een vorm. Lichte tekst op een kleurvlak krijgt een
@@ -426,6 +441,12 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 ## Voertuigen en spel
 
 - Geparkeerde auto's horen in parkeervakken, nooit op de rijbaan (de test controleert dat).
+- **Rijbaan op parkeerterreinen** (besluit eigenaar): waar in één richting wordt gereden (bijna overal: de rijbanen
+  tussen de vakken; auto's wachten maar op elkaar) is de rijbaan één rijstrook breed, 4,8 m (`PARK_AISLE_ONE`, de helft
+  van een weg). Alleen waar verkeer in twee richtingen loopt (de baan waar de inrit op uitkomt, de baan langs de
+  winkels) 7,3 m (`PARK_AISLE`, Amerikaanse norm 24 ft). Geen tussenmaten: gemeten van de achterkant van een vak tot het
+  volgende vak, de stoep, een haag, een gebouw of de rand van de verharding (bewaakt door
+  `tools/tests/parking.test.mjs`). Eerst gold overal 7,3 m; dat was te streng (kostte vakken en ruimte).
 - Elk voertuig heeft werkende ruitenwissers (bij regen en sneeuw), koplampbundels vanuit de koplampen, en een
   achteruitsnelheid van hooguit 40% van zijn topsnelheid.
 - Lading past in de laadbak (een ladder mag achter uitsteken).

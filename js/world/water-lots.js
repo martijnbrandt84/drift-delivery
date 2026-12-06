@@ -58,7 +58,7 @@ export const ruralLots = [
   // Pinewood Garden Center met café, aan de kustweg in het zuidwesten (landinwaarts)
   {
     netSamples: ringSamples, near: [-213, 199], outward: false, dist: 25.0, type: 'garden', name: 'PINEWOOD GARDEN CENTER', yawOff: 0,
-    drivewayStopShort: 14.6, flatElevOffset: -0.1,
+    drivewayStopShort: 16.9, flatElevOffset: -0.1, // inrit tot de rijbaan tussen de rijen (lz 8,1)
     flatBox: { minLX: -34, maxLX: 36, minLZ: -29, maxLZ: 16, blend: 24 }
   },
   // Lobster shack aan de kustweg (noordkust, oostkant): grindplein met oprit en zes parkeervakken, een pad de kaap op;
@@ -71,7 +71,7 @@ export const ruralLots = [
   // Pinewood School met basketbalveld, aan de South Link tegenover het politiebureau (aan de rand van het dorp)
   {
     netSamples: southLinkSamples, near: [74, 194], outward: true, dist: 20.5, type: 'school', name: 'PINEWOOD SCHOOL', yawOff: 0,
-    drivewayStopShort: 11.2, flatElevOffset: -0.12, drivewayLX: 10.0, // inrit tussen het busvak en het basketbalveld
+    drivewayStopShort: 10.4, flatElevOffset: -0.12, drivewayLX: 10.0, // inrit tussen het busvak en het basketbalveld; tot net op het asfalt (voorrand lz 10,7)
     flatBox: { minLX: -35, maxLX: 38.5, minLZ: -33, maxLZ: 13, blend: 22 }
   },
 
@@ -84,12 +84,12 @@ export const ruralLots = [
     dist: 35.0, // de weg ligt op lz 35; ervoor een groene strook met de zuil
     type: 'store',
     yawOff: 0,
-    // Brede geasfalteerde inrit van de weg tot aan de achterste rijbaan van de parkeerplaats (lz 19,9), op het rijpad
-    // tussen de vakken voor de mall (lx 3,4..9,9)
-    drivewayStopShort: 19.5,
+    // Brede geasfalteerde inrit van de weg tot in de achterste rijbaan van de parkeerplaats (rand lz 22,9), in het
+    // verlengde van het middelste rijpad, voor het entreepaviljoen van de mall (places/mall.js)
+    drivewayStopShort: 16.5,
     drivewayLX: 6.65,
     flatElevOffset: -0.06,
-    flatBox: { minLX: -29.0, maxLX: 42.0, minLZ: -40.0, maxLZ: 21.0, blend: 12.0 }
+    flatBox: { minLX: -29.0, maxLX: 42.0, minLZ: -40.0, maxLZ: 24.0, blend: 12.0 }
   },
 
   // Huizen en hutten langs de kustweg en het bospad (near = wereldpunt, u wordt opgezocht)
@@ -150,7 +150,7 @@ export const ruralLots = [
     type: 'coffee',
     name: 'PINE COFFEE',
     yawOff: 0,
-    drivewayStopShort: 7.4,
+    drivewayStopShort: 8.2, // tot net op de voorrand van het plein (lz 8,8)
     drivewayLX: 3.6, // inrit helemaal rechts (rand van het plein), de parkeervakken links aan de voorkant van het plein
     flatElevOffset: -0.1,
     flatBox: { minLX: -13, maxLX: 12, minLZ: -11, maxLZ: 11, blend: 12 }
@@ -181,7 +181,7 @@ export const ruralLots = [
     type: 'airfield',
     name: 'PINEWOOD AIRFIELD',
     yawOff: -0.5,
-    drivewayStopShort: 10.0,
+    drivewayStopShort: 11.7, // tot net op het parkeerterrein (voorrand lz 12,2, flight.js)
     flatElevOffset: -0.05,
     flatBox: { minLX: -35, maxLX: 19, minLZ: -134, maxLZ: 14, blend: 16 },
     // alleen het platform met de gebouwen en de startbaan (lx -12..0) zelf vlak; het land ernaast mag gewoon glooien
@@ -199,10 +199,10 @@ export const ruralLots = [
     dist: 30.0,
     type: 'motel',
     name: 'NORTH BEACH MOTEL',
-    drivewayStopShort: 9.4,
+    drivewayStopShort: 7.0, // net over de voorrand van het asfalt (rijbaan achter de vakken tot lz 7,6)
     yawOff: 0,
     flatElevOffset: -0.05,
-    flatBox: { minLX: -16, maxLX: 16, minLZ: -16, maxLZ: 20, blend: 12 }
+    flatBox: { minLX: -16, maxLX: 18, minLZ: -16, maxLZ: 20, blend: 12 }
   },
 
   // Zagerij langs het Timber Trail

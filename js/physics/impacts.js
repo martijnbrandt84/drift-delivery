@@ -10,7 +10,7 @@ import { isChristmasMode } from '../core/ui-controls.js';
 import { hitCows } from '../places/farm.js';
 import { carState, game } from '../player/state.js';
 import { addCrimeHeat } from '../player/wanted.js';
-import { crashPlane, flight, PLANE_BODY_R, planeOnGroundLevel, stopPlaneAgainst } from '../vehicles/flight.js';
+import { crashPlane, flight, PLANE_BODY_R, planeGearH, planeOnGroundLevel, stopPlaneAgainst } from '../vehicles/flight.js';
 import { bumpVehicle, parkedCars, policePool, trafficVehicles } from '../vehicles/vehicles.js';
 import { hitAnimals } from '../wildlife/wildlife-ai.js';
 import { WATER_LEVEL } from '../world/roads.js';
@@ -100,7 +100,7 @@ export function handlePlaneVehicleContacts() {
     const minD = PLANE_BODY_R + o.veh.radius;
     const d = Math.hypot(dx, dz);
     if (d >= minD || d < 0.001) continue;
-    if (Math.abs(q.y - (flight.y - 1.13)) > 2.5) continue; // eronder of erboven (brug)
+    if (Math.abs(q.y - (flight.y - planeGearH())) > 2.5) continue; // eronder of erboven (brug)
     const tr = bumpVehicle(o.veh, -dx, -dz, Math.max(4, flight.speed), 1600);
     if (o.parked) o.veh.parked = true;
     if (o.tv) o.tv.crashStop = 1.4 + Math.min(2.5, tr * 0.2);

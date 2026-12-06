@@ -1,5 +1,5 @@
 import { getShopSignTexture } from './town-center.js';
-import { PARK_BAY_D, PARK_BAY_W, bayMarkers, blockLawnMat, createBenchAt, createHedgeRun, createParkTree, createSmashableStreetLampAt, createTrashBinAt, houseWindows, sidewalkMat, stoneMat, storeAsphaltMat, storeLineMat, streetPostMat, trimWhiteMat, warmWindowMat, wheelStopMat } from './town-kit.js';
+import { PARK_AISLE, PARK_AISLE_ONE, PARK_BAY_D, PARK_BAY_W, bayMarkers, blockLawnMat, createBenchAt, createHedgeRun, createParkTree, createSmashableStreetLampAt, createTrashBinAt, houseWindows, sidewalkMat, stoneMat, storeAsphaltMat, storeLineMat, streetPostMat, trimWhiteMat, warmWindowMat, wheelStopMat } from './town-kit.js';
 import { box, texturedBlock } from './downtown-kit.js';
 import { placePlanter } from './diner.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
@@ -386,8 +386,29 @@ export function buildGeneralStore() {
   };
 
   // Indeling (lokaal; lx langs de weg, lz naar de weg). Voorgevels op lz -12, stoep tot -9,6, daarvoor het
-  // parkeerterrein tot 19,9 en een groene strook met de zuil tot aan de weg.
-  const X0 = -28, X1 = 41.3, FRONT = -12, WALK = -9.6, PZ1 = 19.9;
+  // parkeerterrein en een groene strook met de zuil tot aan de weg.
+  // Rijbanen (tools/tests/parking.test.mjs, gemeten vanaf de achterkant van een vak tot het volgende vak, de
+  // eilandrand of de haag): de rijpaden tussen de blokken en langs de linker- en rechterhaag zijn eenrichting, één
+  // rijstrook (PARK_AISLE_ONE, 4,8 m); de rijbaan langs de winkels en de achterste rijbaan waar de inrit op uitkomt
+  // zijn tweerichting (PARK_AISLE, 7,3 m). Vier dubbele blokken (38 vakken), symmetrisch voor de gevelrij; het
+  // middelste rijpad ligt op de as van de inrit (drivewayLX 6,65 in water-lots.js), voor het entreepaviljoen van de
+  // mall (lx -3,5..7,5).
+  const X0 = -28, X1 = 41.3, FRONT = -12, WALK = -9.6; // gevelrij en stoep (X1: stoep tot net voorbij Outfitters)
+  const MID_X = (X0 + X1) / 2; // as van het middelste rijpad en van de inrit
+  const BLOCK_W = 2 * PARK_BAY_D; // dubbel blok, rug aan rug
+  const PITCH = BLOCK_W + PARK_AISLE_ONE;
+  const PAIRS = [0, 1, 2, 3].map((i) => MID_X - PARK_AISLE_ONE / 2 - 2 * BLOCK_W - PARK_AISLE_ONE + i * PITCH); // linkerrand van elk blok
+  // de haag telt als rand vanaf ~1 m voor zijn hartlijn (de straal van de haagstukken): de hartlijn ligt dus 1 m
+  // achter de rand van de rijbaan, het asfalt loopt nog 0,4 m door onder de haag
+  const HEDGE_SET = 1.0, HEDGE_HALF = 0.4;
+  const NB = 5; // vakken per rij
+  const ISLAND_F = 2.0, ISLAND_R = 1.5; // eilanden met bomen aan de voor- en achterkant van elk blok
+  const HL = PAIRS[0] - PARK_AISLE_ONE - HEDGE_SET; // hartlijn haag links langs het parkeerterrein
+  const HR = PAIRS[3] + BLOCK_W + PARK_AISLE_ONE + HEDGE_SET; // en rechts
+  // asfalt van het parkeerterrein: smaller dan de gevelrij (2,85 m per kant), daarbuiten gras tot de stoep
+  const PX0 = HL - HEDGE_HALF, PX1 = HR + HEDGE_HALF;
+  const Z0 = WALK + PARK_AISLE + ISLAND_F, Z1 = Z0 + NB * PARK_BAY_W; // vakken tussen de rijbaan langs de winkels en de achterste
+  const HZ = Z1 + ISLAND_R + PARK_AISLE + HEDGE_SET, PZ1 = HZ + HEDGE_HALF; // haag en rand achter de achterste rijbaan
   const BUILDINGS = [
     // rear: laaddeuren (roldeuren), dienstdeuren en containers, x ten opzichte van het midden van het pand
     { make: createMarket, x0: -28, x1: -9, d: 26, rear: { rollups: [-5.5, -1.3], doors: [3.6], bins: [6.0, 7.8] } },
@@ -406,9 +427,8 @@ export function buildGeneralStore() {
     rearService(cg, toWorld, yaw, surfaceY, (x0 + x1) / 2, FRONT - d, x1 - x0, rear);
   });
 
-  // Stoep achter en naast de winkels: de stroken achter de panden lopen in elkaar over (langs de zijgevel van het
-  // diepere pand) en rechts langs de zijgevel van Outfitters naar de stoep aan de voorkant (een pad, geen weg); links
-  // niet: daar loopt de oever van de rivier vlak achter de supermarkt af
+  // Stoep achter de winkels: de stroken achter de panden lopen in elkaar over (langs de zijgevel van het diepere
+  // pand); geen stoep langs de zijkanten naar voren
   const SIDE_WALK = 1.8;
   const walkSlab = (x0, x1, z0, z1) => {
     const s = createOutlinedMesh(new THREE.BoxGeometry(x1 - x0, 3.2, z1 - z0), sidewalkMat, 0.03, false, true);
@@ -423,24 +443,22 @@ export function buildGeneralStore() {
     if (deep === a) walkSlab(a.x1, a.x1 + SIDE_WALK, zBot, zTop + 0.01);
     else walkSlab(b.x0 - SIDE_WALK, b.x0, zBot, zTop + 0.01);
   }
-  { const last = BUILDINGS[BUILDINGS.length - 1];
-    walkSlab(last.x1, last.x1 + SIDE_WALK, FRONT - last.d - REAR_WALK, FRONT); }
 
-  // Ondergrond: asfalt, stoep langs de gevels
-  const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(X1 - X0, slabH, PZ1 - WALK), storeAsphaltMat), 'paved');
-  pad.position.set((X0 + X1) / 2, -slabH / 2, (WALK + PZ1) / 2);
-  pad.receiveShadow = true;
-  cg.add(pad);
+  // Ondergrond: asfalt (parkeerterrein met de rijbaan langs de winkels), stoep langs de hele gevelrij
+  {
+    const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(PX1 - PX0, slabH, PZ1 - WALK), storeAsphaltMat), 'paved');
+    pad.position.set((PX0 + PX1) / 2, -slabH / 2, (WALK + PZ1) / 2);
+    pad.receiveShadow = true;
+    cg.add(pad);
+  }
   const walk = createOutlinedMesh(new THREE.BoxGeometry(X1 - X0, slabH + 0.16, FRONT - WALK === 0 ? 1 : WALK - FRONT), sidewalkMat, 0.042, false, true);
   walk.position.set((X0 + X1) / 2, -slabH / 2 + 0.08, (FRONT + WALK) / 2);
   cg.add(walk);
 
   // Parkeren zoals in Amerika: rijpaden haaks op de winkels, aan weerszijden vakken (dubbele rijen, rug aan rug).
-  // Rijbaan langs de winkels (lz -9,6..-3,1), eilanden met bomen aan beide uiteinden van elk blok, rijbaan achter de
-  // vakken (13,4..19,9) waar de inrit op uitkomt; links langs de rand een gewone rijbaan.
-  const Z0 = -1.1, NB = 5, Z1 = Z0 + NB * PARK_BAY_W;
-  const PAIRS = [-21.5, -5.8, 9.9, 25.6]; // linkerrand van elk dubbel blok (2 x 4,6 m)
-  const CORRALS = [[-5.8 + PARK_BAY_D, NB - 1], [25.6, NB - 1]]; // [kolom-x0, vak]: hier staat een karrenstalling
+  // Rijbaan langs de winkels (lz -9,6..-2,3), eilanden met bomen aan beide uiteinden van elk blok, rijbaan achter de
+  // vakken (14,2..21,5) waar de inrit op uitkomt; links en rechts langs de haag een eenrichtingsrijpad.
+  const CORRALS = [[PAIRS[1] + PARK_BAY_D, NB - 1], [PAIRS[3], NB - 1]]; // [kolom-x0, vak]: hier staat een karrenstalling
   const stripe = new THREE.PlaneGeometry(PARK_BAY_D, 0.16);
   const midStripe = new THREE.PlaneGeometry(0.16, NB * PARK_BAY_W);
   const stopGeo = new THREE.BoxGeometry(0.22, 0.1, 1.55);
@@ -473,8 +491,8 @@ export function buildGeneralStore() {
     ms.position.set(px + PARK_BAY_D, 0.016, (Z0 + Z1) / 2);
     cg.add(ms);
     // eilanden met een stoeprand en gras aan beide uiteinden van het blok
-    [[Z0 - 2.0, Z0], [Z1, Z1 + 1.5]].forEach(([a, b], end) => {
-      const w = PARK_BAY_D * 2;
+    [[Z0 - ISLAND_F, Z0], [Z1, Z1 + ISLAND_R]].forEach(([a, b], end) => {
+      const w = BLOCK_W;
       const curb = createOutlinedMesh(new THREE.BoxGeometry(w, 0.26, b - a), stoneMat, 0.025, false, true);
       curb.position.set(px + w / 2, 0.13, (a + b) / 2);
       cg.add(curb);
@@ -512,11 +530,10 @@ export function buildGeneralStore() {
       cart.scale.setScalar(0.95);
       corral.add(cart);
     }
-    corral.position.set(cxm, 0, bz);
-    corral.rotation.y = Math.PI / 2;
+    corral.position.set(cxm, 0, bz); // lange kant in de lengte van het vak
     cg.add(corral);
-    const wp = toWorld(cxm, bz);
-    hardColliders.push({ x: wp.x, z: wp.z, r: 1.3 });
+    // botsrand over de hele lengte van het vak (tot de rand), zodat de rijbaan ervoor even breed is als bij een vak
+    [-1, 1].forEach((sx) => { const wp = toWorld(cxm + sx * (PARK_BAY_D / 2 - 0.9), bz); hardColliders.push({ x: wp.x, z: wp.z, r: 0.9 }); });
   });
 
   // Lage haag rondom het parkeerterrein (open bij de inrit en langs de stoep); plat te rijden
@@ -524,9 +541,7 @@ export function buildGeneralStore() {
     const hedgeMat = registerSeasonalMat(0x3f6e3c, 0xe8eff4);
     const DL = (lot.drivewayLX ?? 0) - 4.4;
     const DR = (lot.drivewayLX ?? 0) + 4.4;
-    // de haag staat binnen de rechthoek van winkels en parkeerterrein (op het asfalt langs de rand); de rijbanen
-    // langs de randen blijven ~5,7 m breed
-    const HZ = PZ1 - 0.4, HL = X0 + 0.4, HR = X1 - 0.4;
+    // de haag staat op de rand van het asfalt; de rijpaden langs de zijkanten zijn eenrichting (PARK_AISLE_ONE)
     const runs = [[HL, WALK, HL, HZ], [HR, WALK, HR, HZ], [HL, HZ, DL, HZ], [DR, HZ, HR, HZ]];
     runs.forEach(([x0, z0, x1, z1]) => createHedgeRun({
       toWorld, yaw, x0, z0, x1, z1, height: 0.6, thick: 0.8, mat: hedgeMat,
@@ -534,26 +549,28 @@ export function buildGeneralStore() {
     }));
   }
 
-  // Parkeerlampen langs de randen van het parkeerterrein (net buiten de haag), niet in het midden
+  // Parkeerlampen langs de randen van het parkeerterrein, in de haag (op de lijn van de haag), niet in het midden
   {
-    const HZ = PZ1 + 0.9;
+    const zMid = (Z0 + Z1) / 2, zRear = Z1 + ISLAND_R + PARK_AISLE / 2;
     const edgeLamps = [
-      [X0 - 0.9, -6.0], [X0 - 0.9, 4.5], [X0 - 0.9, 15.0],
-      [X1 + 0.9, -6.0], [X1 + 0.9, 4.5], [X1 + 0.9, 15.0],
-      [-20.0, HZ], [-8.5, HZ], [20.0, HZ], [32.0, HZ]
+      [HL, WALK + PARK_AISLE / 2], [HL, zMid], [HL, zRear],
+      [HR, WALK + PARK_AISLE / 2], [HR, zMid], [HR, zRear],
+      // achter: symmetrisch om de inrit, niet in de opening en niet voor de zuil
+      [PAIRS[0] + PARK_BAY_D, HZ], [PAIRS[1] + 1.0, HZ], [PAIRS[2] + BLOCK_W - 1.0, HZ], [PAIRS[3] + PARK_BAY_D, HZ]
     ];
     edgeLamps.forEach(([lx, lz]) => {
       const wp = toWorld(lx, lz);
-      createSmashableStreetLampAt(wp.x, Math.max(surfaceY, getTerrainHeight(wp.x, wp.z)), wp.z);
+      createSmashableStreetLampAt(wp.x, surfaceY, wp.z);
     });
   }
 
   // Stoep: lantaarns tussen de entrees, bankjes, prullenbakken, siergras bij de mall, groente voor de supermarkt
   const walkY = surfaceY + 0.16;
-  [-27.2, -9.0, 13.0, 27.0, 40.6].forEach((lx) => { const wp = toWorld(lx, -10.0); createSmashableStreetLampAt(wp.x, walkY, wp.z); });
-  [[-6.2, -10.9], [10.2, -10.9]].forEach(([lx, lz]) => { const wp = toWorld(lx, lz); createBenchAt(wp.x, walkY, wp.z, yaw); });
-  [-11.2, 8.4, 24.4].forEach((lx) => { const wp = toWorld(lx, -10.4); createTrashBinAt(wp.x, walkY, wp.z); });
-  [-4.4, 8.4].forEach((lx) => placePlanter(toWorld, yaw, walkY, lx === -4.4 ? -5.0 : 9.0, -11.3, 2.2));
+  // (de galerij van de winkeltjes heeft palen op lx 13,4..26,6: daar geen lantaarn; bankjes naast de bakken, niet erin)
+  [-27.2, -9.0, 12.3, 28.6, X1 - 0.5].forEach((lx) => { const wp = toWorld(lx, -10.0); createSmashableStreetLampAt(wp.x, walkY, wp.z); });
+  [[-7.4, -10.9], [10.9, -10.9]].forEach(([lx, lz]) => { const wp = toWorld(lx, lz); createBenchAt(wp.x, walkY, wp.z, yaw); });
+  [[-11.2, -10.4], [9.0, -10.1], [24.9, -10.4]].forEach(([lx, lz]) => { const wp = toWorld(lx, lz); createTrashBinAt(wp.x, walkY, wp.z); });
+  [-4.7, 8.8].forEach((lx) => placePlanter(toWorld, yaw, walkY, lx, -11.3, 2.2));
   {
     const stand = createProduceStand();
     stand.position.set(-26.0, 0.16, -10.9);
@@ -562,7 +579,8 @@ export function buildGeneralStore() {
     hardColliders.push({ x: sp.x, z: sp.z, r: 1.1 });
   }
   // losse winkelwagentjes op het parkeerterrein (omrijdbaar)
-  [[-13.0, 6.0, 0.4], [6.2, 15.5, 2.2], [22.4, 4.0, -1.0]].forEach(([lx, lz, rot]) => {
+  // (in de rijpaden links en rechts van de inrit en op de achterste rijbaan)
+  [[PAIRS[0] - PARK_AISLE_ONE / 2 + 0.8, 6.0, 0.4], [(lot.drivewayLX ?? 0) + 8.0, Z1 + ISLAND_R + 2.8, 2.2], [PAIRS[2] + BLOCK_W + PARK_AISLE_ONE / 2 + 0.8, 4.0, -1.0]].forEach(([lx, lz, rot]) => {
     const wp = toWorld(lx, lz);
     const cart = createShoppingCart();
     cart.position.set(wp.x, surfaceY, wp.z);
@@ -576,23 +594,26 @@ export function buildGeneralStore() {
   {
     const pylon = new THREE.Group();
     texturedBlock(pylon, 'stone', STONE, 4.6, 1.2, 1.6, 0, 0, 0, ['front', 'back', 'left', 'right']);
-    texturedBlock(pylon, 'brick', BRICK, 4.0, 8.4, 1.1, 0, 1.2, 0, ['front', 'back', 'left', 'right']);
-    box(pylon, 4.5, 0.5, 1.6, mallStoneMat, 0, 9.85, 0);
-    const tex = logoSignTexture('mall', { lines: ['PINEWOOD', 'MALL'], worldW: 3.4, worldH: 1.8, bg: '#8a6a3a', fg: '#f6e6c4', plate: '#f7ead9' });
+    texturedBlock(pylon, 'brick', BRICK, 4.0, 9.2, 1.1, 0, 1.2, 0, ['front', 'back', 'left', 'right']);
+    box(pylon, 4.5, 0.5, 1.6, mallStoneMat, 0, 10.65, 0);
+    // drie regels: logo, PINEWOOD, MALL (de naam over de volle breedte, groot genoeg om vanaf de weg te lezen)
+    const tex = logoSignTexture('mall', { lines: ['PINEWOOD', 'MALL'], worldW: 3.6, worldH: 3.4, bg: '#8a6a3a', fg: '#f6e6c4', plate: '#f7ead9', stack: true });
     [1, -1].forEach((side) => {
-      box(pylon, 3.6, 2.0, 0.08, bronzeMat, 0, 8.3, side * 0.57);
-      const t = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.8), new THREE.MeshBasicMaterial({ map: tex, ...SIGN_MAT_OPTS }));
-      t.position.set(0, 8.3, side * 0.62);
+      box(pylon, 3.8, 3.6, 0.08, bronzeMat, 0, 8.5, side * 0.57);
+      const t = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.4), new THREE.MeshBasicMaterial({ map: tex, ...SIGN_MAT_OPTS }));
+      t.position.set(0, 8.5, side * 0.62);
       if (side < 0) t.rotation.y = Math.PI;
       pylon.add(t);
       [['MARKET', '#2d6a40'], ['BAKERY · DINER', '#7b2d26'], ['OUTFITTERS', '#2f5e3f']].forEach(([label, bg], i) => {
         const t2 = mallTextPlane(label, bg, '#ffffff', 3.4, 0.62);
-        t2.position.set(0, 6.6 - i * 0.8, side * 0.57);
+        t2.position.set(0, 6.15 - i * 0.8, side * 0.57);
         if (side < 0) t2.rotation.y = Math.PI;
         pylon.add(t2);
       });
     });
-    const wp = toWorld(-1.4, 23.8);
+    // op het gras links naast de inrit, ruim voor de haag; links ervan staat in de winter de sneeuwpop (lx -5, lz 25,5,
+    // seasons/christmas.js)
+    const wp = toWorld((lot.drivewayLX ?? 0) - 4.4 - 3.35, PZ1 + 3.4);
     pylon.position.set(wp.x, getTerrainHeight(wp.x, wp.z) - 0.1, wp.z);
     pylon.rotation.y = yaw;
     scene.add(pylon);
