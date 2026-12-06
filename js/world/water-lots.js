@@ -199,10 +199,11 @@ export const ruralLots = [
     dist: 30.0,
     type: 'motel',
     name: 'NORTH BEACH MOTEL',
-    drivewayStopShort: 7.0, // net over de voorrand van het asfalt (rijbaan achter de vakken tot lz 7,6)
+    drivewayStopShort: 19.0, // alleen de monding: het motel legt zelf recht asfalt tot lz 20,5 (attractions.js MOTEL)
+    drivewayLX: 11.7, // rechts naast de vakken, tussen het grasveld en het kantoor
     yawOff: 0,
     flatElevOffset: -0.05,
-    flatBox: { minLX: -16, maxLX: 18, minLZ: -16, maxLZ: 20, blend: 12 }
+    flatBox: { minLX: -17, maxLX: 24, minLZ: -17, maxLZ: 20, blend: 12 }
   },
 
   // Zagerij langs het Timber Trail

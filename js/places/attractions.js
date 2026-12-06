@@ -224,225 +224,453 @@ function motelSignTexture(lines, bg = '#1d2733', border = '#f4c430', w = 512, h 
   return tex;
 }
 
+// North Beach Motel (gekozen MA, indeling M1): een L van kamers met een galerij, twee rijen parkeervakken aan een
+// rijbaan van 7,3 m waar de inrit op uitkomt. Rechts één lijn van achter naar voren: wasserij (vast aan de achterste
+// rij), zwembad en kantoor; een open pad loopt van de galerij erlangs tot het kantoor, zodat er één looproute is. Voorin
+// beplanting en het bord (logo L2) dwars op de weg. Lot-lokaal: +lz naar de weg.
+const MOTEL = {
+  BAY_Z0: -7.8,          // voorkant van de vakken (aan de galerij)
+  BAYS_X0: -7.3,
+  NBAYS: 6,
+  DRIVE_W: 6.8,          // inrit (publiek)
+  ROOM_H: 3.2,           // kamers op woonhuismaat (verdieping 3,0-3,2)
+  WALK: 2.2,             // galerij
+  BACK: { x0: -9.5, x1: 16.9, z0: -16, z1: -10, rooms: 8 },  // achterste rij (deuren naar +z)
+  LAUNDRY: { x0: 16.9, x1: 23.6, z0: -16, z1: -7.8 },         // rechts achter, kop van de lijn wasserij-zwembad-kantoor
+  WING: { x0: -15.5, x1: -9.5, z0: -16, z1: 8.7, rooms: 5 },  // vleugel links (deuren naar +x, vanaf z -7,8)
+  COLONNADE: { x0: 15.1, x1: 16.9, z0: -7.8, z1: 8.0 },       // open pad van de galerij langs het zwembad naar het kantoor
+  POOL: { x0: 16.9, x1: 23.6, z0: -7.8, z1: 8.0 },
+  OFFICE: { x0: 16.9, x1: 23.6, z0: 8.0, z1: 14.4, h: 4.0 },  // vooraan, op één lijn met zwembad en wasserij
+  SIGN: { x: 4.6, z: 19.2 }
+};
+MOTEL.BAY_Z1 = MOTEL.BAY_Z0 + PARK_BAY_D;
+MOTEL.AISLE_Z1 = MOTEL.BAY_Z1 + PARK_AISLE;
+MOTEL.BAYS_X1 = MOTEL.BAYS_X0 + MOTEL.NBAYS * PARK_BAY_W;
+MOTEL.DRIVE_X1 = MOTEL.BAYS_X1 + MOTEL.DRIVE_W;
+MOTEL.FRONT_Z1 = MOTEL.AISLE_Z1 + PARK_BAY_D; // voorkant van de voorste rij vakken
+MOTEL.DRIVE_Z1 = 20.5; // eigen asfalt van de inrit tot hier (de monding ligt in water-lots)
+export const MOTEL_LAYOUT = MOTEL; // ook voor de raceauto (vehicles.js) en de inrit (water-lots.js)
+
 function buildMotel(lot) {
   const { g, collide, toWorld } = lotFrame(lot);
-  // Klassiek motelpalet: crèmewit, steenrood en mintgroene deuren
+  const Y0 = lot.roadY - 0.16; // hoogte van g in de wereld
+  const M = MOTEL;
   const wallMat = makeToonMat(0xf6f1e7);
   const trimMat = makeToonMat(0xb8412f);
   const doorMint = makeToonMat(0x7fc8b8);
-  const doorMats = [doorMint, doorMint, doorMint];
   const asphalt = makeToonMat(0x4a474c);
   const lineMat = makeToonMat(0xf2ede4);
   const roofMat = registerSeasonalMat(0x3f444c, 0xf2f6fb);
-
-  // Parkeerterrein voor de kamers: vakken lz -4,3..0,3 (neus naar de kamers), daarachter precies één rijbaan
-  // (PARK_AISLE) tot de voorrand van het asfalt; de oprit (water-lots, drivewayStopShort) komt daar op uit
-  const BAY_REAR = -2.0 + PARK_BAY_D / 2;
-  const PAD_FRONT = BAY_REAR + PARK_AISLE;
-  const PAD_BACK = -6.5;
-  const pad = tagMap(new THREE.Mesh(new THREE.BoxGeometry(32, 0.3, PAD_FRONT - PAD_BACK), asphalt), 'paved');
-  pad.position.set(1.0, 0.0, (PAD_FRONT + PAD_BACK) / 2);
-  g.add(pad);
-
-  // L-vormig gebouw: lange rij kamers achteraan en een korte vleugel links, kantoor rechts
+  const walkMat = makeToonMat(0xd8d2c4);
+  const acMat = makeToonMat(0xc8cdd2);
+  const lampGlow = new THREE.MeshBasicMaterial({ color: 0xffe08a });
   const building = tagMap(new THREE.Group(), 'shop');
   g.add(building);
-  const roomRow = (x0, z0, len, alongX, firstNo) => {
-    const depth = 6.0;
-    const h = 3.3;
-    const cx = alongX ? x0 + len / 2 : x0 - depth / 2;
-    const cz = alongX ? z0 - depth / 2 : z0 + len / 2;
-    const w = alongX ? len : depth;
-    const d = alongX ? depth : len;
-    const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), wallMat, 0.05);
-    body.position.set(cx, h / 2 + 0.15, cz);
-    building.add(body);
-    const roof = createOutlinedMesh(new THREE.BoxGeometry(w + 0.6, 0.35, d + 0.6), roofMat, 0.04);
-    roof.position.set(cx, h + 0.32, cz);
-    building.add(roof);
-    // Overdekte galerij langs de kamerdeuren
-    const canopy = createOutlinedMesh(new THREE.BoxGeometry(alongX ? len : 2.2, 0.2, alongX ? 2.2 : len), trimMat, 0.03, false);
-    canopy.position.set(alongX ? cx : x0 + 1.1, h + 0.05, alongX ? z0 + 1.1 : cz);
-    building.add(canopy);
-    const walk = createOutlinedMesh(new THREE.BoxGeometry(alongX ? len : 2.2, 0.2, alongX ? 2.2 : len), makeToonMat(0xd8d2c4), 0.02, false, true);
-    walk.position.set(alongX ? cx : x0 + 1.1, 0.2, alongX ? z0 + 1.1 : cz);
-    building.add(walk);
-    const rooms = Math.floor(len / 3.4);
-    for (let k = 0; k < rooms; k++) {
-      const t = (k + 0.5) * (len / rooms);
-      const px = alongX ? x0 + t : x0;
-      const pz = alongX ? z0 : z0 + t;
-      const door = createOutlinedMesh(new THREE.BoxGeometry(alongX ? 0.95 : 0.08, 2.1, alongX ? 0.08 : 0.95), doorMats[k % 3], 0.015, false);
-      door.position.set(px - (alongX ? 0.8 : -0.04), 1.2, pz + (alongX ? 0.04 : 0.8));
-      building.add(door);
-      // raam op woonhuismaat (1,3 m hoog, onderkant ~0,9 m boven de galerij)
-      const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.3), warmWindowMat));
-      win.position.set(px + (alongX ? 0.68 : 0.05), 1.85, pz + (alongX ? 0.05 : -0.68));
-      if (!alongX) win.rotation.y = Math.PI / 2;
-      building.add(win);
-      houseWindows.push({ mesh: win, timer: Math.random() * 10 });
-      // Posten van de galerij
-      const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.14, h - 0.1, 0.14), trimMat), 0.02);
-      post.position.set(alongX ? x0 + (k + 1) * (len / rooms) - 0.1 : x0 + 2.1, h / 2 + 0.1, alongX ? z0 + 2.1 : z0 + (k + 1) * (len / rooms) - 0.1);
-      building.add(post);
+
+  // ---------- verharding: vakken, rijbaan (7,3 m) en het begin van de inrit ----------
+  const pave = (x0, z0, x1, z1) => {
+    const m = tagMap(new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.3, z1 - z0), asphalt), 'paved');
+    m.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    m.receiveShadow = true;
+    g.add(m);
+  };
+  pave(M.BAYS_X0, M.BAY_Z0, M.BAYS_X1, M.BAY_Z1);
+  pave(M.BAYS_X0, M.BAY_Z1, M.DRIVE_X1, M.AISLE_Z1);
+  // de inrit loopt recht door tot vlak bij de weg (de oprit van water-lots maakt alleen de monding, zie drivewayStopShort)
+  pave(M.BAYS_X1, M.AISLE_Z1 - 0.05, M.DRIVE_X1, M.DRIVE_Z1);
+  pave(M.BAYS_X0, M.AISLE_Z1, M.BAYS_X1, M.FRONT_Z1); // voorste rij vakken (neus naar de weg)
+  // stoeprand langs de beplanting voor de voorste rij
+  const kerb = createOutlinedMesh(new THREE.BoxGeometry(M.BAYS_X1 - M.BAYS_X0, 0.2, 0.25), walkMat, 0.015, false);
+  kerb.position.set((M.BAYS_X0 + M.BAYS_X1) / 2, 0.15, M.FRONT_Z1 + 0.12);
+  g.add(kerb);
+  // belijning en stootranden: neus naar de kamerdeur
+  const bayCZ = (M.BAY_Z0 + M.BAY_Z1) / 2;
+  const frontCZ = (M.AISLE_Z1 + M.FRONT_Z1) / 2;
+  const wheelStopMat = makeToonMat(0xcfc8be);
+  [[bayCZ, M.BAY_Z0 + 0.35], [frontCZ, M.FRONT_Z1 - 0.35]].forEach(([cz, stopZ]) => {
+    for (let k = 0; k <= M.NBAYS; k++) {
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(0.15, PARK_BAY_D), lineMat);
+      line.rotation.x = -Math.PI / 2;
+      line.position.set(M.BAYS_X0 + k * PARK_BAY_W, 0.16, cz);
+      g.add(line);
     }
-    for (let k = 0; k <= Math.round(len / 3); k++) {
-      const pc = toWorld(alongX ? x0 + k * 3 : x0 - depth / 2, alongX ? z0 - depth / 2 : z0 + k * 3);
-      hardColliders.push({ x: pc.x, z: pc.z, r: 3.1 });
+    for (let k = 0; k < M.NBAYS; k++) {
+      const stop = createOutlinedMesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), wheelStopMat, 0.015, false);
+      stop.position.set(M.BAYS_X0 + (k + 0.5) * PARK_BAY_W, 0.2, stopZ);
+      g.add(stop);
+      markBay(stop, cz);
+    }
+  });
+
+  // ---------- kamers: blok met plat dak, galerij op rode palen, per kamer deur, lampje en raam met airco ----------
+  const legMat = makeToonMat(0x5a5f66);
+  // gevel met n kamers langs u (0..len), voorkant naar lokaal +z; place(u, v) = lot-lokaal punt
+  const roomFacade = (len, n, uStart, place, rotY, startNo) => {
+    const f = new THREE.Group();
+    f.rotation.y = rotY;
+    const p0 = place(0, 0);
+    f.position.set(p0.lx, 0, p0.lz);
+    building.add(f);
+    const w = (len - uStart) / n;
+    for (let k = 0; k < n; k++) {
+      const u0 = uStart + k * w;
+      const ud = u0 + w * 0.28, uw = u0 + w * 0.68;
+      const door = createOutlinedMesh(new THREE.BoxGeometry(0.95, 2.1, 0.08), doorMint, 0.015, false);
+      door.position.set(ud, 0.3 + 1.05, 0.04);
+      const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.3), warmWindowMat));
+      win.position.set(uw, 0.3 + 0.95 + 0.65, 0.05);
+      houseWindows.push({ mesh: win, timer: Math.random() * 10 });
+      const ac = createOutlinedMesh(new THREE.BoxGeometry(0.85, 0.42, 0.34), acMat, 0.012, false);
+      ac.position.set(uw, 0.3 + 0.5, 0.17);
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.22, 0.02), legMat);
+      grille.position.set(uw, 0.3 + 0.5, 0.35);
+      const lamp = createOutlinedMesh(new THREE.BoxGeometry(0.18, 0.26, 0.14), lampGlow, 0.012, false);
+      lamp.position.set(ud + 0.78, 0.3 + 2.25, 0.08);
+      f.add(door, win, ac, grille, lamp);
+    }
+    // palen van de galerij (op de grens tussen de kamers en aan het eind)
+    for (let k = 0; k <= n; k++) {
+      const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.16, M.ROOM_H, 0.16), trimMat), 0.02);
+      post.position.set(Math.min(len - 0.1, Math.max(0.1, uStart + k * w)), 0.3 + M.ROOM_H / 2, M.WALK - 0.12);
+      f.add(post);
+    }
+    return f;
+  };
+  // blok: romp met plat dak, en langs de galerijkant (vanaf 'from') een dak over de galerij met een rode boeirand
+  // en de galerijvloer; dy tilt het dak een fractie op waar twee daken elkaar raken (geen flikkeren)
+  const block = (x0, z0, x1, z1, walkSide, from = null, dy = 0) => {
+    const body = createOutlinedMesh(new THREE.BoxGeometry(x1 - x0, M.ROOM_H, z1 - z0), wallMat, 0.05);
+    body.position.set((x0 + x1) / 2, 0.3 + M.ROOM_H / 2, (z0 + z1) / 2);
+    building.add(body);
+    const top = 0.3 + M.ROOM_H + 0.15 + dy;
+    const roofBox = (rx0, rz0, rx1, rz1) => {
+      const roof = createOutlinedMesh(new THREE.BoxGeometry(rx1 - rx0, 0.3, rz1 - rz0), roofMat, 0.04);
+      roof.position.set((rx0 + rx1) / 2, top, (rz0 + rz1) / 2);
+      building.add(roof);
+    };
+    let e0, e1; // galerijstrook
+    if (walkSide === '+z') {
+      const f0 = from ?? x0;
+      roofBox(x0 - 0.25, z0 - 0.25, x1 + 0.25, z1 + M.WALK + 0.25);
+      e0 = [f0, z1]; e1 = [x1, z1 + M.WALK];
+    } else {
+      const f0 = from ?? z0;
+      roofBox(x0 - 0.25, z0 - 0.25, x1, z1 + 0.25);
+      roofBox(x1 - 0.01, f0, x1 + M.WALK + 0.25, z1 + 0.25);
+      e0 = [x1, f0]; e1 = [x1 + M.WALK, z1];
+    }
+    const fascia = createOutlinedMesh(new THREE.BoxGeometry(walkSide === '+z' ? e1[0] - e0[0] + 0.5 : 0.14, 0.45, walkSide === '+z' ? 0.14 : e1[1] - e0[1] + 0.25), trimMat, 0.03, false);
+    if (walkSide === '+z') fascia.position.set((e0[0] + e1[0]) / 2, top - 0.03, e1[1] + 0.28);
+    else fascia.position.set(e1[0] + 0.28, top - 0.03, (e0[1] + e1[1]) / 2 + 0.12);
+    building.add(fascia);
+    const walk = createOutlinedMesh(new THREE.BoxGeometry(e1[0] - e0[0], 0.3, e1[1] - e0[1]), walkMat, 0.02, false, true);
+    walk.position.set((e0[0] + e1[0]) / 2, 0.15, (e0[1] + e1[1]) / 2);
+    building.add(walk);
+    // botsranden langs de romp
+    const along = walkSide === '+z' ? x1 - x0 : z1 - z0;
+    const r = Math.min(x1 - x0, z1 - z0) / 2 + 0.1;
+    const nC = Math.max(1, Math.round(along / (r * 1.2)));
+    for (let k = 0; k <= nC; k++) {
+      const t = k / nC;
+      if (walkSide === '+z') collide(x0 + r + t * (along - 2 * r), (z0 + z1) / 2, r);
+      else collide((x0 + x1) / 2, z0 + r + t * (along - 2 * r), r);
     }
   };
-  roomRow(-14, -6.5, 22, true, 1);       // rij achteraan: kamers 1-6
-  roomRow(-8.0, -6.5, 10.5, false, 7);   // vleugel links: kamers 7-9
+  const B = M.BACK, Wg = M.WING, L = M.LAUNDRY, CO = M.COLONNADE;
+  block(B.x0, B.z0, B.x1, B.z1, '+z');
+  block(Wg.x0, Wg.z0, Wg.x1, Wg.z1, '+x', B.z1 + M.WALK, 0.03); // galerij vanaf de hoek met de achterste galerij
+  // achterste rij: u langs +x vanaf x0, galerij naar +z
+  roomFacade(B.x1 - B.x0, B.rooms, 0, (u, v) => ({ lx: B.x0 + u, lz: B.z1 + v }), 0, 0);
+  // vleugel: u loopt van de voorkant (z1) naar achteren; lokaal +z wordt +x; de eerste 2,2 m (de hoek met de
+  // achterste galerij) blijft vrij voor de automaten
+  roomFacade(Wg.z1 - (B.z1 + M.WALK), Wg.rooms, 0, (u, v) => ({ lx: Wg.x1 + v, lz: Wg.z1 - u }), Math.PI / 2, B.rooms);
+  // wasserij rechts achter (vast aan de achterste rij): lichtblauwe kopgevel naar het zwembad met een raam en LAUNDRY
+  // op de dakrand, de deur aan het eind van de galerij
+  {
+    const LX = (L.x0 + L.x1) / 2, LZ = (L.z0 + L.z1) / 2, LW = L.x1 - L.x0, LD = L.z1 - L.z0;
+    const body = createOutlinedMesh(new THREE.BoxGeometry(LW, M.ROOM_H, LD), wallMat, 0.05);
+    body.position.set(LX, 0.3 + M.ROOM_H / 2, LZ);
+    building.add(body);
+    const plinth = createOutlinedMesh(new THREE.BoxGeometry(LW + 0.1, 0.3, LD + 0.1), walkMat, 0.02, false);
+    plinth.position.set(LX, 0.15, LZ);
+    building.add(plinth);
+    const top = 0.3 + M.ROOM_H + 0.15;
+    const roof = createOutlinedMesh(new THREE.BoxGeometry(LW + 0.5, 0.3, LD + 0.5), roofMat, 0.04);
+    roof.position.set(LX + 0.25, top + 0.02, LZ);
+    building.add(roof);
+    const fascia = createOutlinedMesh(new THREE.BoxGeometry(LW + 0.5, 0.45, 0.14), trimMat, 0.03, false);
+    fascia.position.set(LX + 0.25, top - 0.01, L.z1 + 0.32);
+    building.add(fascia);
+    const front = createOutlinedMesh(new THREE.BoxGeometry(LW - 0.2, M.ROOM_H - 0.1, 0.06), makeToonMat(0xbfdbe6), 0.015, false);
+    front.position.set(LX, 0.3 + M.ROOM_H / 2, L.z1 + 0.03);
+    building.add(front);
+    const lwin = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.4), warmWindowMat));
+    lwin.position.set(LX, 0.3 + 1.6, L.z1 + 0.08);
+    building.add(lwin);
+    houseWindows.push({ mesh: lwin, timer: Math.random() * 10 });
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.64), new THREE.MeshBasicMaterial({ map: motelSignTexture([['LAUNDRY', '#3a6ea5', 92, 64]], '#f6f1e7', '#f6f1e7', 640, 128), ...SIGN_MAT_OPTS }));
+    board.position.set(LX, top + 0.5, L.z1 + 0.2); // staat op de dakrand
+    building.add(board);
+    // deur in de zijgevel, aan het eind van de galerij langs de kamers
+    const dd = createOutlinedMesh(new THREE.BoxGeometry(0.08, 2.3, 1.5), makeToonMat(0x5a6f7a), 0.015, false);
+    dd.position.set(L.x0 - 0.04, 0.3 + 1.15, B.z1 + M.WALK / 2);
+    const dg = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.8), warmWindowMat));
+    dg.position.set(L.x0 - 0.09, 0.3 + 1.2, B.z1 + M.WALK / 2);
+    dg.rotation.y = -Math.PI / 2;
+    const vent = createOutlinedMesh(new THREE.BoxGeometry(0.1, 0.45, 0.7), acMat, 0.012, false);
+    vent.position.set(L.x0 - 0.05, 0.3 + 2.75, B.z1 + M.WALK / 2);
+    building.add(dd, dg, vent);
+    collide(LX - 1.7, LZ, 3.4);
+    collide(LX + 1.7, LZ, 3.4);
+  }
+  // pad van de galerij langs het zwembad naar het kantoor (open, zonder dak)
+  {
+    const len = CO.z1 - CO.z0, w = CO.x1 - CO.x0;
+    const floor = createOutlinedMesh(new THREE.BoxGeometry(w, 0.3, len), walkMat, 0.02, false, true);
+    floor.position.set((CO.x0 + CO.x1) / 2, 0.15, (CO.z0 + CO.z1) / 2);
+    building.add(floor);
+  }
+  // plantvak tussen de vakken en de galerij (bij de inrit): rand, gras en lage struiken (de wasserij blijft zichtbaar)
+  {
+    const x0 = M.BAYS_X1, x1 = CO.x0, z0 = M.BAY_Z0, z1 = M.BAY_Z1;
+    const bed = createOutlinedMesh(new THREE.BoxGeometry(x1 - x0, 0.35, z1 - z0), makeToonMat(0x8fbb55), 0.02, false);
+    bed.position.set((x0 + x1) / 2, 0.17, (z0 + z1) / 2);
+    g.add(bed);
+    [[x0 + 1.2, z1 - 1.1], [(x0 + x1) / 2, (z0 + z1) / 2], [x1 - 1.1, z1 - 1.1]].forEach(([lx, lz]) => {
+      const sh = createShrubFast(0.6);
+      const w = toWorld(lx, lz);
+      sh.position.set(w.x, Y0 + 0.35, w.z);
+      scene.add(sh);
+      registerDestructible(sh, w.x, Y0 + 0.35, w.z, 0.6, 'shrub', 3, 'Shrub');
+      markLastPlanted(); // hoort bij het motel (niet opruimen)
+    });
+  }
   declareScale(building, { kind: 'home', door: 2.1, doorW: 0.95, window: 1.3 }); // kamers op woonhuismaat
 
-  // Kantoor met glazen pui en bord
-  {
-    const office = createOutlinedMesh(new THREE.BoxGeometry(6.5, 4.2, 6.5), wallMat, 0.05);
-    office.position.set(11.5, 2.25, -9.5);
-    building.add(office);
-    const oRoof = createOutlinedMesh(new THREE.BoxGeometry(7.3, 0.4, 7.3), trimMat, 0.04);
-    oRoof.position.set(11.5, 4.5, -9.5);
-    building.add(oRoof);
-    const glass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.4), warmWindowMat));
-    glass.position.set(11.5, 1.7, -6.22);
-    building.add(glass);
-    houseWindows.push({ mesh: glass, timer: Math.random() * 10 });
-    const boardBack = createOutlinedMesh(new THREE.BoxGeometry(4.4, 0.95, 0.14), makeToonMat(0xfdf8ee), 0.02, false);
-    boardBack.position.set(11.5, 3.75, -6.18);
-    building.add(boardBack);
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.8), new THREE.MeshBasicMaterial({ map: motelSignTexture([['OFFICE', '#b8412f', 88, 66]], '#fdf8ee', '#b8412f', 640, 128), ...SIGN_MAT_OPTS }));
-    board.position.set(11.5, 3.75, -6.09);
-    building.add(board);
-    for (let k = 0; k < 7; k++) {
-      const stripe = createOutlinedMesh(new THREE.BoxGeometry(0.78, 0.1, 1.1), k % 2 ? makeToonMat(0xf6f1e7) : trimMat, 0.012, false);
-      stripe.position.set(9.15 + k * 0.78, 3.05, -5.7);
-      stripe.rotation.x = 0.3;
-      building.add(stripe);
-    }
-    [[9.1, 1.6, 0xdfe8ee, 'Ice machine'], [14.0, 1.9, 0xd62839, 'Vending machine']].forEach(([lx, hgt, col, name]) => {
-      const box = new THREE.Group();
-      const body = createOutlinedMesh(new THREE.BoxGeometry(1.0, hgt, 0.8), makeToonMat(col), 0.02, false);
-      body.position.y = hgt / 2;
-      box.add(body);
-      const w = toWorld(lx, -5.6);
-      const by = lot.roadY - 0.16 + 0.2;
-      box.position.set(w.x, by, w.z);
-      box.rotation.y = lot.yaw;
-      scene.add(box);
-      registerDestructible(box, w.x, by, w.z, 0.6, 'small', 6, name);
-    });
-    [[11.5, -9.5]].forEach(([lx, lz]) => {
-      const p = toWorld(lx, lz);
-      hardColliders.push({ x: p.x, z: p.z, r: 4.4 });
-    });
-  }
+  // ijs- en frisdrankautomaat in de hoek van de galerijen (los, omver te duwen)
+  [[Wg.x1 + 0.6, B.z1 + 0.55, 0xdfe8ee, 1.6, 'Ice machine'], [Wg.x1 + 1.65, B.z1 + 0.55, 0xd62839, 1.9, 'Vending machine']].forEach(([lx, lz, col, hgt, name]) => {
+    const box = new THREE.Group();
+    const body = createOutlinedMesh(new THREE.BoxGeometry(0.95, hgt, 0.8), makeToonMat(col), 0.02, false);
+    body.position.y = hgt / 2;
+    box.add(body);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.6, hgt * 0.45, 0.04), name === 'Ice machine' ? makeToonMat(0x3a6ea5) : warmWindowMat);
+    panel.position.set(0, hgt * 0.6, 0.41);
+    box.add(panel);
+    const w = toWorld(lx, lz);
+    box.position.set(w.x, Y0 + 0.3, w.z);
+    box.rotation.y = lot.yaw;
+    scene.add(box);
+    registerDestructible(box, w.x, Y0 + 0.3, w.z, 0.55, 'small', 6, name);
+  });
 
-  // Belijning van de parkeervakken voor de kamers
-  for (let k = 0; k <= 5; k++) {
-    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.15, PARK_BAY_D), lineMat); // standaardmaat
-    line.rotation.x = -Math.PI / 2;
-    line.position.set(-5.0 + k * PARK_BAY_W, 0.16, -2.0);
-    g.add(line);
-  }
-  // Stootranden achter in de vijf vakken (aan de kant van de kamers; je parkeert met de neus naar de deur)
-  const wheelStopMat = makeToonMat(0xcfc8be);
-  for (let k = 0; k < 5; k++) {
-    const stop = createOutlinedMesh(new THREE.BoxGeometry(1.55, 0.1, 0.22), wheelStopMat, 0.015, false);
-    stop.position.set(-5.0 + (k + 0.5) * PARK_BAY_W, 0.2, -2.0 - (PARK_BAY_D * 0.5 - 0.35));
-    g.add(stop);
-    markBay(stop, -2.0);
-  }
-
-  // Klein omheind zwembad rechts naast de vakken (niet erachter: de rijbaan achter vak 5 blijft vrij), op het asfalt
+  // ---------- zwembad: dek, water met rand, hek rondom, ligbedden en parasols ----------
   {
-    const PW = 8.0, PD = 6.5, PX = 12.5, PZ = 4.25; // deck x 8,5..16,5, z 1,0..7,5
-    const deck = createOutlinedMesh(new THREE.BoxGeometry(PW, 0.2, PD), makeToonMat(0xe2d2b4), 0.02, false, true);
-    deck.position.set(PX, 0.2, PZ);
+    const P = M.POOL;
+    const PX = (P.x0 + P.x1) / 2, PZ = (P.z0 + P.z1) / 2, PW = P.x1 - P.x0, PD = P.z1 - P.z0;
+    const deck = createOutlinedMesh(new THREE.BoxGeometry(PW, 0.3, PD), makeToonMat(0xe2d2b4), 0.02, false, true);
+    deck.position.set(PX, 0.15, PZ);
     g.add(deck);
-    const water = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.06, 3.6), new THREE.MeshBasicMaterial({ color: 0x5fd0e6 }));
-    water.position.set(PX, 0.32, PZ);
+    const WX = P.x0 + 2.4; // midden van het water (langs de galerij, ligbedden aan de buitenkant)
+    const rim = createOutlinedMesh(new THREE.BoxGeometry(3.6, 0.12, 10.6), makeToonMat(0xf3ede2), 0.015, false);
+    rim.position.set(WX, 0.33, PZ - 0.4);
+    g.add(rim);
+    const water = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.06, 10.0), new THREE.MeshBasicMaterial({ color: 0x5fd0e6 }));
+    water.position.set(WX, 0.37, PZ - 0.4);
     g.add(water);
-    const fenceMat = makeToonMat(0xf6f2ea);
-    const x0 = PX - PW / 2, x1 = PX + PW / 2, z0 = PZ - PD / 2, z1 = PZ + PD / 2;
-    [[PX, z0, PW, 0.08], [PX, z1, PW, 0.08], [x0, PZ, 0.08, PD], [x1, PZ, 0.08, PD]].forEach(([fx, fz, fw, fd]) => {
-      const rail = addOutline(new THREE.Mesh(new THREE.BoxGeometry(fw, 0.08, fd), fenceMat), 0.019);
-      rail.position.set(fx, 1.1, fz);
+    [-0.35, 0.35].forEach((dx) => {
+      const rail = addOutline(new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.035, 5, 10, Math.PI), makeToonMat(0xd9dde1)), 0.012);
+      rail.position.set(WX + dx, 0.62, PZ - 0.4 + 5.0);
       g.add(rail);
     });
-    for (let a = 0; a < 14; a++) {
-      const t = a / 14;
-      const per = [[x0 + t * PW, z0], [x0 + t * PW, z1], [x0, z0 + t * PD], [x1, z0 + t * PD]];
-      per.forEach(([px, pz]) => {
-        const post = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.08), fenceMat), 0.014);
-        post.position.set(px, 0.6, pz);
-        g.add(post);
+    // hek: palen en twee leuningen, met een poortje aan de galerij
+    const fenceMat = makeToonMat(0xf6f2ea);
+    const geos = [];
+    // geen hek tegen de wasserij en het kantoor: die gevels sluiten het zwembad al af
+    const sides = [[P.x0, P.z0, P.x0, -0.2], [P.x0, 1.2, P.x0, P.z1], [P.x1, P.z0, P.x1, P.z1]];
+    sides.forEach(([ax, az, bx, bz]) => {
+      const len = Math.hypot(bx - ax, bz - az);
+      const n = Math.round(len / 0.55);
+      for (let k = 0; k <= n; k++) {
+        const b = new THREE.BoxGeometry(0.07, 1.1, 0.07);
+        b.translate(ax + (bx - ax) * k / n, 0.3 + 0.55, az + (bz - az) * k / n);
+        geos.push(b);
+      }
+      [0.55, 1.35].forEach((y) => {
+        const r = new THREE.BoxGeometry(bx === ax ? 0.07 : len, 0.07, bx === ax ? len : 0.07);
+        r.translate((ax + bx) / 2, y, (az + bz) / 2);
+        geos.push(r);
       });
-    }
-    // twee botsrondjes over de lengte (één groot rondje stak tot in de rijbaan)
-    [PX - 0.7, PX + 0.7].forEach((cx) => {
-      const p = toWorld(cx, PZ);
-      hardColliders.push({ x: p.x, z: p.z, r: PD / 2 + 0.05 });
+    });
+    g.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(geos), fenceMat, 0.012, false));
+    // botsrondjes binnen het dek (het hek houdt je tegen; de rijbaan en de inrit blijven vrij)
+    for (let z = P.z0 + 2.6; z < P.z1 - 1; z += 2.9) collide(PX + 0.2, z, 2.9);
+    // ligbedden aan de voorkant, parasols ertussen (los)
+    const placeLoose = (obj, lx, lz, r, label, rot = 0) => {
+      const w = toWorld(lx, lz);
+      obj.position.set(w.x, Y0 + 0.3, w.z);
+      obj.rotation.y = lot.yaw + rot;
+      scene.add(obj);
+      registerDestructible(obj, w.x, Y0 + 0.3, w.z, r, 'small', 4, label);
+    };
+    const lounger = makeToonMat(0xf6f2ea);
+    [-5.8, -3.8, 3.4, 5.4].forEach((lz) => {
+      const l = new THREE.Group();
+      const bed = createOutlinedMesh(new THREE.BoxGeometry(0.7, 0.2, 1.9), lounger, 0.018, false);
+      bed.position.y = 0.3;
+      const back = createOutlinedMesh(new THREE.BoxGeometry(0.7, 0.6, 0.12), lounger, 0.015, false);
+      back.position.set(0, 0.55, 0.85);
+      back.rotation.x = -0.6;
+      l.add(bed, back);
+      placeLoose(l, P.x1 - 1.3, lz, 0.7, 'Sun lounger', Math.PI / 2);
+    });
+    [[P.x1 - 1.3, -1.4, 0xe85a4f], [P.x1 - 1.3, 7.0, 0x3a8fc9]].forEach(([lx, lz, col]) => {
+      const par = new THREE.Group();
+      const pole = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), whiteMat), 0.017);
+      pole.position.y = 1.2;
+      const umb = createOutlinedMesh(new THREE.ConeGeometry(1.4, 0.5, 8), makeToonMat(col), 0.025, false);
+      umb.position.y = 2.45;
+      par.add(pole, umb);
+      placeLoose(par, lx, lz, 0.5, 'Parasol');
     });
   }
 
-  // Neonzuil aan de weg: MOTEL + VACANCY (gloeit 's nachts)
+  // ---------- kantoor aan de inrit: etalage naar de weg, schuin dak, gestreepte luifel, OFFICE en het logo ----------
   {
-    // Dwars op de weg gedraaid, zodat het verkeer uit beide richtingen het bord ziet aankomen
+    const O = M.OFFICE;
+    const OX = (O.x0 + O.x1) / 2, OZ = (O.z0 + O.z1) / 2, OW = O.x1 - O.x0, OD = O.z1 - O.z0;
+    const office = createOutlinedMesh(new THREE.BoxGeometry(OW, O.h, OD), wallMat, 0.05);
+    office.position.set(OX, 0.15 + O.h / 2, OZ);
+    building.add(office);
+    const plinth = createOutlinedMesh(new THREE.BoxGeometry(OW + 0.2, 0.35, OD + 0.2), makeToonMat(0xa49a86), 0.02, false);
+    plinth.position.set(OX, 0.17, OZ);
+    building.add(plinth);
+    // schuin dak: laag aan de achterkant, hoog boven de etalage
+    const sh = new THREE.Shape([new THREE.Vector2(-OD / 2 - 0.5, 0), new THREE.Vector2(OD / 2 + 0.7, 0), new THREE.Vector2(OD / 2 + 0.7, 1.4), new THREE.Vector2(-OD / 2 - 0.5, 0.45)]);
+    const roofGeo = new THREE.ExtrudeGeometry(sh, { depth: OW + 0.8, bevelEnabled: false });
+    roofGeo.translate(0, 0, -(OW + 0.8) / 2);
+    const roof = createOutlinedMesh(roofGeo, trimMat, 0.04);
+    roof.rotation.y = -Math.PI / 2; // lokaal x (de doorsnede) langs lz
+    roof.position.set(OX, 0.15 + O.h, OZ);
+    building.add(roof);
+    const front = O.z1;
+    const glass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.3), warmWindowMat));
+    glass.position.set(OX - 0.9, 0.45 + 0.4 + 1.15, front + 0.03);
+    building.add(glass);
+    houseWindows.push({ mesh: glass, timer: Math.random() * 10 });
+    const door = createOutlinedMesh(new THREE.BoxGeometry(1.1, 2.35, 0.1), doorMint, 0.015, false);
+    door.position.set(OX + 2.1, 0.35 + 1.17, front + 0.04);
+    building.add(door);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.64), new THREE.MeshBasicMaterial({ map: motelSignTexture([['OFFICE', '#b8412f', 92, 64]], '#f6f1e7', '#f6f1e7', 640, 128), ...SIGN_MAT_OPTS }));
+    board.position.set(OX - 0.4, 3.62, front + 0.03);
+    building.add(board);
+    for (let k = 0; k < 7; k++) {
+      const stripe = createOutlinedMesh(new THREE.BoxGeometry(0.8, 0.08, 1.0), k % 2 ? wallMat : trimMat, 0.012, false);
+      stripe.position.set(OX - 2.8 + k * 0.8, 3.05, front + 0.45);
+      stripe.rotation.x = 0.32;
+      building.add(stripe);
+    }
+    // logo op de zijgevel naar de inrit
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: logoSignTexture('motel', { worldW: 2.6, worldH: 2.6 }), transparent: true, ...SIGN_MAT_OPTS }));
+    logo.rotation.y = -Math.PI / 2;
+    logo.position.set(O.x0 - 0.03, 2.4, OZ);
+    building.add(logo);
+    [O.x0 + 1.8, O.x1 - 1.8].forEach((x) => [O.z0 + 1.6, O.z1 - 1.6].forEach((z) => collide(x, z, 1.8)));
+    // stoep langs de zijgevel (vervolg van de galerij) en voor de deur, aansluitend op de inrit
+    const side = createOutlinedMesh(new THREE.BoxGeometry(O.x0 - M.COLONNADE.x0, 0.3, OD), walkMat, 0.02, false, true);
+    side.position.set((M.COLONNADE.x0 + O.x0) / 2, 0.15, OZ);
+    building.add(side);
+    const sw = createOutlinedMesh(new THREE.BoxGeometry(O.x1 - M.COLONNADE.x0, 0.3, 1.6), walkMat, 0.02, false, true);
+    sw.position.set((M.COLONNADE.x0 + O.x1) / 2, 0.15, O.z1 + 0.8);
+    building.add(sw);
+  }
+
+  // ---------- voorin: beplanting tussen de voorste vakken en de weg (bomen in groepjes, struiken langs de stoeprand) ----------
+  {
+    const plant = (make, lx, lz, r, kind, label) => {
+      const o = make();
+      const w = toWorld(lx, lz);
+      const y = getTerrainHeight(w.x, w.z);
+      o.position.set(w.x, y, w.z);
+      o.rotation.y = lx * 1.7;
+      scene.add(o);
+      registerDestructible(o, w.x, y, w.z, r, kind, kind === 'tree' ? 15 : 3, label);
+      markLastPlanted(); // hoort bij het motel (niet opruimen)
+    };
+    [[-12.4, 11.6, 1.0], [-9.0, 14.6, 0.85], [-2.6, 15.8, 0.95], [1.4, 13.0, 0.8]].forEach(([lx, lz, s]) => plant(() => createDeciduousTreeFast(s), lx, lz, 0.7, 'tree', 'Tree'));
+    [[-14.2, 16.4, 0.9], [7.2, 15.0, 0.85]].forEach(([lx, lz, s]) => plant(() => createPineFast(s), lx, lz, 0.7, 'tree', 'Tree'));
+    [-6.0, -3.2, 0.4, 3.6, 6.6, -12.8].forEach((lx, k) => plant(() => createShrubFast(0.55 + (k % 3) * 0.1), lx, M.FRONT_Z1 + 1.3, 0.6, 'shrub', 'Shrub'));
+  }
+
+  // ---------- bord aan de weg (logo L2), dwars op de weg zodat je het uit beide richtingen ziet ----------
+  {
     const pyl = new THREE.Group();
-    pyl.position.set(-12.5, 0, 15.5);
+    pyl.position.set(M.SIGN.x, 0, M.SIGN.z);
     pyl.rotation.y = Math.PI / 2;
     g.add(pyl);
-    const pole = createOutlinedMesh(new THREE.BoxGeometry(0.45, 7.5, 0.45), trimMat, 0.03);
-    pole.position.set(0, 3.75, 0);
+    const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.2, 0.24, 7.0, 10), makeToonMat(0x5a5f66), 0.03);
+    pole.position.y = 3.5;
     pyl.add(pole);
-    const tex = motelSignTexture([['MOTEL', '#c8321f', 150, 105], ['VACANCY', '#1f8a4c', 58, 202]], '#fdf8ee', '#b8412f');
+    // het paneel: de vorm van het logo (viewBox 4..196) op 6 x 6 m, met de voet op 6,6 m
+    const S = 6.0, cy = 6.6 + S / 2;
+    const svgToM = (u, v) => new THREE.Vector2(((u - 4) / 192 - 0.5) * S, (0.5 - (v - 4) / 192) * S);
+    const pts = [[10, 140], [190, 156], [172, 52], [18, 66]].map(([u, v]) => svgToM(u, v));
+    const backing = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.24, bevelEnabled: false });
+    backing.translate(0, 0, -0.12);
+    const panel = createOutlinedMesh(backing, makeToonMat(0x3a6ea5), 0.04);
+    panel.position.y = cy;
+    pyl.add(panel);
+    const tex = logoSignTexture('motel', { worldW: S, worldH: S });
     [1, -1].forEach((side) => {
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.1), new THREE.MeshBasicMaterial({ map: tex, ...SIGN_MAT_OPTS }));
-      face.position.set(0, 7.4, side * 0.2);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshBasicMaterial({ map: tex, transparent: true, ...SIGN_MAT_OPTS }));
+      face.position.set(0, cy, side * 0.14);
       if (side < 0) face.rotation.y = Math.PI;
       pyl.add(face);
     });
-    const frame = createOutlinedMesh(new THREE.BoxGeometry(4.5, 2.4, 0.3), trimMat, 0.03);
-    frame.position.set(0, 7.4, 0);
-    pyl.add(frame);
-    const glow = new THREE.PointLight(0xff5a5a, 0, 22, 1.6);
-    glow.position.set(0, 7.4, 1.0);
+    // VACANCY onder het paneel
+    const vac = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.52), new THREE.MeshBasicMaterial({ map: motelSignTexture([['VACANCY', '#5fd16a', 96, 64]], '#2a2a2e', '#2a2a2e', 640, 128), ...SIGN_MAT_OPTS }));
+    const vacBox = createOutlinedMesh(new THREE.BoxGeometry(2.8, 0.7, 0.2), makeToonMat(0x2a2a2e), 0.02);
+    vacBox.position.y = 5.6;
+    pyl.add(vacBox);
+    [1, -1].forEach((side) => {
+      const f = vac.clone();
+      f.position.set(0, 5.6, side * 0.11);
+      if (side < 0) f.rotation.y = Math.PI;
+      pyl.add(f);
+    });
+    const glow = new THREE.PointLight(0x7fb0ff, 0, 24, 1.6);
+    glow.position.set(0, cy, 1.2);
     pyl.add(glow);
-    nightLights.push({ light: glow, day: 0, night: 2.6 });
-    const p = toWorld(-12.5, 15.5);
-    hardColliders.push({ x: p.x, z: p.z, r: 0.6 });
+    nightLights.push({ light: glow, day: 0, night: 2.4 });
+    collide(M.SIGN.x, M.SIGN.z, 0.5);
   }
 
-  // Twee geparkeerde pickups bij de kamers
-  [[-3.7, -2.0, 0x3f78a8, 'Motel Pickup'], [4.1, -2.0, 0x8a5a3c, 'Brown Pickup']].forEach(([lx, lz, col, name]) => {
+  // Twee geparkeerde pickups (de raceauto staat in vak 3 van de achterste rij, zie vehicles.js)
+  [[0, bayCZ, Math.PI, 0x3f78a8, 'Motel Pickup'], [4, frontCZ, 0, 0x8a5a3c, 'Brown Pickup']].forEach(([bay, cz, rot, col, name]) => {
     const truck = buildPickupTruckMesh(col, name);
-    const p = toWorld(lx, lz);
+    const p = toWorld(M.BAYS_X0 + (bay + 0.5) * PARK_BAY_W, cz);
     truck.root.position.set(p.x, lot.roadY - 0.16 + 0.22, p.z);
-    truck.root.rotation.y = lot.yaw + Math.PI;
+    truck.root.rotation.y = lot.yaw + rot;
     scene.add(truck.root);
     parkedCars.push(truck);
   });
 
-  // Natuurlijk bos naast en achter het motel aan de landkant (aansluitend op het bos in het oosten): een bosvlak
-  // met open plekken dat naar het terrein toe luchtiger wordt; niet op de klif, het strand of het terrein
+  // Natuurlijk bos naast en achter het motel aan de landkant: niet op het terrein, de voorkant, de klif of het strand
   {
     const blocked = (x, z) => {
       if (lotBoxDist(lot, x, z, lot.flatBox) < edgeWobble(x, z, 2)) return true;
       const [lx, lz] = lotLocal(lot, x, z);
-      if (lz > 6 && Math.abs(lx) < 16) return true; // de voorkant en de oprit vrij
-      if (Math.hypot(lx + 12.5, lz - 15.5) < 5) return true; // het bord
+      if (lz > 4 && lx > -18 && lx < 26) return true; // de voorkant, de inrit en het bord vrij
       if (lz < -17) return true; // achter het motel ligt de klif naar zee
       return getTerrainHeight(x, z) < 1.4; // niet op het strand
     };
     const edgeDist = (x, z) => lotBoxDist(lot, x, z);
-    // westkant: een bosvlak met open plekken op het lege plateau; oostkant: de rand naar het bestaande bos opvullen
-    [[-34, -2, 42, 11, 0.6], [24, -4, 30, 13, 0.5]].forEach(([lx, lz, r, seed, coverage]) => {
+    [[-34, -2, 42, 11, 0.6], [30, -4, 30, 13, 0.5]].forEach(([lx, lz, r, seed, coverage]) => {
       const w = toWorld(lx, lz);
       plantForestPatch({ cx: w.x, cz: w.z, r, seed, coverage, coreGap: 3.0, edgeGap: 5.0, maxSlope: 0.42, blocked, edgeDist, edgeWidth: 9 });
     });
   }
 
-  // geen wegwijzer bij de ingang: het MOTEL-bord aan de weg zegt het al
+  // geen wegwijzer bij de ingang: het bord aan de weg zegt het al
 }
 
 // ---------------------------------------------------------

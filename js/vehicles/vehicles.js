@@ -100,8 +100,8 @@ if (dinerLot) {
     const c = Math.cos(motelLot.yaw);
     const s = Math.sin(motelLot.yaw);
     const racer = buildSportsCarMesh(0xd62839, 'Pine Racer GT', 7);
-    const rlx = 1.5; // middelste vak (vakken -5,0 .. 8,0 in stappen van 2,6 m)
-    const rlz = -2.0;
+    const rlx = -0.8; // vak 3 van de zes (vakken lx -7,3 .. 8,3, midden lz -5,5; attractions.js MOTEL)
+    const rlz = -5.5;
     racer.root.position.set(motelLot.x + rlx * c + rlz * s, motelLot.roadY + 0.07, motelLot.z - rlx * s + rlz * c);
     racer.root.rotation.y = motelLot.yaw + Math.PI; // neus naar de kamerdeur
     scene.add(racer.root);

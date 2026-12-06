@@ -65,6 +65,7 @@ import { freezeStatic } from './core/static.js';
 import { mergeStaticWorld } from './core/merge-static.js';
 import { ensureBaked as bakeMap } from './core/minimap.js';
 import { houseWindows, nightLampHalos, dinerNightLights } from './places/town.js';
+import { studioParam, runStudio } from './core/studio.js'; // index.html?studio=motel: één plek los bekijken
 
 // ---------- opstart (na het opbouwen van de wereld) ----------
 placeRoadSigns(); // wegwijzers op vaste afstand van de weg, vrij van hekken en gebouwen
@@ -82,7 +83,7 @@ initPoliceBumps();
 initControls();
 initCamera();
 // Samenvoegen kan uit voor audits die de losse onderdelen moeten zien (tools/audits/common.mjs)
-const MERGE = !globalThis.__PINEWOOD_NO_MERGE__;
+const MERGE = !globalThis.__PINEWOOD_NO_MERGE__ && !studioParam;
 // Vaste carrosseriedelen per voertuig samenvoegen (minder tekenopdrachten, zie vehicle-kit.js)
 if (MERGE) [...trafficVehicles.map((tv) => tv.veh), ...parkedCars, ...policePool.map((u) => u.veh), game.playerVeh].forEach(mergeVehicleBody);
 // Alles wat stilstaat vastzetten (prestaties, zie core/static.js). Bewegend: wat met markDynamic is gemarkeerd,
@@ -158,4 +159,6 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-animate();
+// Studio: geen gameloop, alleen de gekozen plek (core/studio.js)
+if (studioParam) runStudio(studioParam);
+else animate();

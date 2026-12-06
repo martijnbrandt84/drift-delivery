@@ -20,8 +20,15 @@ const lot = W.ruralLots.find((l) => l.tag === 'moose_lodge');
 const c = Math.cos(lot.yaw);
 const s = Math.sin(lot.yaw);
 const at = (lx, lz) => ({ x: lot.x + lx * c + lz * s, z: lot.z - lx * s + lz * c });
-// vier personenauto's van gelijk gewicht (dan hangt de test niet af van welke auto's toevallig vooraan in de lijst staan)
-const cars = V.parkedCars.filter((p) => !p.body.userData.schoolBus && !p.isDeliveryScooter && p.radius < 1.7 && (p.mass ?? 1) <= 1.0).slice(0, 4);
+// vier eigen, gelijke personenauto's (taxi's): de geparkeerde auto's zijn willekeurig gekozen soorten, en met een
+// andere soort vooraan gaf de test niet elke run hetzelfde (zie CLAUDE.md: een test zegt elke run hetzelfde)
+const SC = await mod('scene-setup');
+const cars = [0, 1, 2, 3].map(() => {
+  const car = V.buildYellowTaxiMesh();
+  SC.scene.add(car.root);
+  V.parkedCars.push(car);
+  return car;
+});
 const place = (car, lx, lz, yaw) => {
   const p = at(lx, lz);
   car.root.position.set(p.x, DS.getDriveHeightAndWaterState(p.x, p.z).height, p.z);

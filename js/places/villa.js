@@ -4,12 +4,13 @@ import { rotateLocal } from './mall.js';
 
 // Grote villa aan Moose Lake.
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import { getClosestNetworkRoad } from '../world/roads.js';
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
 import { hardColliders, registerDestructible, markLastPlanted } from '../physics/demolition.js';
 import { getTerrainHeight } from '../world/terrain.js';
-import { tagMap } from '../core/map-tags.js';
+import { tagMap } from '../core/map-tags.js';
 import { declareScale } from '../core/scale.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
@@ -37,7 +38,14 @@ export function addVillaWindows(g, xs, ys, z, rotY = 0) {
       });
       const holder = new THREE.Group();
       glass.position.z = 0.06;
-      holder.add(frame, glass, ...shutters);
+      // kopstuk (licht uitstekende lijst met een sluitsteen) en een vensterbank
+      const head = createOutlinedMesh(new THREE.BoxGeometry(1.75, 0.2, 0.2), villaTrimMat, 0.015, false);
+      head.position.set(0, 0.97, 0.06);
+      const key = createOutlinedMesh(new THREE.BoxGeometry(0.3, 0.32, 0.24), villaTrimMat, 0.012, false);
+      key.position.set(0, 0.95, 0.08);
+      const sill = createOutlinedMesh(new THREE.BoxGeometry(1.6, 0.1, 0.26), villaTrimMat, 0.012, false);
+      sill.position.set(0, -0.9, 0.1);
+      holder.add(frame, glass, ...shutters, head, key, sill);
       if (rotY === 0) holder.position.set(wx, wy, z);
       else holder.position.set(z * Math.sign(rotY), wy, wx);
       holder.rotation.y = rotY;
@@ -45,6 +53,26 @@ export function addVillaWindows(g, xs, ys, z, rotY = 0) {
       houseWindows.push({ mesh: glass, timer: Math.random() * 10 });
     });
   });
+}
+
+// Schilddak met nok: grondvlak w x d, nok over de lengte (w - d), hoogte h
+function ridgeHipRoof(w, d, h, mat) {
+  const hw = w / 2, hd = d / 2, rx = Math.max(0.01, hw - hd);
+  const v = [-hw, 0, hd, hw, 0, hd, hw, 0, -hd, -hw, 0, -hd, -rx, h, 0, rx, h, 0];
+  const idx = [0, 1, 5, 0, 5, 4, 2, 3, 4, 2, 4, 5, 1, 2, 5, 3, 0, 4];
+  const geo = new THREE.BufferGeometry();
+  const pos = [];
+  idx.forEach((i) => pos.push(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]));
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return createOutlinedMesh(geo, mat, 0.05);
+}
+// Zadeldakje (nok langs z): breedte w, diepte d, hoogte h
+function gableRoof(w, d, h, mat) {
+  const shape = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
+  geo.translate(0, 0, -d / 2);
+  return createOutlinedMesh(geo, mat, 0.025);
 }
 
 export function createVilla__build() {
@@ -62,7 +90,8 @@ export function createVilla__build() {
   const cornice = createOutlinedMesh(new THREE.BoxGeometry(mainW + 0.4, 0.35, mainD + 0.4), villaTrimMat, 0.035, false);
   cornice.position.y = mainH + 0.45;
   g.add(cornice);
-  const roof = hipRoof(mainW, mainD, 3.4, villaRoofMat);
+  // Schilddak met een nok over de lengte (een piramide liet de dakkapellen op de hoekvlakken staan)
+  const roof = ridgeHipRoof(mainW + 0.9, mainD + 0.9, 3.4, villaRoofMat);
   roof.position.y = mainH + 0.6;
   g.add(roof);
   addVillaWindows(g, [-4.6, -2.3, 2.3, 4.6], [2.3, 5.5], mainD * 0.5 + 0.02);
@@ -100,9 +129,69 @@ export function createVilla__build() {
   const door = createOutlinedMesh(new THREE.BoxGeometry(1.6, 2.6, 0.14), villaDoorMat, 0.03, false);
   door.position.set(0, 1.75, mainD * 0.5 + 0.06);
   g.add(door);
-  const balconyRail = createOutlinedMesh(new THREE.BoxGeometry(5.4, 0.5, 0.12), villaTrimMat, 0.02, false);
-  balconyRail.position.set(0, 4.6, mainD * 0.5 + 2.55);
-  g.add(balconyRail);
+  // Balkon op het portiek: balustrade rondom (voet, balusters, leuning) met hoekpijlertjes
+  {
+    const zf = mainD * 0.5;
+    const top = 4.33; // bovenkant van de portiekplaat
+    const geos = [];
+    const runs = [[-2.55, zf + 2.5, 2.55, zf + 2.5], [-2.55, zf + 0.15, -2.55, zf + 2.5], [2.55, zf + 0.15, 2.55, zf + 2.5]];
+    runs.forEach(([x0, z0, x1, z1]) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const n = Math.round(len / 0.24);
+      for (let k = 1; k < n; k++) {
+        const t = k / n;
+        const b = new THREE.CylinderGeometry(0.06, 0.08, 0.62, 6);
+        b.translate(x0 + (x1 - x0) * t, top + 0.39, z0 + (z1 - z0) * t);
+        geos.push(b);
+      }
+    });
+    g.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(geos), villaTrimMat, 0.01, false));
+    runs.forEach(([x0, z0, x1, z1]) => {
+      const alongX = z0 === z1;
+      const len = Math.hypot(x1 - x0, z1 - z0) + 0.2;
+      [[top + 0.08, 0.16, 0.2], [top + 0.76, 0.14, 0.24]].forEach(([y, h, t]) => {
+        const rail = createOutlinedMesh(new THREE.BoxGeometry(alongX ? len : t, h, alongX ? t : len), villaTrimMat, 0.015, false);
+        rail.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+        g.add(rail);
+      });
+    });
+    [[-2.55, zf + 2.5], [2.55, zf + 2.5]].forEach(([px, pz]) => {
+      const pier = createOutlinedMesh(new THREE.BoxGeometry(0.3, 0.95, 0.3), villaTrimMat, 0.015, false);
+      pier.position.set(px, top + 0.47, pz);
+      g.add(pier);
+    });
+    // hoofdgestel onder de balkonplaat (fries met een lijst)
+    const frieze = createOutlinedMesh(new THREE.BoxGeometry(5.6, 0.3, 0.3), villaTrimMat, 0.02, false);
+    frieze.position.set(0, 3.85, zf + 2.45);
+    g.add(frieze);
+    // balkondeur: openslaande glazen deur met crème omlijsting en kopstuk
+    const bdFrame = createOutlinedMesh(new THREE.BoxGeometry(1.5, 2.45, 0.1), villaTrimMat, 0.02, false);
+    bdFrame.position.set(0, top + 1.2, zf + 0.03);
+    g.add(bdFrame);
+    const bdGlass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.15), warmWindowMat));
+    bdGlass.position.set(0, top + 1.15, zf + 0.09);
+    g.add(bdGlass);
+    houseWindows.push({ mesh: bdGlass, timer: Math.random() * 10 });
+    const bdMull = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.15, 0.04), villaTrimMat);
+    bdMull.position.set(0, top + 1.15, zf + 0.11);
+    g.add(bdMull);
+    const bdHead = createOutlinedMesh(new THREE.BoxGeometry(1.85, 0.22, 0.22), villaTrimMat, 0.015, false);
+    bdHead.position.set(0, top + 2.5, zf + 0.08);
+    g.add(bdHead);
+    // voordeur: omlijsting met pilasters en een halfrond bovenlicht
+    [-0.98, 0.98].forEach((px) => {
+      const pil = createOutlinedMesh(new THREE.BoxGeometry(0.26, 2.75, 0.14), villaTrimMat, 0.015, false);
+      pil.position.set(px, 1.82, zf + 0.08);
+      g.add(pil);
+    });
+    const fanGeo = new THREE.CircleGeometry(0.8, 14, 0, Math.PI);
+    const fan = addFrameOutline(new THREE.Mesh(fanGeo, warmWindowMat));
+    fan.position.set(0, 3.08, zf + 0.09);
+    g.add(fan);
+    const arch = createOutlinedMesh(new THREE.TorusGeometry(0.88, 0.1, 5, 14, Math.PI), villaTrimMat, 0.012, false);
+    arch.position.set(0, 3.08, zf + 0.1);
+    g.add(arch);
+  }
 
   // Schoorstenen
   [-1, 1].forEach((side) => {
@@ -112,18 +201,35 @@ export function createVilla__build() {
   });
 
   // Dakkapellen aan de voorkant
-  [-3.4, 3.4].forEach((dx) => {
-    const dorm = createOutlinedMesh(new THREE.BoxGeometry(1.5, 1.2, 1.4), villaWallMat, 0.03, false);
-    dorm.position.set(dx, mainH + 1.15, mainD * 0.5 - 1.1);
-    g.add(dorm);
-    const dRoof = hipRoof(1.7, 1.6, 0.7, villaRoofMat);
-    dRoof.position.set(dx, mainH + 1.75, mainD * 0.5 - 1.1);
-    g.add(dRoof);
-    const dGlass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.75), warmWindowMat));
-    dGlass.position.set(dx, mainH + 1.15, mainD * 0.5 - 0.39);
-    g.add(dGlass);
-    houseWindows.push({ mesh: dGlass, timer: Math.random() * 10 });
-  });
+  // Het voorvlak van het dak loopt van de goot (z = mainD/2 + 0,45, hoogte 0) naar de nok (z = 0, hoogte 3,4).
+  // De dakkapel staat met zijn voorkant op het dakvlak en loopt met zijn achterkant het dak in.
+  {
+    const rb = mainH + 0.6;
+    const zEave = mainD * 0.5 + 0.45;
+    const zFront = zEave - 1.25; // voorkant van de dakkapel
+    const roofAt = (z) => 3.4 * (1 - z / zEave);
+    const base = rb + roofAt(zFront) - 0.15;
+    const bodyH = 1.35, bodyW = 1.6, bodyD = 3.0;
+    [-3.4, 3.4].forEach((dx) => {
+      const dorm = createOutlinedMesh(new THREE.BoxGeometry(bodyW, bodyH, bodyD), villaWallMat, 0.03, false);
+      dorm.position.set(dx, base + bodyH / 2, zFront - bodyD / 2);
+      g.add(dorm);
+      const dr = gableRoof(bodyW + 0.4, bodyD + 0.3, 0.75, villaRoofMat);
+      dr.position.set(dx, base + bodyH, zFront - bodyD / 2 + 0.15);
+      g.add(dr);
+      const tri = new THREE.Shape([new THREE.Vector2(-bodyW / 2, 0), new THREE.Vector2(bodyW / 2, 0), new THREE.Vector2(0, 0.62)]);
+      const gable = createOutlinedMesh(new THREE.ShapeGeometry(tri), villaTrimMat, 0.012, false);
+      gable.position.set(dx, base + bodyH, zFront + 0.01);
+      g.add(gable);
+      const fr = createOutlinedMesh(new THREE.BoxGeometry(1.05, 1.0, 0.08), villaTrimMat, 0.012, false);
+      fr.position.set(dx, base + 0.68, zFront + 0.03);
+      g.add(fr);
+      const dGlass = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), warmWindowMat));
+      dGlass.position.set(dx, base + 0.68, zFront + 0.08);
+      g.add(dGlass);
+      houseWindows.push({ mesh: dGlass, timer: Math.random() * 10 });
+    });
+  }
   // Lantaarns naast de voordeur
   const lampGlow = new THREE.MeshBasicMaterial({ color: 0xffe08a });
   [-1.25, 1.25].forEach((lx) => {
@@ -475,18 +581,32 @@ export function buildVilla(lot) {
     const gx = vx + gp.x;
     const gz = vz + gp.z;
     const garage = tagMap(createVillaGarage(), 'home');
-    garage.position.set(gx, getTerrainHeight(lot.x, lot.z) + 0.05, gz);
+    garage.position.set(gx, getTerrainHeight(lot.x, lot.z) - 0.17, gz); // sokkel op grindhoogte
     garage.rotation.y = lot.yaw;
     scene.add(garage);
     const baseY = getTerrainHeight(lot.x, lot.z);
-    // garagevoorplein (x -24,2..-16,8, z 3,4..13,4): de halvemaanoprit loopt er recht op uit
-    [[-20.5, 8.4, 7.4, 10.0]].forEach(([cx, cz, w, d]) => {
-      const apron = createOutlinedMesh(new THREE.BoxGeometry(w, 0.3, d), poolDeckMat, 0.03, false, true);
-      const ap = rotateLocal(cx, cz, lot.yaw);
-      apron.position.set(vx + ap.x, baseY + 0.12, vz + ap.z);
+    // Garagevoorplein: zo breed als de garage, en met ronde hoeken vloeiend in de rand van de oprijlaan (die hier
+    // schuin langs komt). Het voorste deel ligt onder het grind; de bovenkant 1 cm onder het grind (geen flikkeren).
+    {
+      const sh = new THREE.Shape();
+      const P = (x, z) => [x, -z];
+      sh.moveTo(...P(-24.2, 3.4));
+      sh.lineTo(...P(-16.8, 3.4));
+      sh.lineTo(...P(-16.8, 6.8));
+      sh.quadraticCurveTo(...P(-16.8, 8.3), ...P(-14.3, 7.85)); // rechts: rond de hoek in de rand van de oprit
+      sh.lineTo(...P(-15.0, 10.7));
+      sh.lineTo(...P(-20.1, 15.6));
+      sh.lineTo(...P(-22.67, 15.97));
+      sh.quadraticCurveTo(...P(-24.2, 14.6), ...P(-24.2, 11.5)); // links: idem
+      sh.lineTo(...P(-24.2, 3.4));
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false, curveSegments: 10 });
+      geo.rotateX(-Math.PI / 2);
+      const apron = new THREE.Mesh(geo, poolDeckMat); // zonder lijn: loopt naadloos over in het grind
+      apron.receiveShadow = true;
+      apron.position.set(vx, baseY + 0.06 - 0.3, vz);
       apron.rotation.y = lot.yaw;
       scene.add(apron);
-    });
+    }
     // Botsranden: achterwand, zijwanden en de dichte rechterdeur (het linker vak blijft open voor de auto)
     [[-22.4, -3.0, 0.9], [-18.6, -3.0, 0.9], [-24.75, 0.5, 0.45], [-16.25, 0.5, 0.45], [-18.5, 0.8, 1.8]].forEach(([lx, lz, r]) => {
       const p = rotateLocal(lx, lz, lot.yaw);

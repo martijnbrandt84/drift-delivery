@@ -7,9 +7,10 @@ import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline, addFrameOutline, outlineFor } from '../core/scene-setup.js';
 import { ruralLots } from '../world/water-lots.js';
-import { hardColliders, registerDestructible } from '../physics/demolition.js';
+import { hardColliders, registerDestructible, markLastPlanted } from '../physics/demolition.js';
+import { createDeciduousTreeFast, createShrubFast } from '../world/props.js';
 import { tagMap } from '../core/map-tags.js';
-import { fitText, signTexture } from '../core/sign-text.js';
+import { fitText, signCanvas, signTexture } from '../core/sign-text.js';
 import { logoSignTexture } from '../core/logos.js';
 import { declareScale } from '../core/scale.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
@@ -17,8 +18,8 @@ import { declareScale } from '../core/scale.js';
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 
 // =========================================================
-// PINE BURGER LANGS DE STRANDBOULEVARD (ontwerp A1, park-paviljoen): cederhout en glas onder een rood zaagtanddak,
-// een terras onder een stalen pergola met klimplanten, drive-thru en parkeervakken; hoge rode reclamezuil
+// PINE BURGER LANGS DE STRANDBOULEVARD (ontwerp N1): bakstenen keuken en glazen eetzaal onder één stalen dak dat
+// doorloopt over het terras, drive-thru en parkeervakken; hoge rode reclamezuil
 // =========================================================
 export function makeDinerSignTexture() {
   return makeBurgerLogoTexture();
@@ -177,9 +178,35 @@ export function buildRoadsideDiner() {
   pad.position.set((padX0 + padX1) * 0.5, -slabH * 0.5, padMinLZ + padDepth * 0.5);
   pad.receiveShadow = true;
   g.add(pad);
-  const plinth = createOutlinedMesh(new THREE.BoxGeometry(17, slabH + 0.16, 11), sidewalkMat, 0.04, false, true);
-  plinth.position.set(-6, -slabH * 0.5 + 0.08, -6.5);
+  const plinth = createOutlinedMesh(new THREE.BoxGeometry(19, slabH + 0.16, 11), sidewalkMat, 0.04, false, true);
+  plinth.position.set(-7.0, -slabH * 0.5 + 0.08, -6.5); // tot aan het terras (x -16,5, de zijgevel van de eetzaal)
   g.add(plinth);
+  // smal groen eiland met een boom tussen het terras en rij A, van het pand tot de rijbaan (geen strookje asfalt)
+  {
+    const kerb = createOutlinedMesh(new THREE.BoxGeometry(3.0, slabH + 0.2, 5.6), sidewalkMat, 0.04, false, true);
+    kerb.position.set(-15.0, -slabH * 0.5 + 0.1, 1.8); // van de sokkel van het pand (z -1) tot de rijbaan (z 4,6)
+    g.add(kerb);
+    const grass = createOutlinedMesh(new THREE.BoxGeometry(2.6, 0.08, 5.2), makeToonMat(0x8fbb55), 0.015, false);
+    grass.position.set(-15.0, 0.24, 1.8);
+    g.add(grass);
+    // opstaande rand: je rijdt er niet overheen (rand langs de rijbaan en het midden)
+    [-16.1, -15.3, -14.5, -13.9].forEach((x) => collide(x, 4.1, 0.5));
+    collide(-15.0, 1.6, 1.4);
+    const tw = toWorld(-15.0, 2.3);
+    const tree = createDeciduousTreeFast(0.85);
+    tree.position.set(tw.x, surfaceY + 0.28, tw.z);
+    scene.add(tree);
+    registerDestructible(tree, tw.x, surfaceY + 0.28, tw.z, 0.7, 'tree', 15, 'Tree');
+    markLastPlanted(); // hoort bij het restaurant (niet opruimen)
+    [[-15.9, 0.9], [-14.1, 3.8]].forEach(([lx, lz]) => {
+      const w = toWorld(lx, lz);
+      const sh = createShrubFast(0.55);
+      sh.position.set(w.x, surfaceY + 0.28, w.z);
+      scene.add(sh);
+      registerDestructible(sh, w.x, surfaceY + 0.28, w.z, 0.6, 'shrub', 3, 'Shrub');
+      markLastPlanted();
+    });
+  }
 
   // ---- PINE BURGER restaurant ----
   const restaurant = createBurgerRestaurant();
@@ -187,6 +214,7 @@ export function buildRoadsideDiner() {
   g.add(restaurant);
   // Botsranden die de muren strak volgen (zodat de drive-thru-baan vrij blijft)
   [-11.5, -8.5, -5.5, -1.7].forEach((cx) => [-8.5, -4.5].forEach((cz) => collide(cx, cz, 3.2)));
+  [-8.5, -4.5].forEach((cz) => collide(-14.0, cz, 2.5)); // grotere eetzaal (tot x -16,5)
 
   // ---- Drive-thru baan om het restaurant (donkerder asfalt, witte randlijnen en pijlen) ----
   const laneMat = makeToonMat(0x2f2d33, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
@@ -230,10 +258,10 @@ export function buildRoadsideDiner() {
   g.add(speaker);
 
 
-  // ---- Terras tegen de zijgevel onder een stalen pergola met klimplanten en lichtslingers, lange houten tafels ----
+  // ---- Terras tegen de zijgevel onder het doorlopende dak, met lichtslingers en lange houten tafels ----
   {
     const x0 = -24.0;
-    const x1 = -14.7;
+    const x1 = -16.5; // tot de zijgevel van de eetzaal (die is groter geworden: het terras is smaller)
     const z0 = -12.0; // achterkant gelijk met de sokkel van het restaurant (sokkel z -12,0 .. -1,0)
     const z1 = ROW_A + PARK_BAY_D * 0.5; // 4,6: tot de achterkant van rij A, aan de rijbaan
     const floor = createOutlinedMesh(new THREE.BoxGeometry(x1 - x0, 0.16, z1 - z0), makeToonMat(0xe2d6c2), 0.03, false, true);
@@ -251,28 +279,18 @@ export function buildRoadsideDiner() {
       placePlanter(toWorld, yaw, surfaceY + 0.16, x0 + PW * 0.5, z0 + PW + len * (k + 0.5), len - 0.02, Math.PI / 2);
     }
     // prullenbak bij de opening van het terras
-    { const t = toWorld(-15.2, 2.0); createTrashBinAt(t.x, surfaceY + 0.16, t.z); }
-    // Pergola: zes stalen staanders, twee langsliggers en dwarslatten om de 1,2 m; klimplanten over de latten
+    { const t = toWorld(-20.15, 4.25); createTrashBinAt(t.x, surfaceY + 0.16, t.z); } // aan de voorrand, niet in het groen
+    // Het dak van het restaurant loopt door over het terras (BURGER_ROOF); stalen staanders aan de buitenkant
     const steelMat = makeToonMat(0x2f3438);
-    const px0 = x0 + 1.4, px1 = x1 - 0.5, pz0 = z0 + 1.2, pz1 = z1 - 0.4, PY = 3.4;
-    [px0, px1].forEach((px) => [pz0, (pz0 + pz1) * 0.5, pz1].forEach((pz) => {
-      const post = createOutlinedMesh(new THREE.BoxGeometry(0.16, PY, 0.16), steelMat, 0.02, false);
+    const px0 = x0 + 1.4, px1 = x1 - 0.5, pz0 = z0 + 1.2, pz1 = z1 - 0.4, PY = BURGER_ROOF.h;
+    // staanders: drie langs de buitenkant en één onder de voorhoek van het dak, in de lijn van de zijgevel van de
+    // eetzaal en van de voorste buitenstaander
+    [[px0, pz0], [px0, (pz0 + pz1) * 0.5], [px0, pz1], [x1 - 0.15, pz1]].forEach(([px, pz]) => {
+      const post = createOutlinedMesh(new THREE.BoxGeometry(0.18, PY, 0.18), steelMat, 0.02, false);
       post.position.set(px, 0.16 + PY * 0.5, pz);
       g.add(post);
       collide(px, pz, 0.25);
-    }));
-    const beams = [];
-    [px0, px1].forEach((px) => beams.push(new THREE.BoxGeometry(0.18, 0.24, pz1 - pz0 + 0.4).translate(px, 0.16 + PY, (pz0 + pz1) * 0.5)));
-    for (let z = pz0; z <= pz1 + 0.01; z += 1.2) beams.push(new THREE.BoxGeometry(px1 - px0 + 0.5, 0.12, 0.1).translate((px0 + px1) * 0.5, 0.16 + PY + 0.18, z));
-    g.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(beams), steelMat, 0.035, false));
-    const leaves = [];
-    let s = 7;
-    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let z = pz0; z <= pz1 + 0.01; z += 1.2) {
-      for (let k = 0; k < 3; k++) leaves.push(new THREE.IcosahedronGeometry(0.32 + rnd() * 0.18, 0).translate(px0 + 0.4 + rnd() * (px1 - px0 - 0.8), 0.16 + PY + 0.3, z + (rnd() - 0.5) * 0.4));
-    }
-    [px0, px1].forEach((px) => [pz0, pz1].forEach((pz) => leaves.push(new THREE.IcosahedronGeometry(0.34, 0).scale(1, 2.6, 1).translate(px, 0.16 + PY * 0.55, pz))));
-    g.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(leaves), registerSeasonalMat(0x6f9a3e, 0xe8eff4), 0.025, false));
+    });
     // Lange houten picknicktafels (los, omrijdbaar), in de lengte van het terras
     const woodMat = makeToonMat(0xb07a48);
     const woodDark = makeToonMat(0x7a5232);
@@ -293,7 +311,7 @@ export function buildRoadsideDiner() {
       });
       return o;
     };
-    [-20.6, -17.6].forEach((lx) => [-9.1, -5.1, -1.1, 2.9].forEach((lz) => {
+    [-21.4, -18.9].forEach((lx) => [-9.1, -5.1, -1.1, 2.6].forEach((lz) => {
       const t = longTable();
       const w = toWorld(lx, lz);
       t.position.set(w.x, surfaceY + 0.16, w.z);
@@ -480,91 +498,114 @@ function glassPane(g, w, h, x, y, z, rotY = 0) {
   return glass;
 }
 
-// PINE BURGER A1: een lage doos van cederhout en glas (begane grond 4,0 m) onder een rood zaagtanddak met vier
-// glazen lichtstroken; links de cedergevel met het logo, rechts een glazen pui met de deur, achter het afhaalloket.
+// Naam PINE BURGER als losse rode letters met inktrand op de dakrand (doorzichtige achtergrond)
+function burgerNameTexture(worldW, worldH) {
+  const c = signCanvas(worldW, worldH, 1024);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#d62839';
+  ctx.strokeStyle = '#2a1810';
+  ctx.lineWidth = Math.max(3, c.height * 0.06);
+  ctx.lineJoin = 'round';
+  fitText(ctx, 'PINE BURGER', c.width / 2, c.height / 2, c.width, c.height, { stroke: true });
+  return signTexture(c, 4);
+}
+
+// PINE BURGER N1 (keuken en eetzaal onder een overstek): rechts een dichte keuken van donkere baksteen (5,2 m) met
+// het grote logo en het drive-thru-loket aan de zijkant, links een glazen eetzaal in zwart staal (begane grond 4,0 m)
+// onder één dun stalen dak met een rode rand dat ver doorloopt over het terras (TERRACE_ROOF); de naam staat in losse
+// letters op de dakrand boven de eetzaal.
+export const BURGER_ROOF = { x0: -18.0, terraceZ1: 11.0, h: 4.0 }; // ook voor de staanders op het terras (lot-lokaal -6 / -6,5)
 export function createBurgerRestaurant__build() {
   const g = new THREE.Group();
-  const w = 15.0, h = 4.0, d = 9.0;
-  const cedar = makeToonMat(0xb07a48);
-  const cedarLine = makeToonMat(0x8a5a32);
+  const d = 9.0, zf = d / 2;
+  const KX0 = 1.5, KX1 = 7.5, KH = 5.2; // keuken
+  const DX0 = -10.5, DH = BURGER_ROOF.h; // eetzaal (tot KX0); 12 m breed, het terras ernaast is daardoor kleiner
+  const brick = makeToonMat(0x5a3a30);
+  const brickLine = makeToonMat(0x47302a);
   const steel = makeToonMat(0x2f3438);
-  const body = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), cedar, 0.055);
-  body.position.y = h * 0.5;
-  g.add(body);
-  const plinth = createOutlinedMesh(new THREE.BoxGeometry(w + 0.1, 0.35, d + 0.1), steel, 0.03, false);
-  plinth.position.y = 0.175;
-  g.add(plinth);
-  const zf = d * 0.5;
-  const xr = w * 0.5;
-  // latten op de dichte delen: voorgevel links, de zijgevels en de achtergevel
-  addBattens(g, cedarLine, { dir: 'x', from: -xr, to: -4.0, y0: 0.35, y1: h, at: zf });
-  addBattens(g, cedarLine, { dir: 'x', from: -xr, to: xr, y0: 0.35, y1: h, at: -zf, side: -1 });
-  addBattens(g, cedarLine, { dir: 'z', from: -zf, to: zf, y0: 0.35, y1: h, at: -xr, side: -1 });
-  addBattens(g, cedarLine, { dir: 'z', from: -zf, to: 0.2, y0: 0.35, y1: h, at: xr });
-  // logo op de cedergevel
-  const logo = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.5), new THREE.MeshBasicMaterial({ map: logoSignTexture('burger', { lines: ['PINE', 'BURGER'], worldW: 3.0, worldH: 1.5, fg: '#ffffff' }), transparent: true, ...SIGN_MAT_OPTS }));
-  logo.position.set(-5.75, 2.35, zf + 0.09);
+  // keuken: bakstenen blok met lagen, stalen dakrand
+  const kitchen = createOutlinedMesh(new THREE.BoxGeometry(KX1 - KX0, KH, d), brick, 0.055);
+  kitchen.position.set((KX0 + KX1) / 2, KH / 2, 0);
+  g.add(kitchen);
+  {
+    const geos = [];
+    for (let y = 0.6; y < KH - 0.2; y += 0.6) {
+      geos.push(new THREE.BoxGeometry(KX1 - KX0 - 0.1, 0.05, 0.03).translate((KX0 + KX1) / 2, y, zf + 0.015));
+      geos.push(new THREE.BoxGeometry(0.03, 0.05, d - 0.1).translate(KX1 + 0.015, y, 0));
+      geos.push(new THREE.BoxGeometry(KX1 - KX0 - 0.1, 0.05, 0.03).translate((KX0 + KX1) / 2, y, -zf - 0.015));
+    }
+    g.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(geos), brickLine)); // voegen (lijnen op de gevel zelf)
+  }
+  const kCap = createOutlinedMesh(new THREE.BoxGeometry(KX1 - KX0 + 0.3, 0.3, d + 0.3), steel, 0.03, false);
+  kCap.position.set((KX0 + KX1) / 2, KH + 0.15, 0);
+  g.add(kCap);
+  // groot logo op de keuken, naar het parkeerterrein
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: logoSignTexture('burger', { worldW: 3.4, worldH: 3.4 }), transparent: true, ...SIGN_MAT_OPTS }));
+  logo.position.set((KX0 + KX1) / 2, 3.1, zf + 0.06);
   g.add(logo);
-  const logoBack = createOutlinedMesh(new THREE.BoxGeometry(3.2, 1.7, 0.1), dinerRedMat, 0.025, false);
-  logoBack.position.set(-5.75, 2.35, zf + 0.03);
-  g.add(logoBack);
-  // rode strook naast de deur
-  const strip = createOutlinedMesh(new THREE.BoxGeometry(0.5, h - 0.35, 0.12), dinerRedMat, 0.025, false);
-  strip.position.set(-3.75, 0.35 + (h - 0.35) * 0.5, zf + 0.06);
-  g.add(strip);
-  // deur (2,5 x 1,2) en de glazen pui (etalage 2,4 m) met een bovenlicht
-  glassPane(g, 1.2, 2.5, -2.75, 0.35 + 1.25, zf + 0.04);
-  [-0.55, 2.35, 5.25].forEach((wx) => glassPane(g, 2.7, 2.4, wx, 0.35 + 1.2 + 0.05, zf + 0.04));
-  [-0.55, 2.35, 5.25].forEach((wx) => glassPane(g, 2.7, 0.8, wx, 3.35, zf + 0.04));
-  // posters achter het glas: een plaatje van eten, geen tekst
-  [[-0.55, 'burger', '#d62839'], [5.25, 'shake', '#fdf6ec']].forEach(([px, kind, bg]) => {
-    const poster = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.35), new THREE.MeshBasicMaterial({ map: foodPosterTexture(kind, bg), ...SIGN_MAT_OPTS })));
-    poster.position.set(px + 0.6, 1.55, zf + 0.07);
-    g.add(poster);
-  });
+  // drive-thru-loket in de zijgevel (naar de baan) onder een rood luifeltje, poster ernaast
+  glassPane(g, 1.6, 1.2, KX1 + 0.04, 1.75, -2.6, Math.PI / 2);
+  const sill = createOutlinedMesh(new THREE.BoxGeometry(0.45, 0.08, 1.9), dinerChromeMat, 0.015, false);
+  sill.position.set(KX1 + 0.22, 1.1, -2.6);
+  g.add(sill);
+  const awn = createOutlinedMesh(new THREE.BoxGeometry(1.2, 0.15, 2.6), dinerRedMat, 0.025, false);
+  awn.position.set(KX1 + 0.6, 2.7, -2.6);
+  g.add(awn);
   {
     const poster = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.35), new THREE.MeshBasicMaterial({ map: foodPosterTexture('fries', '#fdf6ec'), ...SIGN_MAT_OPTS })));
-    poster.position.set(xr + 0.07, 1.55, 3.3);
+    poster.position.set(KX1 + 0.05, 1.7, 1.2);
     poster.rotation.y = Math.PI / 2;
     g.add(poster);
   }
-  const mullion = createOutlinedMesh(new THREE.BoxGeometry(w * 0.5 + 3.4, 0.12, 0.1), steel, 0.015, false);
-  mullion.position.set(2.35, 2.9, zf + 0.06);
-  g.add(mullion);
-  // glazen hoek naar de drive-thru en een terrasdeur aan de kant van het terras
-  [1.4, 3.3].forEach((wz) => glassPane(g, 1.8, 2.4, xr + 0.04, 1.6, wz, Math.PI / 2));
-  glassPane(g, 1.8, 2.5, -xr - 0.04, 1.6, -1.0, -Math.PI / 2);
-  glassPane(g, 1.8, 2.5, -xr - 0.04, 1.6, 1.6, -Math.PI / 2);
-  // afhaalloket achterop met rood luifeltje
-  glassPane(g, 1.8, 1.2, 4.0, 1.8, -zf - 0.04, Math.PI);
-  const pickAwn = createOutlinedMesh(new THREE.BoxGeometry(2.6, 0.15, 1.2), dinerRedMat, 0.025, false);
-  pickAwn.position.set(4.0, 2.75, -zf - 0.6);
-  g.add(pickAwn);
-  // stalen dakrand en het rode zaagtanddak: vier tanden die naar rechts oplopen, met glas in de steile kant
-  const coping = createOutlinedMesh(new THREE.BoxGeometry(w + 0.3, 0.3, d + 0.3), steel, 0.03, false);
-  coping.position.y = h + 0.15;
-  g.add(coping);
-  const N = 4, RISE = 1.6, rd = d + 0.3;
-  const shape = new THREE.Shape();
-  shape.moveTo(-xr - 0.15, 0);
-  for (let k = 0; k < N; k++) {
-    const b = -xr - 0.15 + (w + 0.3) * (k + 1) / N;
-    shape.lineTo(b, RISE);
-    shape.lineTo(b, 0);
-  }
-  shape.closePath();
-  const sawGeo = new THREE.ExtrudeGeometry(shape, { depth: rd, bevelEnabled: false });
-  sawGeo.translate(0, 0, -rd * 0.5);
-  const saw = createOutlinedMesh(sawGeo, dinerRedMat, 0.05);
-  saw.position.y = h + 0.3;
-  g.add(saw);
-  for (let k = 0; k < N; k++) {
-    const b = -xr - 0.15 + (w + 0.3) * (k + 1) / N;
-    const sky = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(rd - 0.6, RISE - 0.35), warmWindowMat));
-    sky.position.set(b + 0.03, h + 0.3 + (RISE - 0.35) * 0.5 + 0.1, 0);
-    sky.rotation.y = Math.PI / 2;
-    g.add(sky);
-    houseWindows.push({ mesh: sky, timer: Math.random() * 10 });
+  // dienstdeur achterop
+  const sdoor = createOutlinedMesh(new THREE.BoxGeometry(1.1, 2.3, 0.08), steel, 0.015, false);
+  sdoor.position.set(4.5, 1.15, -zf - 0.04);
+  g.add(sdoor);
+
+  // eetzaal: dichte achterwand, glazen voorgevel en zijgevel naar het terras in zwart staal
+  const dining = createOutlinedMesh(new THREE.BoxGeometry(KX0 - DX0, DH, d), steel, 0.05);
+  dining.position.set((DX0 + KX0) / 2, DH / 2, 0);
+  g.add(dining);
+  // voorgevel: deur (2,5 x 1,2) en drie ramen (etalage 2,4 m) met bovenlicht
+  glassPane(g, 1.2, 2.5, -0.4, 1.25, zf + 0.04);
+  [-8.5, -5.9, -3.3].forEach((wx) => glassPane(g, 2.3, 2.4, wx, 1.3, zf + 0.04));
+  glassPane(g, 0.75, 2.4, 0.85, 1.3, zf + 0.04);
+  [-8.5, -5.9, -3.3, -0.05].forEach((wx) => glassPane(g, 2.3, 0.85, wx, 3.3, zf + 0.04));
+  [[-8.5, 'burger', '#d62839'], [-3.3, 'shake', '#fdf6ec']].forEach(([px, kind, bg]) => {
+    const poster = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), new THREE.MeshBasicMaterial({ map: foodPosterTexture(kind, bg), ...SIGN_MAT_OPTS })));
+    poster.position.set(px + 0.55, 1.4, zf + 0.07);
+    g.add(poster);
+  });
+  // zijgevel naar het terras: glas met de terrasdeur
+  [-2.8, 0.0, 2.8].forEach((wz, k) => glassPane(g, 2.4, k === 1 ? 2.5 : 2.4, DX0 - 0.04, k === 1 ? 1.25 : 1.3, wz, -Math.PI / 2));
+  [-2.8, 0.0, 2.8].forEach((wz) => glassPane(g, 2.4, 0.85, DX0 - 0.04, 3.3, wz, -Math.PI / 2));
+
+  // één dun stalen dak met rode rand: over de eetzaal (met een luifel boven de deur) en door over het terras
+  {
+    const x0 = BURGER_ROOF.x0, z1t = BURGER_ROOF.terraceZ1, zb = -zf - 0.3, zfr = zf + 1.1;
+    const shape = new THREE.Shape([
+      new THREE.Vector2(x0, -zb), new THREE.Vector2(KX0, -zb), new THREE.Vector2(KX0, -zfr),
+      new THREE.Vector2(DX0, -zfr), new THREE.Vector2(DX0, -z1t), new THREE.Vector2(x0, -z1t)
+    ]);
+    const slab = (t, mat, y) => {
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      const m = createOutlinedMesh(geo, mat, 0.04);
+      m.position.y = y;
+      g.add(m);
+    };
+    // stalen onderkant, rode rand, donkere dakbedekking (wit in de winter)
+    slab(0.12, steel, DH);
+    slab(0.3, dinerRedMat, DH + 0.12);
+    slab(0.04, registerSeasonalMat(0x3f444c, 0xf2f6fb), DH + 0.42);
+    // naam in losse letters op de dakrand boven de eetzaal
+    const nameW = 7.6, nameH = 1.15;
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(nameW, nameH), new THREE.MeshBasicMaterial({ map: burgerNameTexture(nameW, nameH), transparent: true, ...SIGN_MAT_OPTS }));
+    name.position.set((DX0 + KX0) / 2, DH + 0.5 + nameH / 2 + 0.05, zfr - 0.25);
+    g.add(name);
+    const rail = createOutlinedMesh(new THREE.BoxGeometry(nameW - 0.4, 0.08, 0.08), steel, 0.012, false);
+    rail.position.set((DX0 + KX0) / 2, DH + 0.54, zfr - 0.3);
+    g.add(rail);
   }
   return g;
 }

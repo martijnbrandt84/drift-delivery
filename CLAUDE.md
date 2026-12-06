@@ -23,6 +23,10 @@ gemaakt. Bij een nieuwe afspraak: hier bijwerken.
 - **Alleen committen en pushen als de eigenaar daarom vraagt** ("commit en push"); een akkoord geldt alleen voor
   wat op dat moment klaarstaat. Branch `main`. Regeleinden van bestaande bestanden behouden.
 - De dev-server (127.0.0.1:8765) niet zelf (her)starten.
+- **Beelden maken met de studio**, nooit met een render van het hele eiland (de computer loopt daarop vast):
+  `node studio.mjs <plek>` in `tools/` geeft vier beelden van één plek (zie ARCHITECTURE.md, Studio). De eigenaar
+  kan zelf kijken op `index.html?studio=<plek>` (rondkijken met de muis, cijfertoetsen voor vaste beelden). Voor
+  ontwerpen eerst tekenen (pitch); per ronde zo weinig mogelijk beelden.
 - **Structurele problemen** (iets klopt "niet altijd", zoals tekst die niet op borden past): niet alleen het
   genoemde geval oplossen, maar
   1. alle gevallen opsporen en meten (een audit in `tools/audits/`, waar nodig ook in de browser met echte
@@ -189,6 +193,12 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   dakkleur, deur- en luikkleur, luiken en bloembakken aan of uit, en **geen losse spullen op het erf** (geen
   bankjes, houtstapels, bloemenvaten, kano's, melkbussen, etensbel, waslijn of schommel).
   Rond elk woonhuis 13 m geen bos (`nearHomeLot`).
+- **Villa aan Moose Lake** (`places/villa.js`, de huidige villa verfijnd): crème romp van twee lagen met lage
+  vleugels op een stenen sokkel, leien schilddak **met nok** (geen piramide), geen hoekblokken (te veel), groene luiken met crème
+  kopstuk, sluitsteen en vensterbank, voordeur 2,6 m tussen pilasters onder een halfrond bovenlicht, zuilenportiek met
+  een balkon (balustrade met balusters en hoekpijlers) en een openslaande balkondeur. Dakkapellen staan op het voorvlak
+  van het dak, met een eigen zadeldakje, en lopen achter het dak in. De losse garage en het garageplein liggen op de
+  hoogte van het grind (geen losse verhoging); het plein loopt met ronde hoeken over in de rand van de oprijlaan. Op het hele villaterrein geen bos (`nearHomeLot`).
 - **Waterlelies** (`world/lilies.js`): groepjes langs de oevers van het meer bij het dorp, Moose Lake, Fox Lake en de
   vijver in de vallei, in het ondiepe water (niet bij de steiger, het eilandje of een weg). Bladeren 0,5-0,8 m doorsnee
   (iets groter dan echt, niet groter), 12-20 per groepje, met een inktrand als lijn.
@@ -198,12 +208,23 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   keukenschoorsteen, boeien en een reddingsboei; het bord laag in de punt, goed leesbaar), ervoor een terras met twee
   picknicktafels met parasols onder lichtslingers. Achter het plein loopt een pad met lantaarntjes over de kaap (~6 m)
   naar het strand; geen picknickplek op de kaap (dubbelde met het terras). Alles los omver te rijden.
-- **Pine Burger en Pine Coffee** (`places/diner.js`, kwaliteitsronde naar moderne ketens, gekozen A1 na drie rondes):
-  elk merk in zijn eigen kleur (Pine Burger rood, Pine Coffee groen) en met het bestaande logo. **Pine Burger** is een
-  park-paviljoen: lage doos van cederlatten en glas (begane grond 4,0 m) onder een rood zaagtanddak met glazen
-  lichtstroken, het logo op de cedergevel, een rode strook naast de deur; ernaast een terras onder een stalen pergola
-  met klimplanten en lichtslingers, lange houten picknicktafels; drive-thru om het gebouw heen. Geen reuzenburger op
-  het dak meer. **Pine Coffee** is een drive-thru van zwart gebrand hout met een glazen hoek, onder een plat dak met
+- **North Beach Motel** (`buildMotel` in `places/attractions.js`, gekozen MA, indeling M1, logo L2): klassieke motor
+  court en **één gebouw met één looproute**: een L van kamers (8 achter, 5 in de linkervleugel) onder een plat dak met
+  rode boeirand en een galerij op rode palen; per kamer een mintgroene deur, lampje en raam met airco (geen stoeltjes);
+  ijs- en frisdrankautomaat in de hoek. Rechts **één lijn van achter naar voren: wasserij, zwembad, kantoor**, even
+  breed. De wasserij zit vast aan de achterste rij (deur aan het eind van de galerij, lichtblauwe kopgevel met LAUNDRY
+  op de dakrand naar het zwembad); een open pad (zonder dak) loopt van de galerij langs het zwembad (poortje in het hek) en
+  gaat over in de stoep langs het kantoor vooraan (etalage, schuin rood dak, gestreepte luifel, OFFICE, logo naar de inrit, stoep voor de deur). Twee rijen van zes vakken aan één rijbaan van 7,3 m; de inrit ligt
+  rechts ernaast en loopt recht door tot vlak bij de weg (eigen asfalt, de oprit maakt alleen de monding). Geen grasveld of picknickplek (oogde als loze campingplek): voorin beplanting met bomen in groepjes,
+  struiken langs de stoeprand en het bord. Het bord is het logo (schuin blauw paneel met ster, NORTH BEACH MOTEL) met
+  VACANCY eronder, **dwars op de weg en dubbelzijdig**. De raceauto staat in vak 3 van de achterste rij.
+- **Pine Burger en Pine Coffee** (`places/diner.js`, kwaliteitsronde naar moderne ketens; Pine Coffee A1, Pine Burger N1):
+  elk merk in zijn eigen kleur (Pine Burger rood, Pine Coffee groen) en met het bestaande logo. **Pine Burger** (N1,
+  moderne fast-casual zoals Shake Shack, gekozen na twee rondes): een dichte keuken van donkere baksteen (5,2 m) met
+  het grote logo en het drive-thru-loket in de zijgevel, naast een glazen eetzaal in zwart staal (12 m breed, begane grond 4,0 m; het terras ernaast niet groter dan de eetzaal);
+  één dun stalen dak met een rode rand (donker dakvlak) loopt van de eetzaal (luifel boven de deur) door over het hele
+  terras op stalen staanders (ook onder elke dakhoek), met lichtslingers en lange houten picknicktafels; PINE BURGER in losse rode letters op
+  de dakrand. Drive-thru om het gebouw heen. Geen pergola met klimplanten, geen zaagtanddak, geen reuzenburger op het dak. **Pine Coffee** is een drive-thru van zwart gebrand hout met een glazen hoek, onder een plat dak met
   een dikke groene rand dat ver over het loket steekt (vrije hoogte 4,5 m), de naam op de dakrand en het ronde logo
   op de gevel; geen pijlen op de drive-thru-baan; links een houten terras met groene parasols en plantenbakken over de volle breedte, inbouwspots onder het overstek (donkere ring; 's avonds een lichtbundel die zo breed begint als de lamp en een lichtvlek op de baan); raam en deur even hoog met een stuk gevel ertussen.
   Er zijn **twee Pine Coffees**: de eerste aan de Prairie Road bij Moose Lake (zwart gebrand hout), de tweede aan de Pine
@@ -308,7 +329,7 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   variant met schaduwtinten en boogtekst is afgewezen). De naam staat altijd helemaal op één ondergrond: niet half
   over de rand van een vlak, niet buiten het logo en niet achter een vorm. Lichte tekst op een kleurvlak krijgt een
   inktrand; donkere tekst op een lichte ondergrond niet. Gekozen (in `core/logos.js`): Pine Burger A (met tomaat en
-  sla), Pine Coffee C, Mall B, Timber A, Air A, Piney's A, Moose Lake Lodge M2 (eland in profiel bij zonsondergang, alles binnen het rondje); Garden Center, Cinema, Motel, Fresh Fish en Fair
+  sla), Pine Coffee C, Mall B, Timber A, Air A, Piney's A, Moose Lake Lodge M2 (eland in profiel bij zonsondergang, alles binnen het rondje); Motel L2 (schuin paneel met ster); Garden Center, Cinema, Fresh Fish en Fair
   hebben nog geen logo (keuze uit de nieuwe ronde D/E/F volgt).
 - **Tekst op borden past altijd**: via `fitText`/`fitLines` (`core/sign-text.js`), canvas in de verhouding van het
   bord, namen minstens 0,14 m hoog, niets voor de tekst. Te lang: over meer regels, of het bord (geen wegwijzer)

@@ -24,7 +24,9 @@ export const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window
 // Headless (tools/): zonder browser een nep-renderer, zodat de tests de echte code kunnen laden
 export const renderer = globalThis.__PINEWOOD_HEADLESS__
   ? { setSize() {}, setPixelRatio() {}, shadowMap: {}, domElement: document.createElement('canvas'), render() {}, info: { render: {} }, getContext: () => ({ isContextLost: () => false }) }
-  : new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  : new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance',
+    // studio (index.html?studio=...): het beeld blijft staan voor een schermafdruk
+    preserveDrawingBuffer: typeof location !== 'undefined' && /[?&]studio=/.test(location.search) });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;

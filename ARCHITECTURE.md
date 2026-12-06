@@ -261,3 +261,18 @@ De lijn-audits zetten het samenvoegen uit (`__PINEWOOD_NO_MERGE__`), omdat ze de
 
 `tools/headless.mjs` laadt het echte spel zonder browser (nep-DOM, nep-renderer via
 `globalThis.__PINEWOOD_HEADLESS__`) en geeft `loadGame`, `step(n)`, `key(code)`, `mod('naam')` en `check`.
+
+## Studio (één plek los bekijken)
+
+`js/core/studio.js` met `index.html?studio=<plek>`: de wereld wordt opgebouwd zoals altijd (dus alles klopt), maar
+zonder gameloop en zonder samenvoegen; alles buiten de plek wordt verborgen (`prune`: een object waarvan de omvang de
+plek niet raakt; grote groepen worden per onderdeel bekeken). `<plek>` is een kaveltype (`motel`, `coffee/river`,
+`villa`, `store`, ...), een stukje van een kavel (`motel@12,8,14`: lot-lokaal midden en straal) of `x,z,straal`
+(bijvoorbeeld in Downtown). Logo's laden asynchroon; de studio wacht daarom 2,5 s (`&wait=`) voor het tekenen. Met `&shot=1` tekent de studio vaste beelden
+(`&views=voor,schuin,boven,dichtbij,achter`) in één raster en zet het resultaat als afbeelding neer; zonder `shot`
+kun je rondkijken (OrbitControls; alleen tekenen als de camera beweegt).
+
+`tools/studio.mjs <plek> [--views=...] [--size=1200x800] [--out=pad.png]` maakt daar een png van: eigen kleine
+webserver op de repo (three uit `tools/node_modules`, geen internet), één headless Chrome met software-rendering, en
+ruimt Chrome en het profiel altijd op (ook bij time-out). Het beeld komt in de tijdelijke map `pinewood-studio`. Duur:
+ruim een minuut (vooral het opbouwen), tegen meerdere minuten met volle processor voor een render van het hele eiland.

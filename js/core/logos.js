@@ -4,6 +4,23 @@
 import { fitLines, fitSize, signCanvas, signTexture } from './sign-text.js';
 
 export const LOGOS = {
+  // North Beach Motel (L2): schuin paneel als het bord, met een ster
+  "motel": {
+    "full": "<polygon points=\"10,140 190,156 172,52 18,66\" fill=\"#3a6ea5\" class=\"i\"/><polygon points=\"172,22 178.8,36.6 194.8,38.4 182.9,49.4 186.1,65.2 172,57.3 157.9,65.2 161.1,49.4 149.2,38.4 165.2,36.6\" fill=\"#f2c14e\" class=\"i\"/><text x=\"96\" y=\"100\" font-size=\"22\" fill=\"#f7ead9\" stroke=\"#2a1810\" stroke-width=\"3.6\" paint-order=\"stroke\" text-anchor=\"middle\" textLength=\"150\" lengthAdjust=\"spacingAndGlyphs\">NORTH BEACH</text><text x=\"98\" y=\"134\" font-size=\"34\" fill=\"#f2c14e\" stroke=\"#2a1810\" stroke-width=\"4.6\" paint-order=\"stroke\" text-anchor=\"middle\" textLength=\"124\" lengthAdjust=\"spacingAndGlyphs\">MOTEL</text>",
+    "mark": "<polygon points=\"10,140 190,156 172,52 18,66\" fill=\"#3a6ea5\" class=\"i\"/><polygon points=\"172,22 178.8,36.6 194.8,38.4 182.9,49.4 186.1,65.2 172,57.3 157.9,65.2 161.1,49.4 149.2,38.4 165.2,36.6\" fill=\"#f2c14e\" class=\"i\"/><text x=\"96\" y=\"100\" font-size=\"22\" fill=\"#f7ead9\" stroke=\"#2a1810\" stroke-width=\"3.6\" paint-order=\"stroke\" text-anchor=\"middle\" textLength=\"150\" lengthAdjust=\"spacingAndGlyphs\">NORTH BEACH</text><text x=\"98\" y=\"134\" font-size=\"34\" fill=\"#f2c14e\" stroke=\"#2a1810\" stroke-width=\"4.6\" paint-order=\"stroke\" text-anchor=\"middle\" textLength=\"124\" lengthAdjust=\"spacingAndGlyphs\">MOTEL</text>",
+    "markBox": [
+      4.0,
+      4.0,
+      192,
+      192
+    ],
+    "fullBox": [
+      4.0,
+      4.0,
+      192,
+      192
+    ]
+  },
   "burger": {
     "full": "<circle cx=\"100\" cy=\"100\" r=\"88\" fill=\"#d62839\" class=\"i\"/> <g transform=\"translate(100 84) scale(0.95)\"><path d=\"M-44 -4 Q-44 -44 0 -44 Q44 -44 44 -4Z\" fill=\"#e0a04a\" class=\"i\"/><ellipse cx=\"-20\" cy=\"-26\" rx=\"3.5\" ry=\"2\" fill=\"#f7ead9\"/><ellipse cx=\"0\" cy=\"-34\" rx=\"3.5\" ry=\"2\" fill=\"#f7ead9\"/><ellipse cx=\"20\" cy=\"-26\" rx=\"3.5\" ry=\"2\" fill=\"#f7ead9\"/><ellipse cx=\"-6\" cy=\"-16\" rx=\"3.5\" ry=\"2\" fill=\"#f7ead9\"/><ellipse cx=\"14\" cy=\"-14\" rx=\"3.5\" ry=\"2\" fill=\"#f7ead9\"/><path d=\"M-48 -4 Q-36 6 -24 -2 Q-12 6 0 -2 Q12 6 24 -2 Q36 6 48 -4 V4 H-48Z\" fill=\"#7fd14f\" class=\"i\"/><rect x=\"-46\" y=\"3\" width=\"92\" height=\"9\" rx=\"4.5\" fill=\"#ff4f3a\" class=\"i\"/><rect x=\"-46\" y=\"11\" width=\"92\" height=\"16\" rx=\"8\" fill=\"#5a3220\" class=\"i\"/><path d=\"M-44 29 H44 Q44 45 28 45 H-28 Q-44 45 -44 29Z\" fill=\"#e0a04a\" class=\"i\"/></g> <text x=\"100\" y=\"160\" font-size=\"26\" fill=\"#f7ead9\" stroke=\"#2a1810\" stroke-width=\"4.2\" paint-order=\"stroke\" text-anchor=\"middle\">BURGER</text>",
     "mark": "<circle cx=\"100\" cy=\"100\" r=\"88\" fill=\"#d62839\" class=\"i\"/><g transform=\"translate(100 100) scale(1.0)\"><path d=\"M-44 -4 Q-44 -44 0 -44 Q44 -44 44 -4Z\" fill=\"#e0a04a\" class=\"i\"/><ellipse cx=\"-20\" cy=\"-26\" rx=\"3.5\" ry=\"2\" fill=\"#f7ead9\"/><ellipse cx=\"0\" cy=\"-34\" rx=\"3.5\" ry=\"2\" fill=\"#f7ead9\"/><ellipse cx=\"20\" cy=\"-26\" rx=\"3.5\" ry=\"2\" fill=\"#f7ead9\"/><ellipse cx=\"-6\" cy=\"-16\" rx=\"3.5\" ry=\"2\" fill=\"#f7ead9\"/><ellipse cx=\"14\" cy=\"-14\" rx=\"3.5\" ry=\"2\" fill=\"#f7ead9\"/><path d=\"M-48 -4 Q-36 6 -24 -2 Q-12 6 0 -2 Q12 6 24 -2 Q36 6 48 -4 V4 H-48Z\" fill=\"#7fd14f\" class=\"i\"/><rect x=\"-46\" y=\"3\" width=\"92\" height=\"9\" rx=\"4.5\" fill=\"#ff4f3a\" class=\"i\"/><rect x=\"-46\" y=\"11\" width=\"92\" height=\"16\" rx=\"8\" fill=\"#5a3220\" class=\"i\"/><path d=\"M-44 29 H44 Q44 45 28 45 H-28 Q-44 45 -44 29Z\" fill=\"#e0a04a\" class=\"i\"/></g>",

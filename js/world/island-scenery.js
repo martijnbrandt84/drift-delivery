@@ -34,9 +34,19 @@ const CROWN_COLORS = [0xe89f38, 0xdc6a35, 0xc94a38, 0x5d8f44, 0x889e42, 0xd9b83b
 // Woonhuizen (kavels zonder vlakke box, places/homes.js): 13 m rond het huis geen bos, ook niet uit een bosvlek
 // van een buurperceel (de huizen zijn tot ~12 m breed met erf).
 const HOME_LOT_CLEAR = 13;
+// De villa (villa.js) is veel groter: huis, garage, zwembad, tuin en oprijlaan liggen binnen lot-lokaal x -30..30,
+// z -37..30 (de villa staat 9,5 m achter het kavelpunt); daar ook geen bos uit een bosvlek van een buurperceel.
+const VILLA_CLEAR = { minLX: -30, maxLX: 30, minLZ: -37, maxLZ: 30 };
 export function nearHomeLot(x, z) {
   for (const lot of ruralLots) {
-    if (lot.flatBox || lot.type === 'villa') continue;
+    if (lot.type === 'villa') {
+      const c = Math.cos(lot.yaw), s = Math.sin(lot.yaw);
+      const dx = x - lot.x, dz = z - lot.z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (lx > VILLA_CLEAR.minLX && lx < VILLA_CLEAR.maxLX && lz > VILLA_CLEAR.minLZ && lz < VILLA_CLEAR.maxLZ) return true;
+      continue;
+    }
+    if (lot.flatBox) continue;
     if ((x - lot.x) ** 2 + (z - lot.z) ** 2 < HOME_LOT_CLEAR * HOME_LOT_CLEAR) return true;
   }
   return false;
