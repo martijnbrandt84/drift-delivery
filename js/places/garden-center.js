@@ -9,6 +9,7 @@ import { createPineFast, createDeciduousTreeFast } from '../world/props.js';
 import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from '../world/island-scenery.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { fitText, fitLines, signTexture, signCanvas } from '../core/sign-text.js';
+import { logoSignTexture } from '../core/logos.js';
 import { declareScale } from '../core/scale.js';
 import { box, cyl, texturedBlock } from './downtown-kit.js';
 import { placePlanter } from './diner.js';
@@ -199,7 +200,7 @@ function buildGardenCenter() {
     box(pav, 8.6, 0.14, 0.12, steelMat, 0, 3.05, PD / 2 + 0.06);
     const name = new THREE.Mesh(
       new THREE.PlaneGeometry(10.4, 0.95),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture(['PINEWOOD GARDEN CENTER'], '#a0663e', '#f6e6c4', 10.4, 0.95), ...SIGN_OPTS })
+      new THREE.MeshBasicMaterial({ map: logoSignTexture('garden', { lines: ['PINEWOOD GARDEN CENTER'], worldW: 10.4, worldH: 0.95, bg: '#a0663e', fg: '#f6e6c4' }), ...SIGN_OPTS })
     );
     name.position.set(0, 5.1, PD / 2 + 0.06);
     pav.add(name);
@@ -261,7 +262,7 @@ function buildGardenCenter() {
     box(cafe, 7.2, 0.8, 0.12, trimGreenMat, 0, 4.5, CD / 2 + 0.1);
     const cafeSign = new THREE.Mesh(
       new THREE.PlaneGeometry(6.8, 0.62),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture(['THE POTTING SHED'], '#2f5e3f', '#f6e6c4', 6.8, 0.62), ...SIGN_OPTS })
+      new THREE.MeshBasicMaterial({ map: logoSignTexture('shed', { lines: ['THE POTTING SHED'], worldW: 6.8, worldH: 0.62, bg: '#2f5e3f', fg: '#f6e6c4' }), ...SIGN_OPTS })
     );
     cafeSign.position.set(0, 4.5, CD / 2 + 0.17);
     cafe.add(cafeSign);
@@ -894,7 +895,7 @@ function buildGardenCenter() {
     [-1, 1].forEach((side) => {
       const face = new THREE.Mesh(
         new THREE.PlaneGeometry(4.2, 1.7), // tussen de palen (die staan voor de randen van het bord)
-        new THREE.MeshBasicMaterial({ map: makeSignTexture(['PINEWOOD GARDEN CENTER', 'PLANTS · TREES · CAFÉ'], '#2f5e3f', '#f6f2ea', 4.2, 1.7), ...SIGN_OPTS })
+        new THREE.MeshBasicMaterial({ map: logoSignTexture('garden', { worldW: 4.2, worldH: 1.7, bg: '#f6f2ea', fit: 0.9 }), ...SIGN_OPTS })
       );
       face.position.set(0, 3.0, side * 0.1);
       if (side < 0) face.rotation.y = Math.PI;

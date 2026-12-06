@@ -992,25 +992,6 @@ const sawLogs = [];
 // ---------------------------------------------------------
 // HERFSTKERMIS
 // ---------------------------------------------------------
-function makeFairSignTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#b8243a';
-  ctx.fillRect(0, 0, 1024, 256);
-  ctx.strokeStyle = '#ffd23f';
-  ctx.lineWidth = 16;
-  ctx.strokeRect(12, 12, 1000, 232);
-  ctx.lineWidth = 14;
-  ctx.strokeStyle = '#5a0f1c';
-  ctx.fillStyle = '#fffaf0';
-  fitText(ctx, 'PINEWOOD FAIR', 512, 112, 1024 - 56, 168, { stroke: true });
-  ctx.fillStyle = '#ffd23f';
-  fitText(ctx, 'RIDES · FOOD · FUN', 512, 206, 760, 52, { weight: 800, role: 'sub' });
-  return signTexture(canvas, 4);
-}
-
 // bord van worldW x worldH meter (canvas in dezelfde verhouding), naam zo groot als past
 function makeStandSignTexture(text, bg, fg, worldW, worldH) {
   const canvas = signCanvas(worldW, worldH, 512);
@@ -1245,7 +1226,7 @@ function buildFair(lot) {
   const board = createOutlinedMesh(new THREE.BoxGeometry(8.2, 2.25, 0.3), logWallMat, 0.04, false);
   board.position.set(0, 4.75, GATE_Z);
   g.add(board);
-  const signMat = new THREE.MeshBasicMaterial({ map: makeFairSignTexture(), ...SIGN_MAT_OPTS });
+  const signMat = new THREE.MeshBasicMaterial({ map: logoSignTexture('fair', { lines: ['PINEWOOD FAIR'], worldW: 7.8, worldH: 1.95, bg: '#b8243a', fg: '#fffaf0' }), ...SIGN_MAT_OPTS });
   [1, -1].forEach((side) => {
     const face = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 1.95), signMat);
     face.position.set(0, 4.75, GATE_Z + side * 0.17);

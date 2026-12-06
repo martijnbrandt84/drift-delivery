@@ -129,6 +129,11 @@ bij overstappen).
      (bruin) of `service` (blauw); de indeling staat in CLAUDE.md.
   7. Logo's van bedrijven staan als SVG in `core/logos.js`; `logoSignTexture(sleutel, { lines, worldW, worldH })`
      zet het logo links en de naam (alle regels even groot, via dezelfde bordregels) rechts, of alleen het logo.
+     Tekst in de logo's is al omgezet naar paden (een SVG als plaatje laadt geen webfonts); de inktlijn komt uit één
+     stijlblok (`SVG_STYLE`, class `n` = zonder lijn). Een merk met `font` (letters als paden met hun voortgang en
+     hoofdletterhoogte) zet de naam op een bord in die letters: `fitText(..., { glyphs })` schaalt ze naar dezelfde
+     hoofdletterhoogte als het gewone bordlettertype, zodat de maatregels en de audit gelijk blijven. Een teken dat
+     ontbreekt, of geen `Path2D` (headless tests): dan het gewone lettertype.
   `tools/tests/signs.test.mjs` bewaakt dit; `node audits/sign-text.mjs --alles` toont elke tekst met maat, rek en
   wat ervoor staat.
 - **Kaart.** Gebouwen krijgen hun soort voor de kaart mee met `tagMap(obj, 'home' | 'shop' | ...)`.
@@ -268,7 +273,7 @@ De lijn-audits zetten het samenvoegen uit (`__PINEWOOD_NO_MERGE__`), omdat ze de
 zonder gameloop en zonder samenvoegen; alles buiten de plek wordt verborgen (`prune`: een object waarvan de omvang de
 plek niet raakt; grote groepen worden per onderdeel bekeken). `<plek>` is een kaveltype (`motel`, `coffee/river`,
 `villa`, `store`, ...), een stukje van een kavel (`motel@12,8,14`: lot-lokaal midden en straal) of `x,z,straal`
-(bijvoorbeeld in Downtown). Logo's laden asynchroon; de studio wacht daarom 2,5 s (`&wait=`) voor het tekenen. Met `&shot=1` tekent de studio vaste beelden
+(bijvoorbeeld in Downtown; de camera staat dan op de hoogte van het terrein, ook op een heuvel). Logo's laden asynchroon; de studio wacht daarom 2,5 s (`&wait=`) voor het tekenen. Met `&shot=1` tekent de studio vaste beelden
 (`&views=voor,schuin,boven,dichtbij,achter`) in één raster en zet het resultaat als afbeelding neer; zonder `shot`
 kun je rondkijken (OrbitControls; alleen tekenen als de camera beweegt).
 

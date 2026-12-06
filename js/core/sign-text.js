@@ -37,7 +37,15 @@ export function signTexture(canvas, anisotropy = 0) {
   return tex;
 }
 
-function measure(ctx, text, px, weight) {
+// glyphs: de letters van een merk (logos.js, font: { cap, g: { teken: [pad, voortgang] } } op lettergrootte 100).
+// Ze worden zo geschaald dat de hoofdletters even hoog zijn als bij het gewone lettertype (px * CAP_RATIO),
+// zodat dezelfde maatregels en de audit gelden.
+function glyphScale(glyphs, px) {
+  return (px * CAP_RATIO) / glyphs.cap;
+}
+
+function measure(ctx, text, px, weight, glyphs = null) {
+  if (glyphs) return [...text].reduce((w, ch) => w + glyphs.g[ch][1], 0) * glyphScale(glyphs, px);
   ctx.font = `${weight} ${px}px ${SIGN_FONT}`;
   const m = ctx.measureText(text);
   return m && m.width ? m.width : 0;
@@ -53,31 +61,57 @@ export function fitSize(ctx, text, boxW, boxH, opts = {}) {
 }
 
 function fitMeasure(ctx, str, boxW, boxH, opts) {
-  const { weight = 900, maxPx = Infinity, stroke = false } = opts;
+  const { weight = 900, maxPx = Infinity, stroke = false, glyphs = null } = opts;
   const pad = Math.min(boxW, boxH) * SIGN_MARGIN;
   const w = Math.max(1, boxW - pad * 2 - (stroke ? ctx.lineWidth || 0 : 0));
   let px = Math.max(4, Math.floor(Math.min(maxPx, boxH - pad * 2)));
-  let tw = measure(ctx, str, px, weight);
+  let tw = measure(ctx, str, px, weight, glyphs);
   for (let i = 0; i < 6 && tw > w; i++) {
     px = Math.max(4, Math.floor(px * (w / tw) * 0.995));
-    tw = measure(ctx, str, px, weight);
+    tw = measure(ctx, str, px, weight, glyphs);
   }
   return { px, tw, w, pad };
 }
 
 export function fitText(ctx, text, cx, cy, boxW, boxH, opts = {}) {
-  const { stroke = false, align = 'center', role = 'name' } = opts;
+  const { stroke = false, align = 'center', role = 'name', glyphs = null } = opts;
   const str = String(text);
   const { px, tw, w, pad } = fitMeasure(ctx, str, boxW, boxH, opts);
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
   const x = align === 'left' ? cx + pad : cx;
   const y = cy + px * 0.04; // optisch midden (hoofdletters)
-  if (stroke) ctx['strokeText'](str, x, y);
-  ctx['fillText'](str, x, y);
   const left = align === 'left' ? x : x - tw / 2;
+  if (glyphs && typeof Path2D !== 'undefined') drawGlyphs(ctx, str, glyphs, px, left, cy, stroke);
+  else {
+    ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    if (stroke) ctx['strokeText'](str, x, y);
+    ctx['fillText'](str, x, y);
+  }
   signTextLog.push({ text: str, px, boxW, boxH, width: tw, room: w, canvas: ctx.canvas, role, left, right: left + tw, y });
   return px;
+}
+
+// Merkletters tekenen: hoofdletters gecentreerd rond cy, vanaf left (canvas-pixels).
+const glyphPaths = new Map();
+function drawGlyphs(ctx, str, glyphs, px, left, cy, stroke) {
+  const k = glyphScale(glyphs, px);
+  const lw = ctx.lineWidth;
+  ctx.save();
+  ctx.translate(left, cy + (px * CAP_RATIO) / 2);
+  ctx.scale(k, k);
+  ctx.lineWidth = lw / k;
+  ctx.lineJoin = 'round';
+  [...str].forEach((ch) => {
+    const [d, adv] = glyphs.g[ch];
+    if (d) {
+      if (!glyphPaths.has(d)) glyphPaths.set(d, new Path2D(d));
+      const path = glyphPaths.get(d);
+      if (stroke) ctx.stroke(path);
+      ctx.fill(path);
+    }
+    ctx.translate(adv, 0);
+  });
+  ctx.restore();
 }
 
 // Hoe breed wordt deze tekst (in meters) als de hoofdletters capM hoog zijn? Om een bord op maat te maken.

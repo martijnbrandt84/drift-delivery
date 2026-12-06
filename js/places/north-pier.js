@@ -7,6 +7,7 @@ import { PARK_BAY_W, PARK_BAY_D, PARK_AISLE, markBay, houseWindows, warmWindowMa
 import { tagMap } from '../core/map-tags.js';
 import { declareScale } from '../core/scale.js';
 import { fitText, signTexture as canvasTexture } from '../core/sign-text.js';
+import { logoSignTexture } from '../core/logos.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { drapeLane } from '../world/ground-layers.js';
 
@@ -24,17 +25,6 @@ import { drapeLane } from '../world/ground-layers.js';
 // =========================================================
 const lot = ruralLots.find((l) => l.type === 'fishstall');
 
-function signTexture(text, bg, fg, w = 512, h = 128, font = 64) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = fg;
-  fitText(ctx, text, w / 2, h / 2, w, h, { maxPx: font });
-  return canvasTexture(c);
-}
 function menuTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
@@ -221,11 +211,11 @@ function buildLobsterShack() {
         shack.add(trim);
       });
     });
-    // bord LOBSTER SHACK in de punt van de gevel
-    const signW = 4.4, signH = 1.0;
-    const SIGN_Y = 0.4 + WALL + 0.35; // laag in de punt, vrij van de dakrand (beter leesbaar)
+    // bord met het logo (Lobster boven de golf, SHACK) in de punt van de gevel
+    const signW = 2.6, signH = 1.75;
+    const SIGN_Y = 0.4 + WALL + 0.45; // laag in de punt, vrij van de dakrand (beter leesbaar)
     box(shack, signW + 0.2, signH + 0.2, 0.12, woodDark, 0, SIGN_Y, D / 2 + 0.08);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), new THREE.MeshBasicMaterial({ map: signTexture('LOBSTER SHACK', '#fdf8ee', '#b8412f', 1024, 232, 170), ...SIGN_OPTS }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), new THREE.MeshBasicMaterial({ map: logoSignTexture('lobster', { worldW: signW, worldH: signH, bg: '#fdf8ee', fit: 0.94 }), ...SIGN_OPTS }));
     sign.position.set(0, SIGN_Y, D / 2 + 0.15);
     shack.add(sign);
     // loket (links) met toonbank, vis op ijs en een blauw-witte luifel

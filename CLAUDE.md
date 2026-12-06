@@ -199,6 +199,14 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   een balkon (balustrade met balusters en hoekpijlers) en een openslaande balkondeur. Dakkapellen staan op het voorvlak
   van het dak, met een eigen zadeldakje, en lopen achter het dak in. De losse garage en het garageplein liggen op de
   hoogte van het grind (geen losse verhoging); het plein loopt met ronde hoeken over in de rand van de oprijlaan. Op het hele villaterrein geen bos (`nearHomeLot`).
+- **Torens in het landschap** (gekozen V1, U2, S1): de **vuurtoren** op het zandeiland (`world/scenery.js`) is een
+  Great Lakes-vuurtoren op ware grootte: witte stenen kegeltoren (~17 m) op een stenen voet met raampjes langs de trap,
+  een zwarte omloop met reling, glazen lichthuis met zwarte koepel en windvaan, en een wit wachtershuis met rood
+  zadeldak (puntgevel naar het dorp) dat met een gangetje aan de toren vastzit. De **uitkijktoren** op de bosheuvel
+  (`world/island-scenery.js`) is een houten brandwachttoren: vier zware poten met X-schoren, een zigzagtrap met
+  bordessen, omloop met reling, cabine met ramen rondom en opgeklapte groene luiken, groen schilddak. De
+  **strandwachttorens** zijn Californisch: blauw hutje op witte palen met ramen rondom, dekje met reling naar zee,
+  loopplank naar het strand, geel dak, rode vlag en een reddingsboei.
 - **Waterlelies** (`world/lilies.js`): groepjes langs de oevers van het meer bij het dorp, Moose Lake, Fox Lake en de
   vijver in de vallei, in het ondiepe water (niet bij de steiger, het eilandje of een weg). Bladeren 0,5-0,8 m doorsnee
   (iets groter dan echt, niet groter), 12-20 per groepje, met een inktrand als lijn.
@@ -325,12 +333,26 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   (loopt over in die van de buren, langs de zijgevel waar een pand dieper is), **geen** stoep langs de zijkanten naar
   voren; roldeuren voor de bevoorrading, dienstdeuren met lampje en afvalcontainers (omver te duwen). Geen weg achter
   de winkels.
-- **Logo's van bedrijven**: eenvoudige vlakke vormen met inktlijn, zoals de eerste logoronde (de verfijndere
-  variant met schaduwtinten en boogtekst is afgewezen). De naam staat altijd helemaal op één ondergrond: niet half
-  over de rand van een vlak, niet buiten het logo en niet achter een vorm. Lichte tekst op een kleurvlak krijgt een
-  inktrand; donkere tekst op een lichte ondergrond niet. Gekozen (in `core/logos.js`): Pine Burger A (met tomaat en
-  sla), Pine Coffee C, Mall B, Timber A, Air A, Piney's A, Moose Lake Lodge M2 (eland in profiel bij zonsondergang, alles binnen het rondje); Motel L2 (schuin paneel met ster); Garden Center, Cinema, Fresh Fish en Fair
-  hebben nog geen logo (keuze uit de nieuwe ronde D/E/F volgt).
+- **Logo's van bedrijven** (`core/logos.js`, logorondes december 2026): eenvoudige vlakke vormen met een **dikke
+  inktlijn** (ook om de vlakken binnen het logo), een tikje modern, en per merk **een eigen lettertype dat past bij
+  het beeld en de functie** (vrije Google Fonts; in het logo omgezet naar vormen). Geen schaduwtinten of boogtekst.
+  De naam staat altijd helemaal op één ondergrond: niet half over de rand van een vlak, niet buiten het logo en niet
+  achter een vorm. Lichte tekst op een kleurvlak krijgt een inktrand; donkere tekst op een lichte ondergrond niet.
+  Een bord met het beeldmerk en de naam ernaast zet de naam in de letters van het merk. Gekozen:
+  North Beach Motel (gestapeld schuin paneel met ster, Righteous), Pine Burger (op één regel, Luckiest Guy), Pine
+  Coffee (beker met den, Urbanist), Pinewood Mall (de tas, naam eronder, Righteous), Pinewood Timber (zaagblad, Bebas
+  Neue), Piney's (ijsje zonder lijnen in het hoorntje, Fredoka), Moose Lake Lodge (eland bij zonsondergang, Zilla
+  Slab), Pinewood Air (opstijgend vliegtuig boven de dennen, Racing Sans One), Pinewood Garden Center (ovaal
+  woordmerk met blad, Grandstander), Lobster Shack (script boven een golf, Damion met Teko), Pinewood Fair (houten
+  achtbaan tussen de dennen, Bungee), Pinewood Cinema (de zaal van bovenaf: doek en drie rijen, Urbanist), Pinewood
+  Outfitters (donker vlak met berg, Patua One), Pinewood Market (mand met fruit, liggend, Fredoka), Pinewood Farm
+  (rode schuur met naam in een balk, Arvo), Sunny Acres (zon boven de wei, Chewy), The Potting Shed (donker vlak met
+  bloempot, Pangolin). De bedrijven in Downtown (Starlight Cafe, de bank, Northwoods) krijgen later een logo.
+  **Waar de nieuwe logo's hangen**: tuincentrum op de gevel (logo met naam) en op het bord aan de weg (het hele
+  logo), The Potting Shed op de pui van het café, Lobster Shack in de punt van de gevel, Pinewood Fair op de poort,
+  Pinewood Cinema in de twee posterkasten naast de deuren (de filmposters op de zijgevels), Pinewood Market en
+  Pinewood Outfitters op hun gevel en op de zuil (net als PINEWOOD MALL op de luifel), Pinewood Farm op een bord
+  boven de kraam aan de weg, Sunny Acres op beide kopgevels van de melkstal.
 - **Tekst op borden past altijd**: via `fitText`/`fitLines` (`core/sign-text.js`), canvas in de verhouding van het
   bord, namen minstens 0,14 m hoog, niets voor de tekst. Te lang: over meer regels, of het bord (geen wegwijzer)
   groter, of de tekst korter. Regels in

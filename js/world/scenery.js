@@ -9,6 +9,7 @@ import { createPineFast, createShrubFast } from './props.js';
 import { getTerrainHeight } from './terrain.js';
 import { tagMap } from '../core/map-tags.js';
 import { markDynamic } from '../core/static.js';
+import { declareScale } from '../core/scale.js';
 import { signCanvas, signTexture, fitLines, wrapWords } from '../core/sign-text.js';
 import { clearPaths } from '../places/town-kit.js';
 
@@ -436,80 +437,131 @@ export let lighthouseBeamMat = null;
 // Lantaarnglas: overdag gewoon glas, 's nachts brandend (zie ui-controls.js)
 export const lighthouseLanternMat = new THREE.MeshBasicMaterial({ color: 0x9fc8d9 });
 
+// Gekozen ontwerp V1 (Great Lakes): een witte stenen kegeltoren met een zwart lichthuis en een omloop met reling,
+// en het wachtershuis met rood dak dat via een gangetje aan de toren vastzit. Ware grootte (geen schaal op de groep).
+export const LIGHTHOUSE = { towerH: 13.0, rBot: 2.5, rTop: 1.55, house: { x0: -10.2, x1: -4.2, z0: -2.6, z1: 2.6, wall: 3.2, ridge: 6.2 } };
 function buildLighthouse() {
   const x = SANDBAR_ISLAND.x;
   const z = SANDBAR_ISLAND.z;
   const baseY = getTerrainHeight(x, z);
   const g = tagMap(new THREE.Group(), 'civic');
+  const { towerH: TH, rBot, rTop, house: HS } = LIGHTHOUSE;
+  const whiteMat = registerSeasonalMat(0xf5f1e6, 0xffffff);
+  const stoneMat = makeToonMat(0x9b917f);
+  const blackMat = makeToonMat(0x2b2f31);
+  const redMat = makeToonMat(0xc63b3b);
+  const roofMat = registerSeasonalMat(0xb8352c, 0xf2f6fb);
+  const glassMat = makeToonMat(0x9fc8d9);
+  const ink = makeToonMat(0x2a1810);
+  const add = (geo, mat, px, py, pz, line = 0.04, ry = 0) => {
+    const m = createOutlinedMesh(geo, mat, line, false);
+    m.position.set(px, py, pz);
+    m.rotation.y = ry;
+    g.add(m);
+    return m;
+  };
+  const rAt = (y) => rBot + (rTop - rBot) * ((y - 1.0) / (TH - 1.0)); // straal van de toren op hoogte y
 
-  const base = createOutlinedMesh(new THREE.CylinderGeometry(1.5, 1.7, 0.6, 12), makeToonMat(0x8d8379), 0.045, false);
-  base.position.y = 0.3;
-  g.add(base);
-
-  const towerWhiteMat = makeToonMat(0xf5f1e6);
-  const towerRedMat = makeToonMat(0xc63b3b);
-  // zes strepen van 1 m, om en om wit en rood (taps toelopend van 1,25 naar 0,65 m)
-  const bands = [];
-  for (let i = 0; i < 6; i++) {
-    bands.push({ y: 1.1 + i, h: 1.0, rBot: 1.25 - i * 0.1, rTop: 1.15 - i * 0.1, mat: i % 2 ? towerRedMat : towerWhiteMat });
-  }
-  bands.forEach((b) => {
-    const seg = createOutlinedMesh(new THREE.CylinderGeometry(b.rTop, b.rBot, b.h, 12), b.mat, 0.045, true);
-    seg.position.y = b.y;
-    g.add(seg);
+  // stenen voet en de taps toelopende witte toren
+  add(new THREE.CylinderGeometry(2.95, 3.1, 1.0, 16), stoneMat, 0, 0.5, 0, 0.05);
+  add(new THREE.CylinderGeometry(rTop, rBot, TH - 1.0, 18), whiteMat, 0, 1.0 + (TH - 1.0) / 2, 0, 0.06);
+  // deur (naar de kant van het huis), raampjes in een spiraal langs de trap
+  const doorA = -Math.PI / 2; // naar het dorp (+z)
+  add(new THREE.BoxGeometry(1.05, 2.2, 0.3), redMat, Math.cos(doorA) * (rAt(2.1) - 0.05), 2.1, -Math.sin(doorA) * (rAt(2.1) - 0.05), 0.03, doorA + Math.PI / 2);
+  add(new THREE.BoxGeometry(1.35, 0.25, 0.5), whiteMat, Math.cos(doorA) * (rAt(3.3)), 3.35, -Math.sin(doorA) * rAt(3.3), 0.025, doorA + Math.PI / 2);
+  [[0.2, 4.6], [Math.PI * 1.1, 7.2], [Math.PI * 0.45, 9.8], [Math.PI * 1.45, 11.6]].forEach(([a, y]) => {
+    const r = rAt(y) - 0.02;
+    add(new THREE.BoxGeometry(0.55, 0.9, 0.2), glassMat, Math.cos(a) * r, y, -Math.sin(a) * r, 0.025, a + Math.PI / 2);
   });
+  // omloop met reling
+  add(new THREE.CylinderGeometry(2.45, 2.25, 0.35, 18), blackMat, 0, TH + 0.17, 0, 0.04);
+  const railY = TH + 0.35;
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    add(new THREE.CylinderGeometry(0.04, 0.04, 1.0, 5), blackMat, Math.cos(a) * 2.3, railY + 0.5, Math.sin(a) * 2.3, 0.015);
+  }
+  const rail = createOutlinedMesh(new THREE.TorusGeometry(2.3, 0.05, 5, 32), blackMat, 0.015, false);
+  rail.rotation.x = Math.PI / 2;
+  rail.position.y = railY + 1.0;
+  g.add(rail);
+  // lichthuis: glas met zwarte stijlen, koepel, knop en windvaan
+  add(new THREE.CylinderGeometry(1.25, 1.25, 0.6, 12), blackMat, 0, railY + 0.3, 0, 0.035);
+  add(new THREE.CylinderGeometry(1.1, 1.1, 1.8, 12), lighthouseLanternMat, 0, railY + 1.5, 0, 0.035);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    add(new THREE.BoxGeometry(0.1, 1.8, 0.1), blackMat, Math.cos(a) * 1.12, railY + 1.5, Math.sin(a) * 1.12, 0.012);
+  }
+  add(new THREE.CylinderGeometry(1.25, 1.25, 0.18, 12), blackMat, 0, railY + 2.49, 0, 0.03);
+  add(new THREE.SphereGeometry(1.2, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), blackMat, 0, railY + 2.58, 0, 0.035);
+  add(new THREE.SphereGeometry(0.22, 8, 6), blackMat, 0, railY + 3.85, 0, 0.02);
+  add(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 5), blackMat, 0, railY + 4.3, 0, 0.012);
+  add(new THREE.BoxGeometry(0.7, 0.28, 0.04), blackMat, 0.25, railY + 4.55, 0, 0.012);
+  const lampY = railY + 1.5;
 
-  const galleryMat = makeToonMat(0x2f3638);
-  const gallery = createOutlinedMesh(new THREE.CylinderGeometry(0.85, 0.85, 0.22, 12), galleryMat, 0.03, false);
-  gallery.position.y = 6.7;
-  g.add(gallery);
+  // wachtershuis (wonen): anderhalve laag, zadeldak met de punt naar voren (+z), schoorsteen, verbonden met een gangetje
+  const hx = (HS.x0 + HS.x1) / 2, hw = HS.x1 - HS.x0, hd = HS.z1 - HS.z0;
+  add(new THREE.BoxGeometry(hw + 0.3, 0.9, hd + 0.3), stoneMat, hx, 0.0, 0, 0.04); // voet tot in de grond
+  add(new THREE.BoxGeometry(hw, HS.wall, hd), whiteMat, hx, 0.45 + HS.wall / 2, 0, 0.05);
+  // gevel van de puntgevels (driehoek) en het dak
+  const gable = new THREE.Shape();
+  gable.moveTo(-hw / 2, 0); gable.lineTo(hw / 2, 0); gable.lineTo(0, HS.ridge - HS.wall); gable.closePath();
+  const gableGeo = new THREE.ExtrudeGeometry(gable, { depth: hd, bevelEnabled: false });
+  gableGeo.translate(0, 0, -hd / 2);
+  add(gableGeo, whiteMat, hx, 0.45 + HS.wall, 0, 0.04);
+  const pitch = Math.atan2(HS.ridge - HS.wall, hw / 2);
+  const slope = Math.hypot(hw / 2, HS.ridge - HS.wall) + 0.5;
+  [-1, 1].forEach((s) => {
+    const r = add(new THREE.BoxGeometry(slope, 0.2, hd + 0.9), roofMat, hx + s * (hw / 4 + 0.12), 0.45 + HS.wall + (HS.ridge - HS.wall) / 2 + 0.1, 0, 0.04);
+    r.rotation.z = -s * pitch;
+  });
+  add(new THREE.BoxGeometry(0.7, 2.2, 0.7), makeToonMat(0x8d4a3a), hx - 1.4, 0.45 + HS.ridge - 0.2, -1.0, 0.035);
+  // voorgevel (+z): deur met afdakje, twee ramen; zolderraam in de punt
+  const fz = HS.z1 + 0.06;
+  add(new THREE.BoxGeometry(1.05, 2.2, 0.12), redMat, hx - 1.6, 0.45 + 1.1, fz, 0.025);
+  add(new THREE.BoxGeometry(1.6, 0.14, 0.9), roofMat, hx - 1.6, 0.45 + 2.6, fz + 0.4, 0.025);
+  [[hx + 0.2, 0.45 + 1.55], [hx + 2.0, 0.45 + 1.55], [hx, 0.45 + HS.wall + 1.0]].forEach(([wx, wy], i) => {
+    add(new THREE.BoxGeometry(i === 2 ? 0.85 : 1.05, i === 2 ? 1.0 : 1.3, 0.1), glassMat, wx, wy, fz, 0.02);
+    add(new THREE.BoxGeometry(i === 2 ? 1.05 : 1.25, 0.12, 0.2), whiteMat, wx, wy - (i === 2 ? 0.56 : 0.71), fz + 0.06, 0.015);
+  });
+  // ramen aan de lange kanten
+  [-1, 1].forEach((s) => [hx - 1.4, hx + 1.4].forEach((wx) => {
+    add(new THREE.BoxGeometry(1.05, 1.3, 0.1), glassMat, wx, 0.45 + 1.55, s * (hd / 2 + 0.06), 0.02);
+  }));
+  // gangetje van het huis naar de torendeur, met plat rood dakje
+  const gx0 = HS.x1, gx1 = -1.6;
+  add(new THREE.BoxGeometry(gx1 - gx0 + 0.6, 2.6, 2.0), whiteMat, (gx0 + gx1) / 2, 0.45 + 1.3 - 0.2, 0, 0.04);
+  add(new THREE.BoxGeometry(gx1 - gx0 + 0.8, 0.22, 2.4), roofMat, (gx0 + gx1) / 2, 0.45 + 2.6, 0, 0.03);
+  declareScale(g, { kind: 'home', floors: 1, door: 2.2, doorW: 1.05, window: 1.3, ground: HS.wall });
 
-  const lanternRoom = createOutlinedMesh(new THREE.CylinderGeometry(0.55, 0.6, 1.1, 10), lighthouseLanternMat, 0.035, false);
-  lanternRoom.position.y = 7.35;
-  g.add(lanternRoom);
-
-  const roofCone = createOutlinedMesh(new THREE.ConeGeometry(0.72, 0.9, 10), galleryMat, 0.03, false);
-  roofCone.position.y = 8.3;
-  g.add(roofCone);
-
-  const beaconLight = new THREE.PointLight(0xfff0b0, 0, 60, 1.3);
-  beaconLight.position.y = 7.4;
+  const beaconLight = new THREE.PointLight(0xfff0b0, 0, 90, 1.3);
+  beaconLight.position.y = lampY;
   g.add(beaconLight);
   lighthouseBeacon = beaconLight;
 
   const beamPivot = new THREE.Group();
-  beamPivot.position.set(0, 7.4, 0);
-
-  const beamLength = 34;
-  const beamRadius = 5.2;
-  // afgeknotte kegel: de bundel begint met de breedte van de lantaarn (geen punt) en waaiert uit
-  const beamGeo = new THREE.CylinderGeometry(0.38, beamRadius, beamLength, 16, 1, true); // begint ruim binnen de lantaarn (straal ~0,57, hoogte 1,1)
-  // Smalle kant naar +Z draaien en het hele lichaam naar voren schuiven:
-  // de smalle kant ligt nu op z = 0 (in de lantaarn) en het brede eind op z = beamLength.
+  beamPivot.position.set(0, lampY, 0);
+  const beamLength = 60;
+  const beamRadius = 9;
+  // afgeknotte kegel: de bundel begint met de breedte van het lichthuis (geen punt) en waaiert uit
+  const beamGeo = new THREE.CylinderGeometry(0.7, beamRadius, beamLength, 16, 1, true);
+  // smalle kant naar +Z draaien en naar voren schuiven: de smalle kant ligt in het lichthuis
   beamGeo.rotateX(-Math.PI / 2);
   beamGeo.translate(0, 0, beamLength * 0.5);
-
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: 0xfff1b8,
-    transparent: true,
-    opacity: 0.16,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  });
-
-  const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-  beamPivot.add(beamMesh);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+  beamPivot.add(new THREE.Mesh(beamGeo, beamMat));
   g.add(beamPivot);
   beamPivot.visible = false; // alleen 's nachts aan
   lighthouseBeamPivot = beamPivot;
   markDynamic(beamPivot); // draait/beweegt (zie core/static.js)
   lighthouseBeamMat = beamMat;
 
-  // Flink groter: een echte vuurtoren die boven het meer uitsteekt
-  g.scale.setScalar(1.75);
   g.position.set(x, baseY, z);
   scene.add(g);
-  hardColliders.push({ x, z, r: 3.4 });
+  hardColliders.push({ x, z, r: 3.2 });
+  for (let lx = HS.x0 + 1.2; lx <= HS.x1 - 1.0; lx += 2.0) {
+    hardColliders.push({ x: x + lx, z: z - 1.4, r: 1.5 }, { x: x + lx, z: z + 1.4, r: 1.5 });
+  }
+  hardColliders.push({ x: x - 3.0, z, r: 1.2 });
 }
 
 buildLighthouse();
@@ -527,6 +579,8 @@ buildLighthouse();
     const pz = iz + Math.sin(ang) * rr;
     const py = getTerrainHeight(px, pz);
     if (py < WATER_LEVEL + 0.2) return;
+    const H = LIGHTHOUSE.house;
+    if (px - ix > H.x0 - 2.0 && px - ix < 0 && Math.abs(pz - iz) < H.z1 + 2.5) return; // niet in het wachtershuis
     if (kind === 'p') {
       const sc = 0.55 + Math.random() * 0.2;
       const pine = createPineFast(sc);

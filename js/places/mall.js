@@ -118,6 +118,13 @@ function facadeLetters(g, text, bg, fg, w, h, x, y, z) {
   g.add(m);
   return m;
 }
+// Naam met het logo ervoor, in de letters van het merk
+function facadeLogo(g, key, text, bg, fg, w, h, x, y, z) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: logoSignTexture(key, { lines: [text], worldW: w, worldH: h, bg, fg }), ...SIGN_MAT_OPTS }));
+  m.position.set(x, y, z);
+  g.add(m);
+  return m;
+}
 // Glas dat 's avonds oplicht, met een kozijn
 function litGlass(g, w, h, x, y, z) {
   const gl = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(w, h), warmWindowMat));
@@ -168,7 +175,7 @@ export function createMarket__build(w = 19, d = 26) {
   bronzeWindow(g, -2.0, 3.55, 3.2, 1.0, 1.0);
   bronzeWindow(g, 2.0, 3.55, 3.2, 1.0, 1.0);
   box(g, 9.2, 0.3, 1.6, bronzeMat, 0, 3.3, 1.8); // luifel boven de deuren
-  facadeLetters(g, 'PINEWOOD MARKET', '#cdbb9c', '#2d6a40', 8.4, 1.1, 0, 7.3, 1.02);
+  facadeLogo(g, 'market', 'PINEWOOD MARKET', '#cdbb9c', '#2d6a40', 8.4, 1.1, 0, 7.3, 1.02);
   // ramen in de vleugels: begane grond en verdieping
   [-w / 2 + 2.6, w / 2 - 2.6].forEach((x) => {
     bronzeWindow(g, x, 1.1, 2.6, 1.8, 0);
@@ -208,7 +215,7 @@ export function createMallCenter__build(w = 22, d = 24) {
   g.add(dr);
   box(g, 0.06, 2.6, 0.04, bronzeMat, 0, 1.3, zf + 0.2, 0.006);
   box(g, 12.6, 0.7, 1.8, bronzeMat, 0, 3.75, zf + 0.9);
-  facadeLetters(g, 'PINEWOOD MALL', '#8a6a3a', '#f6e6c4', 7.0, 0.5, 0, 3.75, zf + 1.81);
+  facadeLogo(g, 'mall', 'PINEWOOD MALL', '#8a6a3a', '#f6e6c4', 7.0, 0.5, 0, 3.75, zf + 1.81);
   [-w / 2 + 2, w / 2 - 2].forEach((x) => {
     bronzeWindow(g, x, 1.2, 2.2, 1.8, 0);
     bronzeWindow(g, x, 4.9, 2.2, 1.6, 0);
@@ -299,7 +306,7 @@ export function createOutfitters__build(w = 13, d = 18) {
   g.add(dr);
   const lw = Math.min(8.0, w - 1.6);
   box(g, lw + 0.8, 1.1, 0.14, trimWhiteMat, 0, 8.05, 0.08);
-  facadeLetters(g, 'PINEWOOD OUTFITTERS', '#f6f2ea', '#7b2d26', lw, 0.66, 0, 8.05, 0.16);
+  facadeLogo(g, 'outfitters', 'PINEWOOD OUTFITTERS', '#f6f2ea', '#7b2d26', lw, 0.66, 0, 8.05, 0.16);
   return g;
 }
 
@@ -605,7 +612,10 @@ export function buildGeneralStore() {
       if (side < 0) t.rotation.y = Math.PI;
       pylon.add(t);
       [['MARKET', '#2d6a40'], ['BAKERY · DINER', '#7b2d26'], ['OUTFITTERS', '#2f5e3f']].forEach(([label, bg], i) => {
-        const t2 = mallTextPlane(label, bg, '#ffffff', 3.4, 0.62);
+        const key = { MARKET: 'market', OUTFITTERS: 'outfitters' }[label];
+        const t2 = key
+          ? new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.62), new THREE.MeshBasicMaterial({ map: logoSignTexture(key, { lines: [label], worldW: 3.4, worldH: 0.62, bg, fg: '#ffffff' }), ...SIGN_MAT_OPTS }))
+          : mallTextPlane(label, bg, '#ffffff', 3.4, 0.62);
         t2.position.set(0, 6.15 - i * 0.8, side * 0.57);
         if (side < 0) t2.rotation.y = Math.PI;
         pylon.add(t2);

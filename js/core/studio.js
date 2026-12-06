@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { scene, camera, renderer, sunLight } from './scene-setup.js';
 import { ruralLots } from '../world/water-lots.js';
 import { sunDirection } from './ui-controls.js';
+import { getTerrainHeight } from '../world/terrain.js';
 
 export const studioParam = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('studio') : null;
 
@@ -64,7 +65,7 @@ export function runStudio(spec) {
   const params = new URLSearchParams(location.search);
   const shot = params.get('shot') === '1';
   const spot = resolveSpot(spec);
-  const gy = spot.y ?? 0;
+  const gy = spot.y ?? Math.max(0, getTerrainHeight(spot.x, spot.z)); // vrije plek: op de hoogte van het terrein
   const area = new THREE.Box3(new THREE.Vector3(spot.x - spot.r * 1.15, -1e4, spot.z - spot.r * 1.15), new THREE.Vector3(spot.x + spot.r * 1.15, 1e4, spot.z + spot.r * 1.15));
   const hidden = prune(area, spot.r);
 

@@ -466,6 +466,9 @@ buildMountainBoulders();
 // =========================================================
 // UITKIJKTOREN OP DE HOOGSTE BOSHEUVEL (langs het Timber Trail)
 // =========================================================
+// Gekozen ontwerp U2: houten brandwachttoren zoals in de Amerikaanse staatsbossen. Vier zware houten poten die naar
+// boven toe naar binnen lopen, op elk vlak X-schoren en liggers, een houten trap in vijf zigzaggende stukken met
+// bordessen, een omloop met reling, een cabine met brede ramen rondom en opgeklapte luiken erboven, groen schilddak.
 function buildFireLookout() {
   const x = LOOKOUT_HILL.x;
   const z = LOOKOUT_HILL.z;
@@ -473,71 +476,125 @@ function buildFireLookout() {
   const g = new THREE.Group();
   const woodMat = registerSeasonalMat(0x7a4a2a, 0x8a6a55);
   const darkWoodMat = makeToonMat(0x5a3520);
-  const cabinMat = registerSeasonalMat(0xc9a273, 0xd8c8b8);
-  const roofMat = registerSeasonalMat(0x9c3b2e, 0xf2f6fb);
-
-  const legH = 9.0;
-  const footHalf = 2.4;
-  const topHalf = 1.5;
+  const stairMat = makeToonMat(0xb08a5a);
+  const cabinMat = registerSeasonalMat(0xb58a5c, 0xd8c8b8);
+  const trimMat = makeToonMat(0xf7ead9);
+  const greenMat = registerSeasonalMat(0x2f5e3f, 0xf2f6fb);
+  const shutterMat = makeToonMat(0x2f5e3f);
+  const stoneMat = makeToonMat(0x8d8379);
   const up = new THREE.Vector3(0, 1, 0);
-  const footStoneMat = makeToonMat(0x8d8379);
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-    // Schuin aflopende poten: van de voet (op de eigen grondhoogte, iets ingegraven) tot onder het plateau
+  // balk van punt a naar punt b
+  const beam = (a, b, w, mat, line = 0.025) => {
+    const dir = b.clone().sub(a);
+    const m = createOutlinedMesh(new THREE.BoxGeometry(w, dir.length(), w), mat, line, false);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(up, dir.normalize());
+    g.add(m);
+    return m;
+  };
+  const box = (w, h, d, mat, px, py, pz, line = 0.03) => {
+    const m = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), mat, line, false);
+    m.position.set(px, py, pz);
+    g.add(m);
+    return m;
+  };
+
+  const legH = 12.0;
+  const footHalf = 2.9;
+  const topHalf = 1.7;
+  const halfAt = (y) => THREE.MathUtils.lerp(footHalf, topHalf, y / legH);
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  corners.forEach(([sx, sz]) => {
+    // poot van de eigen grondhoogte (iets ingegraven) tot onder de omloop, op een betonnen poer
     const footY = getTerrainHeight(x + sx * footHalf, z + sz * footHalf) - baseY - 0.35;
-    const bottom = new THREE.Vector3(sx * footHalf, footY, sz * footHalf);
-    const top = new THREE.Vector3(sx * topHalf, legH + 0.05, sz * topHalf);
-    const dir = top.clone().sub(bottom);
-    const len = dir.length();
-    const leg = createOutlinedMesh(new THREE.BoxGeometry(0.32, len, 0.32), woodMat, 0.035);
-    leg.position.copy(bottom).add(top).multiplyScalar(0.5);
-    leg.quaternion.setFromUnitVectors(up, dir.normalize());
-    g.add(leg);
-    const stone = createOutlinedMesh(new THREE.BoxGeometry(0.75, 0.5, 0.75), footStoneMat, 0.03, false);
-    stone.position.set(sx * footHalf, footY + 0.45, sz * footHalf);
-    g.add(stone);
+    beam(new THREE.Vector3(sx * footHalf, footY, sz * footHalf), new THREE.Vector3(sx * topHalf, legH + 0.05, sz * topHalf), 0.36, woodMat, 0.035);
+    box(0.8, 0.6, 0.8, stoneMat, sx * footHalf, footY + 0.5, sz * footHalf);
   });
-  // Kruisverbanden
-  [2.4, 5.0, 7.4].forEach((by) => {
-    const half = THREE.MathUtils.lerp(footHalf, topHalf, by / legH);
-    [0, Math.PI / 2].forEach((rot) => {
-      [-1, 1].forEach((side) => {
-        const brace = createOutlinedMesh(new THREE.BoxGeometry(half * 2 + 0.3, 0.18, 0.18), darkWoodMat, 0.025, false);
-        brace.position.set(rot === 0 ? 0 : side * half, by, rot === 0 ? side * half : 0);
-        brace.rotation.y = rot;
-        g.add(brace);
-      });
-    });
-  });
-  const deck = createOutlinedMesh(new THREE.BoxGeometry(4.6, 0.3, 4.6), darkWoodMat, 0.04, true, true);
-  deck.position.y = legH + 0.15;
-  g.add(deck);
-  const cabin = createOutlinedMesh(new THREE.BoxGeometry(3.2, 2.0, 3.2), cabinMat, 0.04);
-  cabin.position.y = legH + 1.3;
-  g.add(cabin);
-  [0, 1, 2, 3].forEach((k) => {
-    const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.9), warmWindowMat));
+  // drie vakken: op elk vlak een ligger en een X-schoor
+  const levels = [0.6, 4.4, 8.2, legH - 0.1];
+  for (let k = 0; k < 4; k++) {
+    const [ax, az] = corners[k], [bx, bz] = corners[(k + 1) % 4];
+    for (let i = 0; i < 3; i++) {
+      const y0 = levels[i], y1 = levels[i + 1];
+      const h0 = halfAt(y0), h1 = halfAt(y1);
+      beam(new THREE.Vector3(ax * h0, y0, az * h0), new THREE.Vector3(bx * h1, y1, bz * h1), 0.16, darkWoodMat);
+      beam(new THREE.Vector3(bx * h0, y0, bz * h0), new THREE.Vector3(ax * h1, y1, az * h1), 0.16, darkWoodMat);
+      if (i > 0) beam(new THREE.Vector3(ax * h0, y0, az * h0), new THREE.Vector3(bx * h0, y0, bz * h0), 0.2, darkWoodMat);
+    }
+  }
+  // trap: vijf steile stukken heen en weer (x-richting), met een bordes aan elk eind
+  const flights = 5;
+  const rise = legH / flights;
+  for (let f = 0; f < flights; f++) {
+    const dir = f % 2 === 0 ? 1 : -1;
+    const zc = f % 2 === 0 ? -0.5 : 0.5;
+    const y0 = f * rise + 0.15, y1 = (f + 1) * rise;
+    const x0 = -dir * 1.15, x1 = dir * 1.15;
+    // twee trapbomen en treden ertussen
+    [-0.42, 0.42].forEach((o) => beam(new THREE.Vector3(x0, y0, zc + o), new THREE.Vector3(x1, y1, zc + o), 0.12, stairMat, 0.02));
+    for (let s = 1; s < 9; s++) {
+      const t = s / 9;
+      box(0.26, 0.06, 0.84, stairMat, THREE.MathUtils.lerp(x0, x1, t), THREE.MathUtils.lerp(y0, y1, t), zc, 0.012);
+    }
+    // leuning aan de buitenkant
+    const ro = zc + (f % 2 === 0 ? -0.45 : 0.45);
+    beam(new THREE.Vector3(x0, y0 + 0.95, ro), new THREE.Vector3(x1, y1 + 0.95, ro), 0.06, darkWoodMat, 0.015);
+    // bordes bovenaan dit stuk (het laatste komt uit in het luik van de omloop)
+    if (f < flights - 1) box(0.9, 0.12, 2.0, stairMat, x1 + dir * 0.45, y1, 0, 0.02);
+  }
+  // omloop met reling
+  const deckHalf = topHalf + 1.0;
+  box(deckHalf * 2, 0.3, deckHalf * 2, darkWoodMat, 0, legH + 0.15, 0, 0.04);
+  const railY = legH + 0.3;
+  for (let k = 0; k < 4; k++) {
     const a = (k * Math.PI) / 2;
-    win.position.set(Math.sin(a) * 1.62, legH + 1.55, Math.cos(a) * 1.62);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    // bovenregel en tussenregel over de hele zijde
+    [1.0, 0.5].forEach((h, i) => {
+      const r = box(deckHalf * 2, i === 0 ? 0.1 : 0.06, i === 0 ? 0.12 : 0.06, woodMat, sa * (deckHalf - 0.05), railY + h, ca * (deckHalf - 0.05), 0.015);
+      r.rotation.y = a;
+    });
+    for (let p = -3; p <= 3; p++) {
+      const t = (p / 3) * (deckHalf - 0.05);
+      box(0.1, 1.0, 0.1, woodMat, sa * (deckHalf - 0.05) + ca * t, railY + 0.5, ca * (deckHalf - 0.05) - sa * t, 0.012);
+    }
+  }
+  // cabine: plankenwand onder, brede ramen rondom, crème lijsten
+  const cabHalf = 2.0;
+  const cabY = railY;
+  box(cabHalf * 2, 1.0, cabHalf * 2, cabinMat, 0, cabY + 0.5, 0, 0.04);
+  box(cabHalf * 2 + 0.08, 0.1, cabHalf * 2 + 0.08, trimMat, 0, cabY + 1.05, 0, 0.02);
+  box(cabHalf * 2, 0.45, cabHalf * 2, cabinMat, 0, cabY + 2.45, 0, 0.03);
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => box(0.18, 1.45, 0.18, trimMat, sx * (cabHalf - 0.05), cabY + 1.82, sz * (cabHalf - 0.05), 0.02));
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    const win = addFrameOutline(new THREE.Mesh(new THREE.PlaneGeometry(cabHalf * 2 - 0.3, 1.1), warmWindowMat));
+    win.position.set(Math.sin(a) * (cabHalf + 0.01), cabY + 1.7, Math.cos(a) * (cabHalf + 0.01));
     win.rotation.y = a;
     g.add(win);
     houseWindows.push({ mesh: win, timer: Math.random() * 10 });
-  });
-  const roof = createOutlinedMesh(new THREE.ConeGeometry(3.0, 1.5, 4), roofMat, 0.045);
-  roof.position.y = legH + 3.05;
+    // twee stijlen in het raam
+    [-0.6, 0.6].forEach((o) => {
+      const st = box(0.08, 1.1, 0.06, trimMat, Math.sin(a) * (cabHalf + 0.03) + Math.cos(a) * o, cabY + 1.7, Math.cos(a) * (cabHalf + 0.03) - Math.sin(a) * o, 0.01);
+      st.rotation.y = a;
+    });
+    // opgeklapt luik boven het raam (schuin naar buiten, als zonnescherm)
+    const sh = box(cabHalf * 2 - 0.1, 0.08, 1.1, shutterMat, Math.sin(a) * (cabHalf + 0.48), cabY + 2.55, Math.cos(a) * (cabHalf + 0.48), 0.02);
+    sh.rotation.y = a;
+    sh.rotateX(0.38);
+  }
+  // groen schilddak met overstek en een bliksemafleider op de top
+  const roof = createOutlinedMesh(new THREE.ConeGeometry(3.4, 1.7, 4), greenMat, 0.045);
+  roof.position.y = cabY + 2.68 + 0.85;
   roof.rotation.y = Math.PI / 4;
   g.add(roof);
-  // Vlaggetje
-  const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 5), darkWoodMat, 0.02, false);
-  pole.position.y = legH + 4.4;
-  g.add(pole);
-  const flag = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.03), new THREE.MeshBasicMaterial({ color: 0xe0452f, side: THREE.DoubleSide })), 0.015);
-  flag.position.set(0.47, legH + 5.0, 0);
-  g.add(flag);
+  beam(new THREE.Vector3(0, cabY + 4.2, 0), new THREE.Vector3(0, cabY + 5.0, 0), 0.05, darkWoodMat, 0.012);
 
   g.position.set(x, baseY, z);
   scene.add(g);
-  hardColliders.push({ x, z, r: 2.9 });
+  hardColliders.push({ x, z, r: 3.3 });
 }
+
 buildFireLookout();
 
 // =========================================================
@@ -590,39 +647,83 @@ buildMoosePier();
 // =========================================================
 // STRANDWACHTTORENS OP DE ZANDSTRANDEN
 // =========================================================
+// Gekozen ontwerp S1 (Californische strandwachttoren): een pastelblauw hutje op witte palen met schoren, ramen
+// rondom, een dekje met reling naar zee (+z), een schuine loopplank naar het strand aan de achterkant, een geel
+// dak, een vlaggenmast met rode vlag en een reddingsboei aan de zijgevel.
 function buildLifeguardTower(x, z, faceYaw) {
   const g = new THREE.Group();
   const whiteMat = registerSeasonalMat(0xf3efe6, 0xffffff);
+  const blueMat = makeToonMat(0x5fb0d8);
+  const roofMat = registerSeasonalMat(0xf2c14e, 0xf2f6fb);
+  const glassMat = makeToonMat(0x2f4f5f);
+  const ringMat = makeToonMat(0xff6a3a);
   const redMat = makeToonMat(0xd9452f);
-  [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([lx, lz]) => {
-    const leg = createOutlinedMesh(new THREE.BoxGeometry(0.18, 2.4, 0.18), whiteMat, 0.025, false);
-    leg.position.set(lx, 1.2, lz);
-    g.add(leg);
+  const up = new THREE.Vector3(0, 1, 0);
+  const box = (w, h, d, mat, px, py, pz, line = 0.025) => {
+    const m = createOutlinedMesh(new THREE.BoxGeometry(w, h, d), mat, line, false);
+    m.position.set(px, py, pz);
+    g.add(m);
+    return m;
+  };
+  const beam = (a, b, w, mat, line = 0.015) => {
+    const dir = b.clone().sub(a);
+    const m = createOutlinedMesh(new THREE.BoxGeometry(w, dir.length(), w), mat, line, false);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(up, dir.normalize());
+    g.add(m);
+  };
+  const FY = 2.4; // vloer
+  // palen (tot in het zand) met schoren onder hut en dek
+  [[-1.2, -1.0], [1.2, -1.0], [-1.2, 1.0], [1.2, 1.0], [-1.2, 2.6], [1.2, 2.6]].forEach(([lx, lz]) => box(0.2, FY + 0.4, 0.2, whiteMat, lx, FY / 2 - 0.2, lz, 0.02));
+  [-1.2, 1.2].forEach((lx) => {
+    beam(new THREE.Vector3(lx, 0.2, -1.0), new THREE.Vector3(lx, FY - 0.15, 1.0), 0.1, whiteMat);
+    beam(new THREE.Vector3(lx, 0.2, 1.0), new THREE.Vector3(lx, FY - 0.15, -1.0), 0.1, whiteMat);
   });
-  const hut = createOutlinedMesh(new THREE.BoxGeometry(2.0, 1.3, 2.0), redMat, 0.04);
-  hut.position.y = 3.05;
-  g.add(hut);
-  const roof = createOutlinedMesh(new THREE.BoxGeometry(2.5, 0.18, 2.5), whiteMat, 0.035);
-  roof.position.y = 3.8;
-  g.add(roof);
-  const ramp = createOutlinedMesh(new THREE.BoxGeometry(0.8, 0.1, 3.0), whiteMat, 0.02, false);
-  ramp.position.set(0, 1.2, 2.0);
-  ramp.rotation.x = 0.75;
-  g.add(ramp);
-  // Parasol ernaast
-  const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 5), whiteMat, 0.015, false);
-  pole.position.set(3.2, 1.1, 0.5);
-  g.add(pole);
-  const shade = createOutlinedMesh(new THREE.ConeGeometry(1.4, 0.55, 8), makeToonMat(0x2f9fd0), 0.03, false);
-  shade.position.set(3.2, 2.35, 0.5);
-  g.add(shade);
+  [-1.0, 1.0].forEach((lz) => beam(new THREE.Vector3(-1.2, 0.2, lz), new THREE.Vector3(1.2, FY - 0.15, lz), 0.1, whiteMat));
+  // vloer: hut en dek naar zee
+  box(2.8, 0.16, 4.1, whiteMat, 0, FY, 0.75, 0.025);
+  // reling om het dek
+  [-1.3, 1.3].forEach((lx) => box(0.07, 0.07, 1.6, whiteMat, lx, FY + 1.0, 1.95, 0.012));
+  box(2.67, 0.07, 0.07, whiteMat, 0, FY + 1.0, 2.75, 0.012);
+  [[-1.3, 1.2], [-1.3, 2.75], [1.3, 1.2], [1.3, 2.75], [0, 2.75], [-0.65, 2.75], [0.65, 2.75], [-1.3, 2.0], [1.3, 2.0]].forEach(([lx, lz]) => box(0.07, 1.0, 0.07, whiteMat, lx, FY + 0.5, lz, 0.01));
+  // hut: blauwe planken, ramen rondom, witte hoeklatten
+  const HW = 2.4, HD = 2.2, HH = 2.2;
+  box(HW, HH, HD, blueMat, 0, FY + 0.08 + HH / 2, 0, 0.035);
+  [[0, HD / 2 + 0.01, 0], [0, -HD / 2 - 0.01, 0], [HW / 2 + 0.01, 0, 1], [-HW / 2 - 0.01, 0, 1]].forEach(([a, b, side]) => {
+    const w = side ? HD - 0.5 : HW - 0.5;
+    const m = box(side ? 0.04 : w, 0.85, side ? w : 0.04, glassMat, side ? a : 0, FY + 1.55, side ? 0 : b, 0.015);
+    m.position.x = side ? a : 0;
+  });
+  box(0.9, 1.95, 0.05, whiteMat, 0, FY + 0.08 + 0.98, HD / 2 + 0.02, 0.015); // deur naar het dek
+  box(0.75, 1.0, 0.03, glassMat, 0, FY + 1.6, HD / 2 + 0.05, 0.01);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => box(0.1, HH, 0.1, whiteMat, sx * HW / 2, FY + 0.08 + HH / 2, sz * HD / 2, 0.012));
+  // geel dak met overstek, iets schuin naar achter
+  const roof = box(HW + 0.9, 0.18, HD + 1.0, roofMat, 0, FY + 0.08 + HH + 0.15, 0.1, 0.03);
+  roof.rotation.x = -0.08;
+  // vlaggenmast met rode vlag
+  box(0.06, 2.2, 0.06, whiteMat, -0.8, FY + HH + 1.3, -0.6, 0.012);
+  const flag = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.03), new THREE.MeshBasicMaterial({ color: 0xd9452f, side: THREE.DoubleSide })), 0.012);
+  flag.position.set(-0.38, FY + HH + 2.1, -0.6);
+  g.add(flag);
+  // reddingsboei aan de zijgevel
+  const ring = createOutlinedMesh(new THREE.TorusGeometry(0.32, 0.09, 6, 14), ringMat, 0.015, false);
+  ring.position.set(HW / 2 + 0.1, FY + 1.0, -0.5);
+  ring.rotation.y = Math.PI / 2;
+  g.add(ring);
+  // loopplank naar het strand aan de achterkant (land)
+  const rampLen = 4.6;
+  const ramp = box(0.9, 0.1, rampLen, whiteMat, 0, FY / 2, -1.1 - Math.cos(Math.asin(FY / rampLen)) * rampLen / 2, 0.02);
+  ramp.rotation.x = -Math.asin(FY / rampLen);
+  for (let k = 1; k < 7; k++) {
+    const t = k / 7;
+    box(0.9, 0.05, 0.06, redMat, 0, FY * (1 - t) + 0.08, -1.1 - Math.cos(Math.asin(FY / rampLen)) * rampLen * t, 0.008);
+  }
 
   g.position.set(x, getTerrainHeight(x, z), z);
   g.rotation.y = faceYaw;
   scene.add(g);
-  hardColliders.push({ x, z, r: 1.4 });
+  hardColliders.push({ x, z, r: 1.7 });
 }
-
 function buildBeachTowers() {
   let placed = 0;
   const usedThetas = [];
