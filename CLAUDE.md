@@ -465,10 +465,15 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   liggende hoeken.
 - **Wijken**: Town Hall Square, Main Street, de westkant, Business (volgt de schuine rand van de bioscoop), Elm
   Street (aan beide kanten rijtjeshuizen tot aan de stoep, geen voortuinen), Lake Park (pier met roeiboten,
-  Lakewalk, kerstboom naast de as, muziekkapel B met koperen koepel, ijskiosk A van Piney's), Elm park.
+  het wandelpad langs de oever, kerstboom naast de as, muziekkapel B met koperen koepel, ijskiosk A van Piney's), Elm park.
 - **Lake Park**: de kerstboom op een ronde bestrating die de helling volgt (geen verhoogd plateau); de muziekkapel
-  met het trapje naar het middenpad en een recht pad ernaartoe (geen bankjes ervoor); een opening in de leuning van de
-  Lakewalk bij de pier; geen lantaarns op de pier. **Elm park**: het pad blijft overal ~4 m van de stoepen en uit de
+  met het trapje naar het middenpad en een recht pad ernaartoe (geen bankjes ervoor); geen lantaarns op de pier; het
+  ijskiosk landwaarts van het pad met de tafeltjes ertussen. **De oever** (gekozen O1, ronde 6; de Lakewalk, een
+  plankier met leuning op de waterlijn, is weg: hij zette een hek voor het meer): gras tot het water met de zandrand,
+  riet en waterlelies, en **één grindpad (2,4 m) rond het hele meer** (`places/lake-trail.js`) op ~6,5 m van het
+  water, tussen het water en de meerweg; het volgt het land en gaat met een houten voetbruggetje (leuning, palen in
+  het water) over de rivier in het noorden en in het westen. Bankjes aan de waterkant van het pad met het gezicht
+  naar het meer; lantaarns (het eilandmodel) alleen in Lake Park, aan de landkant; daarbuiten een donker natuurpad. **Elm park**: het pad blijft overal ~4 m van de stoepen en uit de
   aanloop naar de valleiweg (geen hobbels), twee bankjes langs het rechte stuk aan de buitenkant van de bocht,
   evenwijdig aan het pad en ernaar toe gedraaid, bloemperken aan weerszijden van de ingang.
 - **Maten**: de maatstaf van het eiland (zie Schaal; werken: begane grond 4,0 m, verdieping 3,4 m, deur 2,5 m;
@@ -531,6 +536,10 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 ## Voertuigen en spel
 
 - Geparkeerde auto's horen in parkeervakken, nooit op de rijbaan (de test controleert dat).
+- **Volgcamera** (gekozen rij2, ronde 6; `CHASE_CAM` in `player/camera.js`): 10 m hoog en 17 m achter de auto, en
+  hij kijkt 10-16 m (meer bij hogere snelheid) vóór de auto uit in plaats van op de auto: zo staat de horizon in beeld
+  en zie je waar je naartoe rijdt. Eerst keek hij op de auto (26 graden omlaag) en zag je nooit de horizon. Lager
+  hangen laat de hoekpanden in Downtown de auto vaker verstoppen (camera-test).
 - **Rijbaan op parkeerterreinen** (besluit eigenaar): waar in één richting wordt gereden (bijna overal: de rijbanen
   tussen de vakken; auto's wachten maar op elkaar) is de rijbaan één rijstrook breed, 4,8 m (`PARK_AISLE_ONE`, de helft
   van een weg). Alleen waar verkeer in twee richtingen loopt (de baan waar de inrit op uitkomt, de baan langs de

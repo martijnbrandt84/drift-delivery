@@ -2,7 +2,7 @@
 // richtingen en door elke bocht op elk kruispunt, met dezelfde volgcamera als player/camera.js (hoogte, afstand,
 // naijlen), en kijkt per beeld of er iets tussen de camera en de auto staat (drie punten op de auto).
 // Per route: deel van de tijd dat de auto (grotendeels) verstopt zit, en welke gebouwen dat doen.
-// node audits/camera-occlusion.mjs [--detail] [--cap=8] [--corner=14] [--camy=11.4] [--camb=19.5]
+// node audits/camera-occlusion.mjs [--detail] [--cap=8] [--corner=14] [--camy=10] [--camb=17]
 //   --cap: proef: alles hoger dan zoveel meter boven de straat telt niet (wat als de gebouwen lager waren?)
 //   --camy / --camb: proef met een andere camerahoogte / -afstand
 import { loadGame, mod } from '../headless.mjs';
@@ -14,8 +14,9 @@ const S = await mod('scene-setup');
 const detail = process.argv.includes('--detail');
 const arg = (n, d) => { const a = process.argv.find((x) => x.startsWith(`--${n}=`)); return a ? Number(a.split('=')[1]) : d; };
 const CAP = arg('cap', Infinity);
-const CAM_Y = arg('camy', 11.4);
-const CAM_B = arg('camb', 19.5);
+const { CHASE_CAM } = await import('../../js/player/camera.js');
+const CAM_Y = arg('camy', CHASE_CAM.height);
+const CAM_B = arg('camb', CHASE_CAM.back);
 // --corner=R: de cap geldt alleen binnen R m van een kruispunt (lage hoeken, verderop blijft alles meetellen)
 const CORNER = arg('corner', 0);
 const nearJunction = (p) => Math.min(...TP.TOWN_JUNCTIONS.map((j) => Math.hypot(p.x - j.x, p.z - j.z)));

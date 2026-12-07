@@ -54,7 +54,7 @@ export function purgeObstructingWildProps() {
 
   for (let i = hardColliders.length - 1; i >= 0; i--) {
     const col = hardColliders[i];
-    if (col.r !== 0.95 && col.wild && developedLots.some((lot) => isInsideLotBox(col.x, col.z, lot, 0.5))) {
+    if (col.r !== 0.95 && col.wild && (developedLots.some((lot) => isInsideLotBox(col.x, col.z, lot, 0.5)) || clearPaths.some((c) => (c.x - col.x) ** 2 + (c.z - col.z) ** 2 < c.r * c.r))) {
       if (col.mesh && col.mesh.parent) col.mesh.parent.remove(col.mesh);
       hardColliders.splice(i, 1);
     }

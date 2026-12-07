@@ -89,6 +89,10 @@ export function runStudio(spec) {
     dichtbij: { pos: W(-R * 0.45, R * 0.22, R * 0.6), at: W(0, 3, -R * 0.15), fov: 50 },
     achter: { pos: W(-R * 0.8, R * 0.5, -R * 1.2), at: W(0, 2, 0), fov: 50 }
   };
+  // rijcamera's: de auto staat op de plek en rijdt naar lokaal +z (de hoek uit de opdracht); vergelijken van
+  // camerastanden (hoogte, afstand, kijkpunt boven en voor de auto)
+  const RIJ = { rij0: [11.4, 19.5, 1.85, 0], rij1: [7.5, 16, 1.5, 10], rij2: [10, 17, 1.5, 16], rij3: [4.8, 11.5, 1.3, 8] };
+  Object.entries(RIJ).forEach(([n, [h, d, ly, a]]) => { VIEWS[n] = { pos: W(0, h, -d), at: W(0, ly, a), fov: 52 }; });
   const names = (params.get('views') || 'voor,schuin,boven,dichtbij').split(',').filter((n) => VIEWS[n]);
 
   if (shot) {

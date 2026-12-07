@@ -4,8 +4,8 @@
 //   in het midden en bankjes.
 // - Lake Park (aan het meer, tegenover het plein): op de as het zebrapad, een pad naar de pier met roeiboten;
 //   de kerstboom op een rond pleintje naast de as; de muziekkapel (koperen koepel, ontwerp B) aan de westkant,
-//   de ijskiosk van Piney's (ontwerp A) aan de oostkant; de Lakewalk (plankier) langs de oever met lantaarns,
-//   bankjes en bomen, gespiegeld rond de as.
+//   de ijskiosk van Piney's (ontwerp A) aan de oostkant; langs de oever het wandelpad rond het meer (lake-trail.js,
+//   O1) met lantaarns, bankjes naar het water en bomen, gespiegeld rond de as. Geen plankier met leuning meer.
 // - Elm Green (tussen Elm Street en de valleiweg): een laan met twee rijen bomen en een wandelpad, bankjes,
 //   twee bloemperken met een lantaarn als poort bij Lake Avenue, en een bronzen eland op het breedste stuk.
 // - Groen in de hoeken tussen de meerweg en de blokken.
@@ -18,6 +18,7 @@ import { markDynamic } from '../core/static.js';
 import { WATER_LEVEL, lakeSamples, valleySamples } from '../world/roads.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { walkways } from '../world/drive-surface.js';
+import { LAKE_TRAIL, TRAIL_W } from './lake-trail.js';
 import { PAVE_Y, WALK, TOWN_BLOCKS, STREET_X, STREET_Z, TOWN_STREETS, N_EDGE, ELM_PARK } from '../world/town-plan.js';
 import { createBenchAt, createTrashBinAt, blockLawnMat, XMAS_TREE_POS, houseWindows } from './town-kit.js';
 import { buildChristmasTownCenterpiece } from './town-center.js';
@@ -414,63 +415,18 @@ function buildLakePark() {
   // eerdere spullen in het park weghalen (bomen, rotsen); de kerstboom en de rest staan hieronder
   for (let x = -44; x <= 44; x += 6) for (let z = 44; z <= zr; z += 6) clearSpot(x, z, 4.5);
   const zs0 = shoreZ(0);
-  // --- Lakewalk: plankier vlak langs de oever ---
-  const walkPts = [];
-  for (let x = -44; x <= 44.01; x += 4) {
-    const zs = shoreZ(x);
-    walkPts.push([x, zs + 2.4]);
-  }
-  for (let i = 0; i < walkPts.length - 1; i++) {
-    const [xa, za] = walkPts[i];
-    const [xb, zb] = walkPts[i + 1];
-    const L = Math.hypot(xb - xa, zb - za);
-    const ym = Math.max(getTerrainHeight(xa, za), getTerrainHeight(xb, zb), getTerrainHeight((xa + xb) / 2, (za + zb) / 2)) + 0.35;
-    const seg = createOutlinedMesh(new THREE.BoxGeometry(2.4, 0.16, L + 0.12), deckMat, 0.02, false, true);
-    seg.position.set((xa + xb) / 2, ym, (za + zb) / 2);
-    seg.rotation.y = Math.atan2(xb - xa, zb - za);
-    scene.add(seg);
-    walkways.push({ x1: xa, z1: za, x2: xb, z2: zb, halfWidth: 1.2, y: ym + 0.08 });
-    // paaltjes en een lage leuning aan de kant van het water
-    const nx = -(zb - za) / L;
-    const nz = (xb - xa) / L;
-    const side = nz < 0 ? 1 : -1; // naar het meer (lagere z)
-    const px = (xa + xb) / 2 + nx * 1.2 * side;
-    const pz = (za + zb) / 2 + nz * 1.2 * side;
-    // bij de pier een opening in de leuning, zo breed als de pier (anders kom je er niet op)
-    const GAP = 1.7;
-    const railPart = (x0, x1) => {
-      if (x1 - x0 < 0.2) return;
-      const f0 = (x0 - xa) / (xb - xa);
-      const f1 = (x1 - xa) / (xb - xa);
-      const len = L * (f1 - f0);
-      const r = createOutlinedMesh(new THREE.BoxGeometry(0.08, 0.08, len), woodMat, 0.008, false);
-      r.position.set(xa + (xb - xa) * (f0 + f1) / 2 + nx * 1.2 * side, ym + 0.8, za + (zb - za) * (f0 + f1) / 2 + nz * 1.2 * side);
-      r.rotation.y = seg.rotation.y;
-      scene.add(r);
-    };
-    if (xb <= -GAP || xa >= GAP) railPart(xa, xb);
-    else { railPart(xa, Math.min(xb, -GAP)); railPart(Math.max(xa, GAP), xb); }
-    [xa, xb].forEach((xx, j) => {
-      if (Math.abs(xx) < GAP) return;
-      const zz = j ? zb : za;
-      const post = createOutlinedMesh(new THREE.BoxGeometry(0.12, 1.4, 0.12), woodMat, 0.01, false);
-      post.position.set(xx + nx * 1.2 * side, ym + 0.1, zz + nz * 1.2 * side);
-      scene.add(post);
-    });
-    // paaltjes aan weerszijden van de opening
-    if (xa < GAP && xb > -GAP) [-GAP, GAP].forEach((xx) => {
-      if (xx < xa || xx > xb) return;
-      const f = (xx - xa) / (xb - xa);
-      const post = createOutlinedMesh(new THREE.BoxGeometry(0.16, 1.5, 0.16), woodMat, 0.01, false);
-      post.position.set(xx + nx * 1.2 * side, ym + 0.15, za + (zb - za) * f + nz * 1.2 * side);
-      scene.add(post);
-    });
-  }
-  // lantaarns langs de Lakewalk (elke 12 m), aan de landkant
-  for (let x = -42; x <= 42; x += 12) {
+  // --- het wandelpad rond het meer (lake-trail.js) loopt hier langs de oever; lantaarns aan de landkant (elke ~14 m),
+  //     alleen in het park ---
+  const parkTrail = LAKE_TRAIL.filter(([x, z]) => x > -46 && x < 46 && z > 40).sort((a, b) => a[0] - b[0]);
+  const outward = (x, z) => { const l = Math.hypot(x, z); return [x / l, z / l]; };
+  const trailAtX = (x) => parkTrail.reduce((m, p) => (Math.abs(p[0] - x) < Math.abs(m[0] - x) ? p : m));
+  for (let x = -42; x <= 42; x += 14) {
     if (Math.abs(x) < 4) continue;
-    const z = shoreZ(x) + 4.2;
-    createStreetLantern(x, z, getTerrainHeight(x, z));
+    const [px, pz] = trailAtX(x);
+    const [ox, oz] = outward(px, pz);
+    const lx = px + ox * (TRAIL_W / 2 + 0.9);
+    const lz = pz + oz * (TRAIL_W / 2 + 0.9);
+    createStreetLantern(lx, lz, getTerrainHeight(lx, lz));
   }
   // --- de as: zebrapad (downtown.js) -> pad -> pier ---
   groundPath([[0, zr - 0.2], [0, zs0 + 3.4]], 3.0);
@@ -506,7 +462,7 @@ function buildLakePark() {
       scene.add(p);
     }
   });
-  // geen lantaarns op de pier (alleen langs de Lakewalk)
+  // geen lantaarns op de pier (alleen langs het pad)
   // roeiboten aan weerszijden van de pier
   const boatCols = [0xd94e3a, 0x3f78a8, 0xf4c430, 0x3f7a4a];
   [[-2.6, zs0 - 8], [2.6, zs0 - 9.5], [-2.6, zs0 - 14.5], [2.6, zs0 - 16]].forEach(([x, z], i) => {
@@ -529,7 +485,7 @@ function buildLakePark() {
   // --- muziekkapel aan de westkant ---
   {
     const x = -22;
-    const z = (shoreZ(x) + 4 + lakeRoadZ(x) - LAKE_HW) / 2;
+    const z = XMAS_TREE_POS.z; // recht tegenover de kerstboom: de twee paden liggen in één lijn
     clearSpot(x, z, 7);
     const st = createBandstandB();
     st.position.set(x, getTerrainHeight(x, z) - 0.1, z);
@@ -542,13 +498,17 @@ function buildLakePark() {
   // --- ijskiosk aan de oostkant, bij de oever ---
   {
     const x = 24;
-    const z = shoreZ(x) + 6.5;
+    const z = shoreZ(x) + 11.5; // landwaarts van het pad; de tafeltjes tussen het kiosk en het pad
     clearSpot(x, z, 6);
     const k = createKioskA();
     k.position.set(x, getTerrainHeight(x, z), z);
-    k.rotation.y = Math.PI; // verkoopraam naar de Lakewalk
+    k.rotation.y = Math.PI; // verkoopraam naar het pad en het meer
     scene.add(k);
     hardColliders.push({ x, z: z + 1.5, r: 2.4 });
+    // een pad van het pleintje van de kerstboom langs het kiosk naar het verkoopraam en door tot het wandelpad
+    const [, tz] = trailAtX(x);
+    const xt = XMAS_TREE_POS.x;
+    groundPath([[xt + 4.4, XMAS_TREE_POS.z], [x - 3.6, z + 1.0], [x, z - 2.2], [x, tz]], 1.8);
     // twee tafeltjes met parasol
     [[-3.2, -2.6], [3.2, -2.6]].forEach(([dx, dz]) => {
       const tx = x + dx;
@@ -565,19 +525,26 @@ function buildLakePark() {
       registerDestructible(g, tx, g.position.y, tz, 0.6, 'small', 8, 'Cafe table');
     });
   }
-  // --- bomen (gespiegeld rond de as) en bankjes aan de Lakewalk ---
+  // --- bomen (gespiegeld rond de as) en bankjes langs het pad ---
   [12, 34].forEach((x) => [-1, 1].forEach((sd) => {
     const xx = sd * x;
     if (Math.abs(xx - XMAS_TREE_POS.x) < 6 || Math.abs(xx - 24) < 5) return;
     const z = (shoreZ(xx) + lakeRoadZ(xx) - LAKE_HW) / 2 + 1;
     parkTree(xx, z, 1.05);
   }));
+  // bankjes aan de waterkant van het pad, met het gezicht naar het meer; prullenbakken aan de landkant
   [-40, -30, 40, 30, -16, 16].forEach((x) => {
-    const z = shoreZ(x) + 4.9;
-    if (Math.abs(x - 24) < 5) return;
-    bench(x, z, Math.PI);
+    const [px, pz] = trailAtX(x);
+    const [ox, oz] = outward(px, pz);
+    bench(px - ox * (TRAIL_W / 2 + 0.9), pz - oz * (TRAIL_W / 2 + 0.9), Math.atan2(-ox, -oz));
   });
-  [-34, 34, 0].forEach((x) => createTrashBinAt(x + 1.6, getTerrainHeight(x + 1.6, shoreZ(x) + 4.6), shoreZ(x) + 4.6));
+  [-34, 34, 6].forEach((x) => {
+    const [px, pz] = trailAtX(x);
+    const [ox, oz] = outward(px, pz);
+    const bx = px + ox * (TRAIL_W / 2 + 0.7);
+    const bz = pz + oz * (TRAIL_W / 2 + 0.7);
+    createTrashBinAt(bx, getTerrainHeight(bx, bz), bz);
+  });
 }
 
 // ---------------------------------------------------------

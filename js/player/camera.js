@@ -9,14 +9,20 @@ import { getTerrainHeight } from '../world/terrain.js';
 import { carState, game } from './state.js';
 
 const tempVec = new THREE.Vector3();
+// Volgcamera achter de auto (gekozen rij2, ronde 6): even hoog als eerst, maar hij kijkt een stuk voor de auto uit in
+// plaats van op de auto, zodat de horizon in beeld komt en je ziet waar je naartoe rijdt. Het kijkpunt schuift met de
+// snelheid verder vooruit. Ook gebruikt door tools/audits/camera-occlusion.mjs.
+export const CHASE_CAM = { height: 10, back: 17, lookY: 1.5, aheadMin: 10, aheadMax: 16, aheadSpeed: 20 };
+export const chaseAhead = (speed) => CHASE_CAM.aheadMin + (CHASE_CAM.aheadMax - CHASE_CAM.aheadMin) * Math.min(1, Math.max(0, speed) / CHASE_CAM.aheadSpeed);
 let currentCamPos = null;
 let currentLookAt = null;
 
 // na het neerzetten van de speler (main.js)
 export function initCamera() {
-  const camOffset = new THREE.Vector3(0, 11.8, -20.5);
+  const camOffset = new THREE.Vector3(0, CHASE_CAM.height, -CHASE_CAM.back);
   currentCamPos = game.playerVeh.root.position.clone().add(camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), carState.angle));
-  currentLookAt = game.playerVeh.root.position.clone();
+  currentLookAt = game.playerVeh.root.position.clone().add(new THREE.Vector3(Math.sin(carState.angle), 0, Math.cos(carState.angle)).multiplyScalar(CHASE_CAM.aheadMin));
+  currentLookAt.y += CHASE_CAM.lookY;
 }
 
 export function updateCamera(dt, px, pz, totalSpeed) {
@@ -49,14 +55,15 @@ export function updateCamera(dt, px, pz, totalSpeed) {
     rpmBarEl.style.width = `${Math.round(flight.throttle * 100)}%`;
   } else {
     const speedZoom = Math.min(5.5, totalSpeed * 0.10);
-    tempVec.set(0, 11.4 + speedZoom * 0.35, -19.5 - speedZoom).applyAxisAngle(new THREE.Vector3(0, 1, 0), carState.angle).add(game.playerVeh.root.position);
+    tempVec.set(0, CHASE_CAM.height + speedZoom * 0.35, -CHASE_CAM.back - speedZoom).applyAxisAngle(new THREE.Vector3(0, 1, 0), carState.angle).add(game.playerVeh.root.position);
     const camGround = getTerrainHeight(tempVec.x, tempVec.z);
     tempVec.y = Math.max(tempVec.y, Math.max(camGround, WATER_LEVEL) + 4.2);
 
     currentCamPos.lerp(tempVec, 7.2 * dt);
     camera.position.copy(currentCamPos);
 
-    tempVec.set(px + carState.vx * 0.12, game.playerVeh.root.position.y + 1.85, pz + carState.vz * 0.12);
+    const ahead = chaseAhead(totalSpeed);
+    tempVec.set(px + Math.sin(carState.angle) * ahead + carState.vx * 0.12, game.playerVeh.root.position.y + CHASE_CAM.lookY, pz + Math.cos(carState.angle) * ahead + carState.vz * 0.12);
     currentLookAt.lerp(tempVec, 12.0 * dt);
     camera.lookAt(currentLookAt);
     if (vehicleBadgeEl.textContent === 'Piper Cub') vehicleBadgeEl.textContent = game.playerVeh.name;

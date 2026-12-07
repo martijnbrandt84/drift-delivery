@@ -81,7 +81,7 @@ bij overstappen).
   **Camera**: hoge panden (3-4 lagen) alleen midden in een blok; staat zo'n pand toch in de zwaai van de camera in een
   bocht (de rijen aan Elm Street hebben overal een zijstraat tegenover zich), dan ligt de bovenste laag terug met een
   dakterras ervoor (ELM COURT, CEDAR & PINE). Meten: `node audits/camera-occlusion.mjs` (de volgcamera van
-  `player/camera.js` over elke straat in beide richtingen en door elke bocht; per route het deel van de rijtijd dat
+  `player/camera.js`, dezelfde maten via `CHASE_CAM`, over elke straat in beide richtingen en door elke bocht; per route het deel van de rijtijd dat
   de auto verstopt zit en door welk pand; proeven met `--cap`, `--corner`, `--camy`, `--camb`), bewaakt door
   `tools/tests/camera.test.mjs` (hooguit 0,5% van de rijtijd, geen route boven 5%; ~90 s).
   **Grond onder de blokken**: binnen een blok en in een strook van `TOWN_WALL_STRIP` (3,2 m, iets meer dan de
@@ -236,6 +236,13 @@ Paden (`drapeLane`) lopen als vloeiende lijn (Catmull-Rom) door de punten; een z
 hartlijn van het hoofdpad en buigt dan af; de oprit van `water-lots.js` stopt bij een boerderij vlak na de weg (`drivewayStopShort`, eindhoogte de
 weg). Voorin volgt `farmTarget` de hoogte van de dichtstbijzijnde weg op die plek (`getClosestNetworkRoad`), niet één
 vaste weghoogte. Een bewust dicht bosje in open land: `plantForestPatch({ ..., minCharacter })`.
+
+**Het wandelpad rond het meer** (`places/lake-trail.js`): de route wordt bij het laden per graad bepaald langs een
+straal vanuit het midden van het meer (0, 0): de laatste waterlijn vóór de meerweg plus `OFF`, nooit dichter dan
+3,5 m bij de weg; waar een rivier tot aan de weg loopt, ligt het pad rechtlijnig tussen de oevers en wordt het een
+voetbruggetje (`footBridge`, berijdbaar via `walkways`). Het grindpad volgt het land ook schuin op een helling
+(`trailRibbon`); wilde bomen, struiken en keien op het pad ruimt `clearing.js` op via `clearPaths`. `LAKE_TRAIL` en
+`TRAIL_W` gebruikt `downtown-parks.js` voor de lantaarns, bankjes en prullenbakken in Lake Park.
 
 **Een achtbaan** (`places/coaster.js`): `buildWoodenCoaster(groep, toWorld, { pts, lift, station })` met een gesloten
 lus van controlepunten `[x, z, hoogte]` in de lokale coördinaten van het perceel; baan, vakwerk en dwarsliggers
