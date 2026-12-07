@@ -35,7 +35,7 @@ for (const b of TP.TOWN_BLOCKS) {
   const side = (f, len) => `${f} ${Math.round(Math.min(100, (100 * (per[f] || 0)) / len))}%`;
   console.log(`${b.id.padEnd(13)} kavel ${w.toFixed(1)} x ${d.toFixed(1)} m, ${here.length} gebouwen, hoogtes ${here.map((q) => q.h.toFixed(0)).join('/')}; voorgevels: ${side('noord', w)}, ${side('zuid', w)}, ${side('west', d)}, ${side('oost', d)}`);
 }
-// variatieregel (zie fillLot in places/downtown.js)
+// variatieregel: buren in een gevelrij verschillen in kleur en kop (facadeRows in places/downtown.js)
 let bad = 0;
 let pairs = 0;
 for (const row of DT.facadeRows) for (let i = 1; i < row.looks.length; i++) {

@@ -12,7 +12,6 @@ import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible, markLastPlanted } from '../physics/demolition.js';
 import { tagMap } from '../core/map-tags.js';
 import { fitText, fitSize, fitLines, signTexture } from '../core/sign-text.js';
-import { logoSignTexture } from '../core/logos.js';
 import { declareScale } from '../core/scale.js';
 import { PAVE_Y } from '../world/town-plan.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
@@ -106,11 +105,11 @@ function mergedBoxes(g, mat, boxes, outline = 0.02) {
   const geos = boxes.map(([w, h, d, x, y, z]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z));
   g.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(geos), mat, outline, false));
 }
-function posterCase(g, [bg, fg, title], x, y, z, rotY, map = null) {
+function posterCase(g, [bg, fg, title], x, y, z, rotY) {
   const p = new THREE.Group();
   const frame = createOutlinedMesh(new THREE.BoxGeometry(1.6, 2.3, 0.12), cinemaGoldMat, 0.025, false);
   p.add(frame);
-  const poster = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 2.05), new THREE.MeshBasicMaterial({ map: map || makePosterTexture(bg, fg, title), ...SIGN_MAT_OPTS }));
+  const poster = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 2.05), new THREE.MeshBasicMaterial({ map: makePosterTexture(bg, fg, title), ...SIGN_MAT_OPTS }));
   poster.position.z = 0.07;
   p.add(poster);
   p.position.set(x, y, z);
@@ -253,10 +252,9 @@ export function createCinemaBuilding__build() {
   });
   addBulbs(g, bBulbs);
 
-  // Naast de deuren het logo van Pinewood Cinema in de posterkasten (de filmposters hangen op de zijgevels)
-  const logoTex = logoSignTexture('cinema', { worldW: 1.35, worldH: 2.05, bg: '#fdf6e3', fit: 0.92 });
-  posterCase(g, posterColors[0], -6.7, 1.9, zf + 0.08, 0, logoTex);
-  posterCase(g, posterColors[1], 6.7, 1.9, zf + 0.08, 0, logoTex);
+  // Filmposters naast de deuren
+  posterCase(g, posterColors[0], -6.7, 1.9, zf + 0.08, 0);
+  posterCase(g, posterColors[1], 6.7, 1.9, zf + 0.08, 0);
 
   g.userData.lightSpecs = { width: w * 0.94, yPos: h + 0.45, zFront: zf + 0.3 };
   return g;

@@ -886,18 +886,18 @@ function buildGardenCenter() {
       post.position.set(px, 2.1, 0);
       sign.add(post);
     });
-    const board = createOutlinedMesh(new THREE.BoxGeometry(5.4, 2.0, 0.18), makeToonMat(0x2f5e3f), 0.035);
-    board.position.set(0, 3.0, 0);
+    const board = createOutlinedMesh(new THREE.BoxGeometry(5.4, 2.4, 0.18), makeToonMat(0x2f5e3f), 0.035);
+    board.position.set(0, 2.9, 0);
     sign.add(board);
     const roofCap = createOutlinedMesh(new THREE.BoxGeometry(5.9, 0.16, 0.7), roofMat, 0.02, false);
     roofCap.position.set(0, 4.15, 0);
     sign.add(roofCap);
     [-1, 1].forEach((side) => {
       const face = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.2, 1.7), // tussen de palen (die staan voor de randen van het bord)
-        new THREE.MeshBasicMaterial({ map: logoSignTexture('garden', { worldW: 4.2, worldH: 1.7, bg: '#f6f2ea', fit: 0.9 }), ...SIGN_OPTS })
+        new THREE.PlaneGeometry(4.2, 2.1), // tussen de palen (die staan voor de randen van het bord)
+        new THREE.MeshBasicMaterial({ map: logoSignTexture('garden', { worldW: 4.2, worldH: 2.1, bg: '#f6f2ea', fit: 0.9 }), ...SIGN_OPTS })
       );
-      face.position.set(0, 3.0, side * 0.1);
+      face.position.set(0, 2.9, side * 0.1);
       if (side < 0) face.rotation.y = Math.PI;
       sign.add(face);
     });

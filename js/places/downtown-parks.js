@@ -203,9 +203,10 @@ function roundPlaza(x, z, r) {
 // TOWN HALL SQUARE
 // ---------------------------------------------------------
 function buildSquare() {
-  // Het stadhuis alleen in zijn blok, met een bestraat voorplein (zo breed als het stadhuis) van het zebrapad naar
-  // de trap; aan weerszijden een gazon met een rij bomen en een bankje. Langs het voorplein lage bloembakken,
-  // vlaggenmasten naast de trap. Geen kruisende paden.
+  // Combinatie 3 (december 2026): het courthouse staat midden op het gazon (downtown-hall.js, geplaatst in
+  // downtown.js), de voorkant naar het meer. Eén recht pad van het zebrapad bij de pier tot Main Street (aan beide
+  // kanten een trap), dwarspaden naar Oak en Maple Street, vlaggen bij de trap aan de meerkant, een monument en
+  // bankjes; bomen aan de randen, niet op de hoeken (camera).
   const b = TOWN_BLOCKS.find((q) => q.id === 'square');
   const L = insetPoly(b.poly, WALK);
   const x0 = Math.min(...L.map((p) => p[0]));
@@ -213,44 +214,55 @@ function buildSquare() {
   const z0 = Math.min(...L.map((p) => p[1]));
   const z1 = Math.max(...L.map((p) => p[1]));
   const y = PAVE_Y + 0.008;
-  const hallHalf = 8.5;
-  const hallFront = z1 - 7.5;
-  const fw = 2 * hallHalf; // voorplein zo breed als het stadhuis
-  const forecourt = createOutlinedMesh(new THREE.BoxGeometry(fw, 0.06, hallFront - z0 + WALK), pathMat, 0.012, false, true);
-  forecourt.position.set(0, y + 0.03, (z0 - WALK + hallFront) / 2);
-  scene.add(forecourt);
-  const lawnTree = (x, z, s = 0.85) => {
-    const tr = createDeciduousTreeFast(s);
+  const zc = (z0 + z1) / 2;
+  const hallW = 24;
+  const reach = 3.5 + 1.8 + 1.2; // halve diepte + portiek + trap
+  const path = (xa, xb, za, zb) => {
+    const m = createOutlinedMesh(new THREE.BoxGeometry(xb - xa, 0.06, zb - za), pathMat, 0.012, false, true);
+    m.position.set((xa + xb) / 2, y + 0.03, (za + zb) / 2);
+    scene.add(m);
+  };
+  // het rechte pad: van de stoep tot de trap aan beide kanten (zo breed als de trap)
+  path(-3.7, 3.7, z0 - 0.02, zc - reach + 0.05);
+  path(-3.7, 3.7, zc + reach - 0.05, z1 + 0.02);
+  // dwarspaden naar Oak en Maple Street
+  path(x0 - 0.02, -hallW / 2 + 0.05, zc - 0.7, zc + 0.7);
+  path(hallW / 2 - 0.05, x1 + 0.02, zc - 0.7, zc + 0.7);
+  const lawnTree = (x, z, sc = 0.85) => {
+    const tr = createDeciduousTreeFast(sc);
     tr.position.set(x, y, z);
     tr.rotation.y = (x * 3.1 + z) % 6.28;
     scene.add(tr);
     registerDestructible(tr, x, y, z, 0.8, 'tree', 20, 'Town tree');
     markLastPlanted();
   };
-  [-1, 1].forEach((sd) => {
-    // gazon naast het voorplein en het stadhuis: een rij van drie bomen langs de buitenkant en een bankje
-    const xo = sd < 0 ? x0 : x1;
-    const xl = (sd * hallHalf + xo) / 2;
-    [z0 + 2.2, (z0 + z1) / 2, z1 - 2.2].forEach((z) => lawnTree(xo - sd * 2.2, z, 0.85));
-    bench(xl, z0 + 3.4, 0, y);
-    // lage bloembakken langs de rand van het voorplein
-    for (let k = 0; k < 2; k++) {
-      const z = z0 + 1.6 + k * 3.2;
-      const bx = sd * (hallHalf - 0.9);
-      const g = new THREE.Group();
-      box(g, 0.9, 0.5, 2.2, stoneBaseMat, 0, 0.25, 0, 0.012);
-      for (let j = 0; j < 5; j++) {
-        const fl = addOutline(new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 0), flowerMats[(j + k) % flowerMats.length]), 0.009);
-        fl.position.set((j % 2 ? 0.18 : -0.18), 0.62, -0.8 + j * 0.4);
-        g.add(fl);
-      }
-      g.position.set(bx, y, z);
-      scene.add(g);
-      hardColliders.push({ x: bx, z, r: 0.6 });
-    }
-    createTrashBinAt(sd * (hallHalf + 0.8), y, z0 + 0.8);
-  });
-  // vlaggenmasten naast de trap
+  [-1, 1].forEach((sd) => [z0 + 2.0, z1 - 2.0].forEach((z) => lawnTree(sd * 16, z, 0.85)));
+  // bankjes: aan de meerkant naast de trap, aan Main Street en langs de dwarspaden
+  bench(8.6, z0 + 1.2, Math.PI, y);
+  bench(8.6, z1 - 1.2, 0, y);
+  bench(-17.2, zc - 1.6, Math.PI, y);
+  bench(17.2, zc + 1.6, 0, y);
+  createTrashBinAt(5.0, y, z1 - 0.9);
+  createTrashBinAt(-5.0, y, z0 + 0.9);
+  // monument: granieten sokkel met bronzen plaquette en een obelisk
+  {
+    const g = new THREE.Group();
+    box(g, 1.8, 0.4, 1.8, darkStoneMat, 0, 0.2, 0, 0.02);
+    box(g, 1.2, 1.0, 1.2, stoneBaseMat, 0, 0.9, 0, 0.02);
+    box(g, 0.7, 0.45, 0.04, makeToonMat(0x8a6a3a), 0, 0.95, -0.62, 0.008);
+    const ob = createOutlinedMesh(new THREE.CylinderGeometry(0.22, 0.42, 3.2, 4), stoneBaseMat, 0.025, false);
+    ob.rotation.y = Math.PI / 4;
+    ob.position.y = 3.0;
+    g.add(ob);
+    const tip = createOutlinedMesh(new THREE.ConeGeometry(0.3, 0.45, 4), stoneBaseMat, 0.015, false);
+    tip.rotation.y = Math.PI / 4;
+    tip.position.y = 4.82;
+    g.add(tip);
+    g.position.set(-9.0, y, z0 + 1.6);
+    scene.add(g);
+    hardColliders.push({ x: -9.0, z: z0 + 1.6, r: 1.0 });
+  }
+  // vlaggenmasten naast de trap aan de meerkant
   [-1, 1].forEach((sd) => {
     const g = new THREE.Group();
     cyl(g, 0.05, 0.07, 7.5, 8, creamMat, 0, 3.75, 0, 0.012);
@@ -259,13 +271,13 @@ function buildSquare() {
     g.add(ball);
     cyl(g, 0.35, 0.45, 0.4, 8, stoneBaseMat, 0, 0.2, 0, 0.02);
     const flag = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.03), makeToonMat(sd < 0 ? 0x3a6ea5 : 0x2f6b45)), 0.016);
-    flag.position.set(0.78, 6.9, 0);
+    flag.position.set(sd * 0.78, 6.9, 0); // de vlaggen waaien naar buiten, weg van de zuilen
     g.add(flag);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 0.035), makeToonMat(0xf7ead9));
-    stripe.position.set(0.78, 6.9, 0);
+    stripe.position.set(sd * 0.78, 6.9, 0);
     g.add(stripe);
     const x = sd * 5.6;
-    const z = hallFront - 1.0;
+    const z = z0 + 0.9;
     g.position.set(x, y, z);
     scene.add(g);
     hardColliders.push({ x, z, r: 0.45 });

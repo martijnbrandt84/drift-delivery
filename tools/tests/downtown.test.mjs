@@ -5,6 +5,7 @@
 // - lantaarns staan op de stoep, nooit op het asfalt, niet te dicht op elkaar, en elk blok heeft er op elke hoek één
 // - de stoep ligt op PAVE_Y en je rijdt er overal op die hoogte
 // - er komt nergens gras door de stoep (keermuur waar het land erachter hoger ligt)
+// - buren in een gevelrij verschillen in kleur en kop; geen pand hoger dan 4 lagen
 import { loadGame, mod, check, done } from '../headless.mjs';
 
 await loadGame();
@@ -110,9 +111,18 @@ for (const row of DT.facadeRows) {
   }
 }
 check(pairs >= 12 && same === 0, `variatie in de gevelrijen: ${pairs} buren, te gelijk in kleur of kop ${same}`);
-// 7. uniformiteit: in elke rij van fillLot dezelfde gevelhoogte (binnen 0,5 m)
-const ragged = DT.facadeRows.filter((r) => r.uniform && Math.max(...r.looks.map((l) => l.h)) - Math.min(...r.looks.map((l) => l.h)) > 0.5).length;
-check(ragged === 0, `gelijke gevelhoogte per rij (rijen met verschil: ${ragged})`);
+// 7. hoogte (herziening december 2026): geen pand in Downtown hoger dan 4 lagen (de brouwerij is een hal met een
+//    schoorsteen, het stadhuis heeft een koepel); de camera-test (camera.test.mjs) bewaakt de lage hoeken
+const S = await mod('scene-setup');
+let tooHigh = 0;
+let declared = 0;
+S.scene.children.forEach((o) => {
+  const s = o.userData.scale;
+  if (!s || !TP.townBlockAt(o.position.x, o.position.z)) return;
+  declared++;
+  if (s.floors > 4) tooHigh++;
+});
+check(declared >= 35 && tooHigh === 0, `hooguit 4 lagen (${declared} panden, te hoog ${tooHigh})`);
 // 8. geen gras door de stoep: het getekende terrein komt nergens in een blok boven de bestrating (ook niet waar een
 //    hogere weg erachter ligt: daar staat een keermuur), en lantaarns staan niet in de grond
 const T = await mod('terrain');

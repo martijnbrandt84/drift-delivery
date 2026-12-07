@@ -1,7 +1,7 @@
 // =========================================================
 // DOWNTOWN PINEWOOD (Lakeside Square): de opbouw van het centrum op het stratenplan uit world/town-plan.js.
 // - Blokken: verhoogde plaat van stoeprand tot stoeprand, stoep (tegels) rondom, kavel erbinnen.
-// - Gebouwen per blok (zie downtown-buildings.js), met botsranden.
+// - Gebouwen per blok (downtown-shops.js, -homes.js, -business.js, -west.js, -hall.js), met botsranden.
 // - Lantaarns en brandkranen volgens één regel (placeStreetFurniture): een lantaarn op elke hoek van een blok en
 //   halverwege zijden langer dan 24 m (hooguit 16 m uit elkaar), brandkranen op twee hoeken.
 // - Zebrapaden alleen op de as van het plein: over de meerweg (naar de pier) en over Main Street.
@@ -19,12 +19,12 @@ import { lakeSamples, getClosestNetworkRoad } from '../world/roads.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { TOWN_WALL_STRIP } from '../world/town-plan.js';
 import { createBenchAt, createTrashBinAt, courtyardPaverMat, blockLawnMat, plazaTileMat, createFountain, terrazzoMat } from './town-kit.js';
-import { SHOP_TYPES } from './town-center.js';
+import { buildStreetShop } from './downtown-shops.js';
+import { elmRow } from './downtown-homes.js';
+import { buildHotelMain, buildHotelWing, buildCedarPine, buildLakesideBank } from './downtown-business.js';
+import { buildMillLofts, buildTaproom } from './downtown-west.js';
+import { buildCourthouse, HALL } from './downtown-hall.js';
 import { createStreetLantern, createHydrant, box, patternMat, ironMat, stoneBaseMat } from './downtown-kit.js';
-import {
-  buildShop, buildOldHouse, buildBrewery, buildTownHall, buildHotel, buildOfficeChicago, buildOfficeTurret,
-  buildOfficeNewBrick, buildOfficeGlassTop, buildBrownstone, buildApartmentB, buildLoft
-} from './downtown-buildings.js';
 
 // ---------------------------------------------------------
 // Bestrating
@@ -312,139 +312,83 @@ function buildBlocks() {
 }
 
 // ---------------------------------------------------------
-// Panden langs alle straatkanten van een rechthoekige kavel (fillLot). Regels:
-// - aan de zijstraten (west en oost) een kolom panden met de gevel naar die straat, over de hele diepte;
-// - aan de lange kanten (noord en zuid) een rij panden ertussen, rug aan rug in het midden van de kavel;
-// - panden 4,5 tot 8,5 m breed (gemiddeld 5,6 m); hoekpanden krijgen ramen in de zijgevel;
-// - uniformiteit per blok: in een rij gelijke breedtes (5-7 m) en dezelfde hoogte (Main Street 3 lagen, de
-//   zijstraten 2, stadshuizen 3), dezelfde rooilijn;
-// - variatieregel: twee buren in een rij verschillen in kleur en in kop. Met een vaste reeks, zodat de audit en de
-//   test elke keer hetzelfde zien.
-// facadeRows: per rij de panden in volgorde (voor tools/audits/downtown.mjs en tools/tests/downtown.test.mjs)
+// facadeRows: per gevelrij de panden in volgorde (look: kleur, kop, hoogte), voor tools/audits/downtown.mjs en
+// tools/tests/downtown.test.mjs (variatieregel: buren verschillen in kleur en kop).
 // ---------------------------------------------------------
 export const facadeRows = [];
-function seeded(seed) {
-  let s = seed >>> 0;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-}
-function splitWidths(len, rnd, minW = 4.5, maxW = 8.5, avg = 5.6) {
-  const n = Math.max(1, Math.round(len / avg));
-  const raw = Array.from({ length: n }, () => 0.9 + rnd() * 0.2);
-  const sum = raw.reduce((a, b) => a + b, 0);
-  let ws = raw.map((r) => (r / sum) * len);
-  // binnen de grenzen houden (het overschot gelijk verdelen over de panden die nog ruimte hebben)
-  for (let it = 0; it < 6; it++) {
-    let over = 0;
-    ws = ws.map((w) => { const c = Math.min(maxW, Math.max(minW, w)); over += w - c; return c; });
-    if (Math.abs(over) < 1e-6) break;
-    const room = ws.filter((w) => (over > 0 ? w < maxW : w > minW)).length || 1;
-    ws = ws.map((w) => ((over > 0 ? w < maxW : w > minW) ? w + over / room : w));
-  }
-  return ws;
-}
-const SHOP_PALETTE = [0xc9643b, 0xe3b857, 0x3f7a4a, 0x6f93c4, 0xd9b38c, 0x9ab06a, 0xb84a39, 0xe8c9a0, 0x5b83a1, 0xf2e6d0, 0x8a5a42, 0xd66853];
-const AWNINGS = [0xc8321f, 0x3f7a4a, 0x2f6fa8, 0xf4c430, 0xf07197, 0x2f4a3a];
-const TOPS = ['cornice', 'parapet', 'pediment', 'gable'];
-const MATS = ['paint', 'brick', 'siding'];
-const SHOP_NAMES = [
-  { type: 'bakery' }, { type: 'pharmacy' }, { label: 'DINER' }, { type: 'books' }, { type: 'cafe' }, { type: 'grocery' },
-  { type: 'toys' }, { type: 'post' }, { type: 'music' }, { type: 'pizza' }, { type: 'florist' }, { type: 'barber' },
-  { type: 'hardware' }, { type: 'icecream' }, { label: 'GALLERY' }, { label: 'OUTFITTERS' }, { type: 'laundry' }, { label: 'DELI' }
-];
-const HOME_STONES = [0x8a5a42, 0xa8432f, 0x7a4a3a, 0xb86a4b, 0x9a6a50, 0x6b4a3a, 0xc08060];
-const OLD_BRICKS = [0xa8432f, 0xb86a4b, 0x8a4a3a, 0xb5643f, 0x9a4430, 0x7a3e2c, 0xc07050];
-const OLD_TOPS = ['step', 'flat', 'gable'];
-const OLD_NAMES = ['ANTIQUES', 'TAILOR', 'CANDY', 'TOBACCO', 'SADDLERY', 'GENERAL STORE', 'PRINTER', 'WATCHES', 'FABRICS', 'SODA', 'BOOTS', 'COPPER'];
-let shopNameIdx = 0;
-let oldNameIdx = 0;
 
-// rowKinds: per kant ('west', 'east', 'north', 'south') een andere soort, bijvoorbeeld { south: 'home' }
-function fillLot(blockId, kind, rowKinds = {}) {
+// ---------------------------------------------------------
+// Main Street (herziening december 2026, MC): een rij winkelpanden over de hele breedte van het blok, met de gevel
+// naar Main Street; de hoekpanden hebben een zijgevel naar de zijstraat (afgeschuind of met de etalage om de hoek).
+// Gewoon 2 lagen, één pand van 3 lagen midden in het blok, hooguit één nieuw pand per rij.
+// Volgorde van west naar oost (bij een gevel naar het noorden is lokaal rechts = west).
+// ---------------------------------------------------------
+const MAIN_ROW = [
+  { w: 7.2, brick: 0xa8432f, top: 'cornice', label: 'DRUGSTORE', blade: { text: 'DRUGS', bg: '#2f8a4e', fg: '#ffffff' }, awning: 0x2b2b2b, corner: 'chamfer', door: 'l' },
+  { w: 5.6, brick: 0xd9b77e, top: 'parapet', label: 'BAKERY', blade: { text: 'BAKERY', bg: '#7a4a2a', fg: '#fff3de' }, door: 'l' },
+  { w: 6.4, brick: 0x8a5a42, top: 'arch', label: 'BARBER', blade: { text: 'BARBER', bg: '#b8243a', fg: '#ffffff' }, awning: 0x2f4f8a, door: 'r' },
+  { w: 8.8, brick: 0x7a4a35, top: 'cornice', floors: 3, label: 'PINEWOOD BOOKS', blade: { text: 'BOOKS', bg: '#1d3a32', fg: '#f3e3c3' }, door: 'l' },
+  { w: 6.0, kind: 'new', top: 'new', label: 'GALLERY', signBg: '#3a3330', signFg: '#e8c27a', door: 'r' },
+  { w: 8.4, brick: 0xb5543a, top: 'parapet', label: 'HARDWARE', blade: { text: 'TOOLS', bg: '#3a3f45', fg: '#f4b41a' }, awning: 0x2b2b2b, corner: 'wrap', door: 'r' }
+];
+function mainStreetRow(blockId, { alley = 0 } = {}) {
   const L = lotOf(blockId);
   const x0 = Math.min(...L.map((p) => p[0]));
   const x1 = Math.max(...L.map((p) => p[0]));
   const z0 = Math.min(...L.map((p) => p[1]));
   const z1 = Math.max(...L.map((p) => p[1]));
-  const rnd = seeded(blockId.length * 7919 + (kind === 'old' ? 17 : 3));
-  const depth = z1 - z0;
-  const rowD = depth / 2;
-  const sideD = Math.min(7.5, (x1 - x0) / 3.2);
-  const rows = [];
-  // zijkolommen (west: gevel naar -x, oost: gevel naar +x); de breedte van een pand loopt hier langs z
-  [['west', x0, -Math.PI / 2], ['east', x1, Math.PI / 2]].forEach(([side, xf, yaw]) => {
-    const ws = splitWidths(depth, rnd, 4.5, 8);
-    let z = z0;
-    rows.push(Object.assign(ws.map((w, i) => {
-      const zc = z + w / 2;
-      z += w;
-      // hoekpanden: de zijgevel naar Main Street (z0) of Elm Street (z1) is zichtbaar
-      const sides = [];
-      const first = i === 0;
-      const last = i === ws.length - 1;
-      // west (yaw -PI/2): lokaal links = noord; oost (yaw PI/2): lokaal rechts = noord
-      if (side === 'west') { if (first) sides.push('left'); if (last) sides.push('right'); } else { if (first) sides.push('right'); if (last) sides.push('left'); }
-      return { x: xf, z: zc, yaw, w, d: sideD, sides };
-    }), { side }));
+  const d = (z1 - z0 - alley) / 2; // alley: steeg tussen de rij aan Main Street en de rij aan Elm Street
+  const total = MAIN_ROW.reduce((a, b) => a + b.w, 0);
+  const k = (x1 - x0) / total; // de rij vult precies de breedte van het blok
+  let x = x0;
+  const looks = [];
+  MAIN_ROW.forEach((p, i) => {
+    const w = p.w * k;
+    const first = i === 0;
+    const last = i === MAIN_ROW.length - 1;
+    // gevel naar het noorden (yaw PI): lokaal rechts = west, links = oost
+    const corner = first ? { side: 'r', type: p.corner } : last ? { side: 'l', type: p.corner } : null;
+    const g = buildStreetShop({ ...p, w, d, corner });
+    place(g, x + w / 2, z0, Math.PI, w, d);
+    looks.push(g.userData.look);
+    x += w;
   });
-  // lange rijen tussen de kolommen (noord: gevel naar -z, zuid: gevel naar +z)
-  const xa = x0 + sideD;
-  const xb = x1 - sideD;
-  [['north', z0, Math.PI], ['south', z1, 0]].forEach(([side, zf, yaw]) => {
-    const ws = splitWidths(xb - xa, rnd, 4.5, 8.5);
-    let x = side === 'north' ? xb : xa;
-    rows.push(Object.assign(ws.map((w) => {
-      const xc = side === 'north' ? x - w / 2 : x + w / 2;
-      x += side === 'north' ? -w : w;
-      return { x: xc, z: zf, yaw, w, d: rowD, sides: [] };
-    }), { side }));
+  facadeRows.push({ block: blockId, looks });
+}
+
+// ---------------------------------------------------------
+// Elm Street (herziening december 2026, WC2): rijtjeshuizen van 2 lagen met de voordeur aan de stoep, per huis een
+// andere kop, entree en ramen (downtown-homes.js). side = welke kant van Elm Street: 'north' (het middenblok, de
+// achterste helft, gevel naar het zuiden) of 'south' (gevel naar het noorden, het hele kavel diep).
+// ---------------------------------------------------------
+function elmStreetRow(blockId, side, { court = 0, courtAt = 0.5, alley = 0 } = {}) {
+  const L = lotOf(blockId);
+  const x0 = Math.min(...L.map((p) => p[0]));
+  const x1 = Math.max(...L.map((p) => p[0]));
+  const z0 = Math.min(...L.map((p) => p[1]));
+  const z1 = Math.max(...L.map((p) => p[1]));
+  const north = side === 'north';
+  const d = north ? (z1 - z0 - alley) / 2 : z1 - z0;
+  const items = elmRow(x1 - x0, d, { court, courtAt, start: north ? 0 : 3 });
+  // gevel naar het zuiden (yaw 0): lokaal links = west; naar het noorden (yaw PI): lokaal links = oost
+  let x = north ? x0 : x1;
+  const looks = [];
+  items.forEach((it, i) => {
+    const sides = [];
+    if (i === 0) sides.push('left');
+    if (i === items.length - 1) sides.push('right');
+    const g = it.build(sides);
+    const xc = north ? x + it.w / 2 : x - it.w / 2;
+    place(g, xc, north ? z1 : z0, north ? 0 : Math.PI, it.w, d);
+    looks.push(g.userData.look);
+    x += north ? it.w : -it.w;
   });
-  rows.forEach((row) => {
-    let prev = null;
-    const looks = [];
-    const rk = rowKinds[row.side] ?? kind;
-    row.forEach((p) => {
-      let g = null;
-      for (let tries = 0; tries < 16 && !g; tries++) {
-        if (rk === 'home') {
-          const stone = HOME_STONES[Math.floor(rnd() * HOME_STONES.length)];
-          const floors = 3;
-          const top = prev && prev.top === 'cornice' ? 'mansard' : 'cornice';
-          if (prev && prev.wall === stone) continue;
-          g = buildBrownstone({ w: p.w, d: p.d, floors, stone, top, sides: p.sides });
-        } else if (rk === 'old') {
-          const brick = OLD_BRICKS[Math.floor(rnd() * OLD_BRICKS.length)];
-          const top = OLD_TOPS[Math.floor(rnd() * OLD_TOPS.length)];
-          const h = [7.2, 8.0, 8.8, 9.6][Math.floor(rnd() * 4)];
-          if (prev && (Math.abs(prev.h - h) < 0.8 || prev.wall === brick || prev.top === top)) continue;
-          g = buildOldHouse({ w: p.w, d: p.d, h, brick, top, shop: OLD_NAMES[oldNameIdx++ % OLD_NAMES.length], sides: p.sides });
-        } else {
-          const floors = row.side === 'north' ? 3 : 2; // gelijke hoogte per rij: Main Street 3 lagen, zijstraten 2
-          const wall = SHOP_PALETTE[Math.floor(rnd() * SHOP_PALETTE.length)];
-          const top = TOPS[Math.floor(rnd() * TOPS.length)];
-          const mat = MATS[Math.floor(rnd() * MATS.length)];
-          const h0 = 4.1 + (floors - 1) * 3.2;
-          if (prev && (prev.wall === wall || prev.top === top)) continue;
-          const awningStyle = rnd() < 0.7 ? 'striped' : rnd() < 0.5 ? 'plain' : 'none';
-          const nm = SHOP_NAMES[shopNameIdx++ % SHOP_NAMES.length];
-          const cfg = nm.type ? SHOP_TYPES[nm.type] : null;
-          g = buildShop({
-            w: p.w, d: p.d, floors, wall, awn: cfg ? cfg.awn : AWNINGS[Math.floor(rnd() * AWNINGS.length)], label: nm.label ?? cfg.label,
-            type: nm.type ?? null, signBg: cfg ? cfg.bg : '#2a1810', signFg: cfg ? cfg.fg : '#f7ead9', sides: p.sides, top, material: mat, awningStyle
-          });
-          g.userData.look.h = +h0.toFixed(1); // de gevelhoogte telt voor de variatieregel
-        }
-      }
-      if (!g) g = rk === 'old' ? buildOldHouse({ w: p.w, d: p.d, sides: p.sides }) : buildShop({ w: p.w, d: p.d, wall: 0xd9b38c, awn: 0xc8321f, label: 'SHOP', sides: p.sides });
-      place(g, p.x, p.z, p.yaw, p.w, p.d);
-      looks.push(g.userData.look);
-      prev = g.userData.look;
-    });
-    facadeRows.push({ block: blockId, looks, uniform: true });
-  });
+  facadeRows.push({ block: blockId, looks });
 }
 
 function buildBuildings() {
-  // --- West: het oude loftgebouw aan de meerweg en drie oude winkelpanden aan Mill Plaza ---
+  // --- West (herziening december 2026, MP1: Main Street loopt door tot de rivier): Mill Lofts aan de meerweg, aan
+  //     Mill Plaza drie winkelpanden zoals aan Main Street (rug aan rug met de lofts) ---
   {
     const L = lotOf('loft');
     const lx0 = Math.min(...L.map((p) => p[0]));
@@ -452,19 +396,25 @@ function buildBuildings() {
     const lz0 = Math.min(...L.map((p) => p[1]));
     const lz1 = Math.max(...L.map((p) => p[1]));
     const w = lx1 - lx0;
-    place(buildLoft({ w, d: 7, floors: 4, sides: ['left', 'right'] }), (lx0 + lx1) / 2, lz0, Math.PI, w, 7);
+    const ld = 6.8;
+    place(buildMillLofts({ w, d: ld, sides: ['left', 'right'] }), (lx0 + lx1) / 2, lz0, Math.PI, w, ld);
+    // aan het plein (gevel naar het zuiden, lokaal links = west): de rivierkant heeft een zichtbare zijgevel, op de
+    // hoek met Oak Street een afgeschuind hoekpand
+    const sd = lz1 - lz0 - ld;
     const shops = [
-      { w: w / 3, h: 8.4, brick: 0xb86a4b, top: 'gable', shop: 'COFFEE', side: 'left' },
-      { w: w / 3, h: 7.2, brick: 0xa8432f, top: 'flat', shop: 'BAKERY' },
-      { w: w / 3, h: 9.4, brick: 0x8a4a3a, top: 'step', shop: 'GENERAL STORE', side: 'right' }
+      { w: 6.4, brick: 0xb86a4b, top: 'cornice', label: 'COFFEE', blade: { text: 'COFFEE', bg: '#3a2a20', fg: '#f3e3c3' }, awning: 0x3f5e3a, door: 'r', sides: ['left'] },
+      { w: 5.4, brick: 0xd9b77e, top: 'parapet', label: 'BAKERY', blade: { text: 'BREAD', bg: '#7a4a2a', fg: '#fff3de' }, door: 'l' },
+      { w: 6.4, brick: 0x8a4a3a, top: 'arch', label: 'GENERAL STORE', blade: { text: 'STORE', bg: '#2c3e5c', fg: '#ffd36b' }, awning: 0x2b2b2b, corner: { side: 'r', type: 'chamfer' }, door: 'l' }
     ];
+    const k = w / shops.reduce((a, b) => a + b.w, 0);
     let x = lx0;
     const looks = [];
-    shops.forEach((s) => {
-      const g = buildOldHouse({ w: s.w, d: lz1 - lz0 - 7, h: s.h, brick: s.brick, top: s.top, shop: s.shop, sides: s.side ? [s.side] : [] });
-      place(g, x + s.w / 2, lz1, 0, s.w, lz1 - lz0 - 7); // rug aan rug met de loft, zonder kier
+    shops.forEach((p) => {
+      const sw = p.w * k;
+      const g = buildStreetShop({ ...p, w: sw, d: sd });
+      place(g, x + sw / 2, lz1, 0, sw, sd);
       looks.push(g.userData.look);
-      x += s.w;
+      x += sw;
     });
     facadeRows.push({ block: 'loft', looks });
   }
@@ -495,70 +445,67 @@ function buildBuildings() {
     planter(lx0 + 0.9, cz);
     createTrashBinAt(cx + 3.0, PAVE_Y, lz1 - 0.8);
   }
-  // --- De brouwerij in de oude fabriek, met de gevel naar Mill Plaza; ten zuiden ervan een oud pand aan Oak Street ---
+  // --- De brouwerij in de rij aan de zuidkant van Mill Plaza (terras op de stoep ervoor), langs Oak Street drie
+  //     winkelpanden; op de hoek met het plein de etalage om de hoek ---
   {
     const L = lotOf('brewery');
     const lx0 = Math.min(...L.map((p) => p[0]));
     const lx1 = Math.max(...L.map((p) => p[0]));
     const lz0 = Math.min(...L.map((p) => p[1]));
     const lz1 = Math.max(...L.map((p) => p[1]));
-    const d = 9.5;
-    place(buildBrewery({ w: lx1 - lx0, d }), (lx0 + lx1) / 2, lz0, Math.PI, lx1 - lx0, d);
-    // achter de brouwerij een moderner kantoor (nieuwbouw in baksteen), gevel naar Oak Street: oud en nieuw naast elkaar
-    const ow = lz1 - (lz0 + d); // sluit aan op de brouwerij
-    place(buildOfficeNewBrick({ w: ow, d: 11, floors: 3, brick: 0xb5643f, label: 'RIVER WORKS', sides: ['left', 'right'] }), lx1, lz1 - ow / 2, Math.PI / 2, ow, 11);
-  }
-  // --- Het middenblok: winkels aan Main Street, aan Elm Street stadshuizen en appartementen (fillLot) ---
-  fillLot('main_mid', 'shop', { south: 'home' });
-  // --- De zuidkant van Elm Street: stadshuizen, winkels en appartementen tot aan de stoep ---
-  {
-    const L = lotOf('elm_south');
-    const lx0 = Math.min(...L.map((p) => p[0]));
-    const lz0 = Math.min(...L.map((p) => p[1]));
-    const lz1 = Math.max(...L.map((p) => p[1]));
-    const d = lz1 - lz0;
-    const specs = [
-      () => buildBrownstone({ w: 6.2, d, floors: 3, stone: 0x8a5a42, top: 'cornice', sides: ['right'] }),
-      () => buildBrownstone({ w: 5.6, d, floors: 4, stone: 0xa8432f, top: 'mansard' }),
-      () => buildShop({ w: 6.6, d, floors: 2, wall: 0x6f93c4, awn: 0xf4c430, label: 'HARDWARE', type: 'hardware', signBg: '#3a3f45', signFg: '#f4b41a', top: 'parapet', material: 'siding' }),
-      () => buildApartmentB({ w: 11.6, d, floors: 4, brick: 0xc08060, label: 'ELM COURT' }),
-      () => buildBrownstone({ w: 5.2, d, floors: 3, stone: 0x6b4a3a, top: 'mansard' }),
-      () => buildShop({ w: 5.2, d, floors: 3, wall: 0x9ab06a, awn: 0xc8321f, label: 'DELI', top: 'cornice', material: 'paint', sides: ['left'] })
+    const sd = 7.2; // diepte van de panden aan Oak Street
+    const bw = lx1 - lx0 - sd;
+    const bd = lz1 - lz0;
+    place(buildTaproom({ w: bw - 2.6, d: bd - 1.0, tanks: 'right' }), lx0 + 2.6 + (bw - 2.6) / 2, lz0, Math.PI, bw - 2.6, bd - 1.0);
+    breweryTerrace(lx0 + 3.2, lx0 + bw - 0.6, lz0 - 2.9, lz0 - 0.3);
+    // aan Oak Street (gevel naar het oosten, yaw PI/2: lokaal rechts = noord, links = zuid)
+    const oak = [
+      { w: 6.2, brick: 0x8a5a42, top: 'cornice', label: 'OUTFITTERS', blade: { text: 'OUTDOOR', bg: '#3f5e3a', fg: '#f3e3c3' }, awning: 0x3f5e3a, corner: { side: 'r', type: 'wrap' }, door: 'l' },
+      { w: 5.0, brick: 0xc98a5a, top: 'parapet', label: 'RECORDS', blade: { text: 'VINYL', bg: '#2a2040', fg: '#f4b41a' }, door: 'r' },
+      { w: 5.6, brick: 0xa8432f, top: 'arch', label: 'BIKES', blade: { text: 'BIKES', bg: '#2f5d50', fg: '#f3e3c3' }, awning: 0x2b2b2b, corner: { side: 'l', type: 'chamfer' }, door: 'r' }
     ];
-    const ws = [6.2, 5.6, 6.6, 11.6, 5.2, 5.2];
-    let x = lx0;
+    const k = bd / oak.reduce((a, b) => a + b.w, 0);
+    let z = lz0;
     const looks = [];
-    specs.forEach((mk, i) => {
-      const g = mk();
-      place(g, x + ws[i] / 2, lz0, Math.PI, ws[i], d);
+    oak.forEach((p) => {
+      const sw = p.w * k;
+      const g = buildStreetShop({ ...p, w: sw, d: sd });
+      place(g, lx1, z + sw / 2, Math.PI / 2, sw, sd);
       looks.push(g.userData.look);
-      x += ws[i];
+      z += sw;
     });
-    facadeRows.push({ block: 'elm_south', looks });
+    facadeRows.push({ block: 'brewery', looks });
   }
-  // --- Business: één familie in Chicago-stijl (rode baksteen, lichte voet, crème kroonlijst) met variatie in
-  //     breedte, hoogte, steentint, gevel (erkers of vlak), dak (kroonlijst, watertoren, borstwering) en begane
-  //     grond (winkels of entree). Eén blikvanger: het kantoor met de ronde hoektoren op de hoek Maple/Main.
-  //     De hoogte loopt op van Main Street naar de bioscoop.
-  // --- Business, noord: hotel aan de meerweg; aan Main Street het hoektorenkantoor en een smal pand ---
+  // --- Het middenblok: winkels aan Main Street, rijtjeshuizen aan Elm Street ---
+  // midden in het blok een steeg (3,2 m) met de achteringangen van beide rijen (backFacade)
+  mainStreetRow('main_mid', { alley: 3.2 });
+  elmStreetRow('main_mid', 'north', { alley: 3.2 });
+  // --- De zuidkant van Elm Street: rijtjeshuizen met ELM COURT in het midden ---
+  // ELM COURT (3 lagen, de bovenste teruggelegd zodat hij in de bochten de auto niet verstopt) midden in de rij
+  elmStreetRow('elm_south', 'south', { court: 11, courtAt: 0.5 });
+
+  // --- Business (herziening december 2026, BC2): oud en nieuw, hooguit 4 lagen, de hoge panden midden in een blok,
+  //     de hoeken 2 lagen. Zie downtown-business.js.
+  // --- Business, noord: aan Main Street het hoofdpand van het hotel (4 lagen) naast een hoekwinkel; erachter aan de
+  //     meerweg de hotelvleugel (3 lagen, garage-inrit) naast een hoekpand; de rest van de punt is plein ---
   {
     const L = lotOf('business_ne');
     const lx0 = Math.min(...L.map((p) => p[0]));
     const lz0 = Math.min(...L.map((p) => p[1]));
     const lz1 = Math.max(...L.map((p) => p[1]));
-    const hw = 12;
-    const hd = lz1 - lz0 - 7.0; // rug aan rug met de panden aan Main Street, zonder kier
-    place(buildHotel({ w: hw, d: hd }), lx0 + hw / 2, lz0, Math.PI, hw, hd);
-    // aan Main Street: op de hoek met Maple Street de glazen opbouw, aan het eind van Main Street (waar de straat
-    // naar Cedar Street afbuigt) het kantoor met de hoektoren: je ziet de toren door heel Main Street
-    const cw = 8.7;
-    place(buildOfficeGlassTop({ w: cw, d: 7, floors: 3, brick: 0xa85238, label: 'TRAILHEAD STUDIO', sides: ['left'] }), lx0 + cw / 2, lz1, 0, cw, 7);
-    const tw = 9;
-    const td = 7.0;
-    place(buildOfficeTurret({ w: tw, d: td, tower: 'right', sides: ['right'] }), lx0 + cw + tw / 2, lz1, 0, tw, td);
-    businessPlaza(L, lx0 + Math.max(hw, cw + tw) + 1.0);
+    const d = (lz1 - lz0) / 2;
+    const cw = 6.4;
+    const hw = 10;
+    // Main Street (gevel naar het zuiden, lokaal links = west)
+    place(buildStreetShop({ w: cw, d, brick: 0x8a5a42, top: 'cornice', label: 'NORTHWOODS', blade: { text: 'OUTDOOR', bg: '#3f5e3a', fg: '#f3e3c3' }, awning: 0x3f5e3a, corner: { side: 'l', type: 'wrap' }, door: 'r' }), lx0 + cw / 2, lz1, 0, cw, d);
+    place(buildHotelMain({ w: hw, d, sides: ['right'], signSide: 'r' }), lx0 + cw + hw / 2, lz1, 0, hw, d);
+    // meerweg (gevel naar het noorden, lokaal rechts = west)
+    place(buildStreetShop({ w: cw, d, brick: 0xc98a5a, top: 'parapet', label: 'LAKESIDE GRILL', blade: { text: 'GRILL', bg: '#8a2b1f', fg: '#ffe6b0' }, corner: { side: 'r', type: 'chamfer' }, door: 'l' }), lx0 + cw / 2, lz0, Math.PI, cw, d);
+    const ww = 5.0;
+    place(buildHotelWing({ w: ww, d, sides: ['left'] }), lx0 + cw + ww / 2, lz0, Math.PI, ww, d);
+    businessPlaza(L, lx0 + cw + hw + 1.0);
   }
-  // --- Business, midden: twee panden aan Main Street, een lager pand aan Elm Street ---
+  // --- Business, midden: aan Main Street twee hoekwinkels, aan Elm Street rijtjeshuizen ---
   {
     const L = lotOf('business_mid');
     const lx0 = Math.min(...L.map((p) => p[0]));
@@ -566,39 +513,40 @@ function buildBuildings() {
     const lz0 = Math.min(...L.map((p) => p[1]));
     const lz1 = Math.max(...L.map((p) => p[1]));
     const d = (lz1 - lz0) / 2;
-    const wa = Math.round((lx1 - lx0) * 0.54 * 10) / 10;
-    const wb = lx1 - lx0 - wa;
-    // aan Main Street (noordkant, gevel naar -z): nieuwbouw in baksteen en een oud pand met glazen opbouw
-    place(buildOfficeNewBrick({ w: wa, d, floors: 4, brick: 0xb5643f, label: 'CEDAR & PINE', sides: ['right'] }), lx0 + wa / 2, lz0, Math.PI, wa, d);
-    place(buildOfficeGlassTop({ w: wb, d, floors: 3, brick: 0x9a4a32, sides: ['left'] }), lx1 - wb / 2, lz0, Math.PI, wb, d);
-    // aan Elm Street (zuidkant): appartementen met brandtrap op de hoek
-    place(buildApartmentB({ w: lx1 - lx0, d, floors: 4, brick: 0xb86a4b, label: 'MAPLE COURT', sides: ['left', 'right'] }), (lx0 + lx1) / 2, lz1, 0, lx1 - lx0, d);
+    const wa = (lx1 - lx0) / 2;
+    // gevel naar het noorden: lokaal rechts = west (Maple Street), links = oost (Cedar Street)
+    place(buildStreetShop({ w: wa, d, brick: 0x9a4a32, top: 'arch', label: 'JEWELER', blade: { text: 'GOLD', bg: '#2a2a2a', fg: '#e8c27a' }, corner: { side: 'r', type: 'chamfer' }, door: 'l' }), lx0 + wa / 2, lz0, Math.PI, wa, d);
+    place(buildStreetShop({ w: wa, d, brick: 0xd9b77e, top: 'cornice', label: 'FLOWERS', blade: { text: 'FLOWERS', bg: '#6a9a4a', fg: '#ffffff' }, awning: 0x6a9a4a, corner: { side: 'l', type: 'wrap' }, door: 'r' }), lx1 - wa / 2, lz0, Math.PI, wa, d);
   }
-  // --- Business, zuidoost (naast de bioscoop): drie smalle panden aan Cedar Street, oplopend naar het noorden ---
+  elmStreetRow('business_mid', 'north');
+  // --- Business, zuidoost (naast de bioscoop), aan Cedar Street van noord naar zuid: de bank (2 hoge lagen, met
+  //     Starlight Cafe aan het uitgaansplein), CEDAR & PINE (3 lagen, midden) en een hoekwinkel (2 lagen); het blok
+  //     houdt ruimte vrij tot de valleiweg (gevel naar Cedar Street, yaw -PI/2: lokaal links = noord, rechts = zuid)
   {
     const L = lotOf('business_se');
     const lx0 = Math.min(...L.map((p) => p[0]));
-    const lz1 = Math.max(...L.map((p) => p[1]));
-    // van noord naar zuid: de hoge nieuwbouw (de bank, met op de begane grond aan het uitgaansplein een café), een oud
-    // pand met glazen opbouw en lagere nieuwbouw; het blok houdt ruimte vrij tot de valleiweg (geen vierde pand)
-    // (gevel naar Cedar Street, yaw -PI/2: lokaal links = noord, rechts = zuid)
     const specs = [
-      { z0: 117, w: 8, d: 10, mk: (w, d) => buildOfficeNewBrick({ w, d, floors: 6, brick: 0xa8502f, label: 'LAKESIDE BANK', sides: ['left'], cafe: { side: 'left', name: 'STARLIGHT CAFE' } }) },
-      { z0: 125, w: 8, d: 10, mk: (w, d) => buildOfficeGlassTop({ w, d, floors: 4, brick: 0x8a4a3a }) },
-      { z0: 133, w: 7, d: 9, mk: (w, d) => buildOfficeNewBrick({ w, d, floors: 4, brick: 0xc0704a, label: 'NORTHWOODS', sides: ['right'] }) }
+      { z0: 117, w: 8.6, d: 9, mk: (w, d) => buildLakesideBank({ w, d, sides: ['left'], cafe: { side: 'left', name: 'STARLIGHT CAFE' } }) },
+      { z0: 125.6, w: 7.4, d: 10, mk: (w, d) => buildCedarPine({ w, d }) },
+      { z0: 133, w: 7, d: 8, mk: (w, d) => buildStreetShop({ w, d, brick: 0xa8432f, top: 'parapet', label: 'DELI', blade: { text: 'DELI', bg: '#2f5d50', fg: '#f3e3c3' }, awning: 0x2b2b2b, corner: { side: 'r', type: 'chamfer' }, door: 'l' }) }
     ];
     specs.forEach((s) => place(s.mk(s.w, s.d), lx0, s.z0 + s.w / 2, -Math.PI / 2, s.w, s.d));
     nightPlazaFloor(L, lx0, specs[0]); // de hoek boven de bank hoort bij het uitgaansplein van de bioscoop
   }
-  // --- Het stadhuis aan de zuidkant van het plein ---
+  // --- Het stadhuis (courthouse) midden op het gazon van Town Hall Square, de voorkant naar het meer; aan Main Street
+  //     een gelijke tweede gevel. Het plein eromheen staat in downtown-parks.js (buildSquare). ---
   {
     const L = lotOf('square');
+    const lz0 = Math.min(...L.map((p) => p[1]));
     const lz1 = Math.max(...L.map((p) => p[1]));
-    // het stadhuis staat tegen de achterrand (Main Street); het plein ligt ervoor en ernaast
-    const d = 7.5;
-    const hall = buildTownHall({ w: 17, d });
-    place(hall, 0, lz1 - d, Math.PI, 17, d);
-    hardColliders.push({ x: 0, z: lz1 - d - 2.0, r: 3.0 });
+    const zc = (lz0 + lz1) / 2;
+    const front = zc - HALL.d / 2;
+    place(buildCourthouse(), 0, front, Math.PI, HALL.w, HALL.d);
+    // portieken en trappen aan beide kanten
+    [[front, -1], [front + HALL.d, 1]].forEach(([zf, s]) => [-3.3, -1.1, 1.1, 3.3].forEach((x) => {
+      hardColliders.push({ x, z: zf + s * 0.9, r: 1.05 });
+      hardColliders.push({ x, z: zf + s * (HALL.portico + 0.6), r: 0.75 });
+    }));
   }
 }
 

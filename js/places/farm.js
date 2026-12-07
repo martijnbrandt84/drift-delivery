@@ -650,8 +650,7 @@ function buildCropField(baseX, baseY, baseZ, yaw, centerLX, centerLZ, width, dep
 // =========================================================
 const PAL_CLASSIC = {
   wall: barnRedMat, roof: barnRoofMat, trim: barnTrimMat, door: barnDoorMat,
-  siloBody: siloBodyMat, siloCap: siloCapMat, siloBand: siloBandMat,
-  logo: 'farm' // logo van Pinewood Farm op het bord boven de kraam
+  siloBody: siloBodyMat, siloCap: siloCapMat, siloBand: siloBandMat
 };
 const PAL_DAIRY = {
   wall: makeToonMat(0xeee7d6),
@@ -1003,13 +1002,13 @@ function createDairyBarn__build(pal) {
   });
   // logo op beide kopgevels, in de punt van het gebroken dak (op een crème bord met lijst)
   if (pal.logo) {
-    const tex = logoSignTexture(pal.logo, { worldW: 2.6, worldH: 2.0, bg: '#f7ead9', fit: 0.94 });
+    const tex = logoSignTexture(pal.logo, { worldW: 3.4, worldH: 2.4, bg: '#f7ead9', fit: 0.94 });
     [-1, 1].forEach((sx) => {
       const x = sx * (w / 2 + 0.4);
-      const board = createOutlinedMesh(new THREE.BoxGeometry(0.1, 2.2, 2.8), pal.trim, 0.015, false);
+      const board = createOutlinedMesh(new THREE.BoxGeometry(0.1, 2.6, 3.6), pal.trim, 0.015, false);
       board.position.set(x + sx * 0.05, h + 0.3 + 1.35, 0);
       g.add(board);
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.0), new THREE.MeshBasicMaterial({ map: tex, ...LOGO_OPTS }));
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.4), new THREE.MeshBasicMaterial({ map: tex, ...LOGO_OPTS }));
       face.position.set(x + sx * 0.11, h + 0.3 + 1.35, 0);
       face.rotation.y = sx * Math.PI / 2;
       g.add(face);
@@ -1105,20 +1104,6 @@ function createFarmStand__build(pal) {
   const trim = createOutlinedMesh(new THREE.BoxGeometry(4.3, 0.22, 0.1), pal.trim, 0.012, false);
   trim.position.set(0, 2.35, 1.36);
   g.add(trim);
-  // bord met het logo van de boerderij boven de kraam, naar de weg
-  if (pal.logo) {
-    const board = createOutlinedMesh(new THREE.BoxGeometry(2.3, 1.5, 0.1), standWoodMat, 0.015, false);
-    board.position.set(0, 3.55, 1.0);
-    g.add(board);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.3), new THREE.MeshBasicMaterial({ map: logoSignTexture(pal.logo, { worldW: 2.1, worldH: 1.3, bg: '#f7ead9', fit: 0.94 }), ...LOGO_OPTS }));
-    face.position.set(0, 3.55, 1.06);
-    g.add(face);
-    [-0.8, 0.8].forEach((x) => {
-      const leg = createOutlinedMesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), barnDoorMat, 0.008, false);
-      leg.position.set(x, 2.75, 1.0);
-      g.add(leg);
-    });
-  }
   const pk = [];
   for (let k = 0; k < 5; k++) pk.push(new THREE.SphereGeometry(0.24, 8, 6).scale(1.1, 0.85, 1.1).translate(-1.3 + k * 0.65, 1.2, 0.4));
   const pumpkins = createOutlinedMesh(BufferGeometryUtils.mergeGeometries(pk), makeToonMat(0xe0762f), 0.012, false);

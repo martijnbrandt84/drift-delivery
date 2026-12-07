@@ -69,6 +69,19 @@ bij overstappen).
   (`insetPoly(blok, WALK)`), voorgevel naar +z, oorsprong midden onder de voorgevel (`downtown-kit.js`); botsranden
   via `rectColliders`. Straatmeubilair altijd via `placeStreetFurniture`. Dorpskruispunten staan in `INTERSECTIONS`
   met `town: true` (geen ronde asfaltschijf). `tools/tests/downtown.test.mjs` bewaakt de regels.
+  **Panden (herziening december 2026)**, per soort een eigen bestand met gedeelde onderdelen: `downtown-shops.js`
+  (winkelpand `buildStreetShop`: stalen pui `shopFront`, effen luifel `flatAwning`, uithangbord `bladeSign`, kop
+  kroonlijst/borstwering/boogramen, hoekpand `corner: { side, type: 'chamfer' | 'wrap' }`, nieuw pand `kind: 'new'`),
+  `downtown-homes.js` (rijtjeshuis `buildRowHouse`, ELM COURT, de rij `elmRow`), `downtown-business.js` (hotel in
+  twee delen, CEDAR & PINE, LAKESIDE BANK), `downtown-west.js` (Mill Lofts, brouwerij `buildTaproom`) en
+  `downtown-hall.js` (het stadhuis `buildCourthouse`, met de klok). `downtown.js` zet ze per blok neer
+  (`mainStreetRow`, `elmStreetRow`, de Business- en westblokken) en vult `facadeRows` voor de variatieregel.
+  **Camera**: hoge panden (3-4 lagen) alleen midden in een blok; staat zo'n pand toch in de zwaai van de camera in een
+  bocht (de rijen aan Elm Street hebben overal een zijstraat tegenover zich), dan ligt de bovenste laag terug met een
+  dakterras ervoor (ELM COURT, CEDAR & PINE). Meten: `node audits/camera-occlusion.mjs` (de volgcamera van
+  `player/camera.js` over elke straat in beide richtingen en door elke bocht; per route het deel van de rijtijd dat
+  de auto verstopt zit en door welk pand; proeven met `--cap`, `--corner`, `--camy`, `--camb`), bewaakt door
+  `tools/tests/camera.test.mjs` (hooguit 0,5% van de rijtijd, geen route boven 5%; ~90 s).
   **Grond onder de blokken**: binnen een blok en in een strook van `TOWN_WALL_STRIP` (3,2 m, iets meer dan de
   diagonaal van een terreinvak van 2,15 m) erachter komt het terrein nooit boven de stoep (`townGroundIsLow`, gebruikt
   in `getRawTerrainHeight`); onder een straat op dorpshoogte blijft het terrein ongemoeid, onder een hoger liggende weg
@@ -253,12 +266,13 @@ Eenmalig `npm install` in `tools/` (three 0.160.0). Daarna in `tools/`:
 | `node audits/movers.mjs` | welke objecten bewegen (bij het zoeken naar `markDynamic`-plekken) |
 | `node audits/sign-text.mjs [--alles]` | tekst op borden: past, uitgerekt, letterhoogte, iets ervoor |
 | `node audits/proportions.mjs` | deur, raam en verdieping per gebouw (maatstaf, zie CLAUDE.md "Schaal") |
+| `node audits/camera-occlusion.mjs [--detail]` | verstopt een pand in Downtown de auto voor de volgcamera (per route en per pand) |
 | `node audits/river.mjs`, `node audits/bridges.mjs [--arches\|--suspension]` | rivierbreedte en oevers; bruggen, bogen, hangbrug |
 
 Tests: `game-loop` (wereld, gameloop, seizoenen), `world` (wegen, kruispunten, percelen, bruggen, parkeren),
 `collisions` (dieren, gebouwen, stammenstapels), `vehicles` (wissers, landen, vliegtuig en auto's), `gameplay`
 (toetsenbord: rijden, toeteren, overstappen, politie, vliegtuig, sfeer), `static` (vastgezette objecten),
-`merge` (samengevoegde onderdelen, losmaken en herstellen, gedeelde materialen), `signs` (tekst op borden), `downtown` (stratenplan: blokken op de stoeprand, stoephoogte, gebouwen op hun kavel, lantaarns),
+`merge` (samengevoegde onderdelen, losmaken en herstellen, gedeelde materialen), `signs` (tekst op borden), `downtown` (stratenplan: blokken op de stoeprand, stoephoogte, gebouwen op hun kavel, lantaarns, variatie, hooguit 4 lagen), `camera` (de auto blijft in Downtown in beeld),
 `river` (rivierbreedte, oevers, bruggen), `scale` (gebouwen en straatmeubilair volgens de maatstaf), `coaster`
 (de achtbaan rijdt rond, stopt in het station, rustig de optakeling op, afremmen voor het station).
 
@@ -272,8 +286,8 @@ De lijn-audits zetten het samenvoegen uit (`__PINEWOOD_NO_MERGE__`), omdat ze de
 `js/core/studio.js` met `index.html?studio=<plek>`: de wereld wordt opgebouwd zoals altijd (dus alles klopt), maar
 zonder gameloop en zonder samenvoegen; alles buiten de plek wordt verborgen (`prune`: een object waarvan de omvang de
 plek niet raakt; grote groepen worden per onderdeel bekeken). `<plek>` is een kaveltype (`motel`, `coffee/river`,
-`villa`, `store`, ...), een stukje van een kavel (`motel@12,8,14`: lot-lokaal midden en straal) of `x,z,straal`
-(bijvoorbeeld in Downtown; de camera staat dan op de hoogte van het terrein, ook op een heuvel). Logo's laden asynchroon; de studio wacht daarom 2,5 s (`&wait=`) voor het tekenen. Met `&shot=1` tekent de studio vaste beelden
+`villa`, `store`, ...), een stukje van een kavel (`motel@12,8,14`: lot-lokaal midden en straal) of `x,z,straal[,graden]`
+(bijvoorbeeld in Downtown, `-12,136,13`; het vierde getal draait de kijkrichting, 180 = vanaf het noorden; de camera staat dan op de hoogte van het terrein, ook op een heuvel). Logo's laden asynchroon; de studio wacht daarom 2,5 s (`&wait=`) voor het tekenen. Met `&shot=1` tekent de studio vaste beelden
 (`&views=voor,schuin,boven,dichtbij,achter`) in één raster en zet het resultaat als afbeelding neer; zonder `shot`
 kun je rondkijken (OrbitControls; alleen tekenen als de camera beweegt).
 

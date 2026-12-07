@@ -1,7 +1,8 @@
 // =========================================================
 // STUDIO: één plek los bekijken, zonder het hele eiland te tekenen.
 //   index.html?studio=motel            de plek van het kavel 'motel' (ook 'coffee/river', 'villa', 'store', ...)
-//   index.html?studio=-12,140,40       een vrije plek: x, z en straal (bijvoorbeeld in Downtown)
+//   index.html?studio=-12,140,40       een vrije plek: x, z en straal (bijvoorbeeld in Downtown); een vierde getal
+//                                      draait de kijkrichting (graden; 180 = vanaf het noorden kijken)
 //   index.html?studio=motel@12,8,14    een stukje van een kavel: lot-lokaal midden (lx, lz) en straal
 //   &shot=1                            vier vaste beelden in één raster (voor tools/studio.mjs), anders rondkijken
 //                                      met de muis (slepen = draaien, rechts slepen = schuiven, wiel = zoomen)
@@ -21,12 +22,12 @@ export const studioParam = typeof location !== 'undefined' ? new URLSearchParams
 function resolveSpot(spec) {
   const nums = spec.split(',').map(Number);
   if (nums.length >= 2 && nums.every((n) => Number.isFinite(n))) {
-    return { x: nums[0], z: nums[1], yaw: 0, r: nums[2] || 30, y: null };
+    return { x: nums[0], z: nums[1], yaw: ((nums[3] || 0) * Math.PI) / 180, r: nums[2] || 30, y: null };
   }
   // motel@11.7,10,14: een stukje van het kavel (lot-lokaal midden lx, lz en straal)
   const [lotSpec, sub] = spec.split('@');
   const [type, variant] = lotSpec.split('/');
-  const lot = ruralLots.find((l) => l.type === type && (!variant || l.variant === variant));
+  const lot = ruralLots.find((l) => l.type === type && (!variant || l.variant === variant || (l.name || '').toLowerCase().replace(/ /g, '-') === variant));
   if (!lot) throw new Error(`Studio: geen kavel '${spec}'. Bekend: ${[...new Set(ruralLots.map((l) => l.type + (l.variant ? '/' + l.variant : '')))].join(', ')}`);
   // middelpunt van het terrein (lot-lokaal), straal tot de hoeken plus wat rand
   let cx = 0, cz = 0, r = 30;

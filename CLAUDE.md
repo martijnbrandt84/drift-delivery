@@ -350,9 +350,10 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   bloempot, Pangolin). De bedrijven in Downtown (Starlight Cafe, de bank, Northwoods) krijgen later een logo.
   **Waar de nieuwe logo's hangen**: tuincentrum op de gevel (logo met naam) en op het bord aan de weg (het hele
   logo), The Potting Shed op de pui van het café, Lobster Shack in de punt van de gevel, Pinewood Fair op de poort,
-  Pinewood Cinema in de twee posterkasten naast de deuren (de filmposters op de zijgevels), Pinewood Market en
-  Pinewood Outfitters op hun gevel en op de zuil (net als PINEWOOD MALL op de luifel), Pinewood Farm op een bord
-  boven de kraam aan de weg, Sunny Acres op beide kopgevels van de melkstal.
+  Pinewood Market en Pinewood Outfitters op hun gevel en op de zuil (net als PINEWOOD MALL op de luifel), Sunny
+  Acres op beide kopgevels van de melkstal. **Niet** op de bioscoop (posterkasten of zijgevel: oogde gek; het gele
+  CINEMA-bord is het naambord) en niet boven de kraam van Pinewood Farm (oogde gek; de wegwijzer blijft). Die twee
+  logo's staan wel in `logos.js`.
 - **Tekst op borden past altijd**: via `fitText`/`fitLines` (`core/sign-text.js`), canvas in de verhouding van het
   bord, namen minstens 0,14 m hoog, niets voor de tekst. Te lang: over meer regels, of het bord (geen wegwijzer)
   groter, of de tekst korter. Regels in
@@ -375,11 +376,10 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   ronde hoeken waar de oever het strand raakt (geen scherpe punten). Een gladde
   waterlijn; door hoger land mag de oever steiler oplopen (een verhoogde oever is goed), maar zonder trede verder van
   het water; geen ondergelopen plekken; alleen bij de monding en de Bear River loopt hij uit. De oever is groen en groeit
-  natuurlijk (wild bos en struiken, geen pad langs het water). Op de westrand een oud loftgebouw aan de meerweg en drie oude winkelpanden; Mill Plaza in het verlengde van
-  Main Street en zo breed als Main Street (het raster blijft symmetrisch), tussen die winkels en de brouwerij in
-  de oude fabriek: een fontein op de as, links en rechts twee bomen in een rij, bankjes, een terras met parasols voor
-  de koffiezaak en een bloembak aan de rivierkant; geen lichtslingers. Achter de brouwerij een moderner kantoor
-  (nieuwbouw in baksteen) aan Oak Street: oud en nieuw gemengd. Panden in een blok sluiten op elkaar aan (geen
+  natuurlijk (wild bos en struiken, geen pad langs het water). Op de westrand loopt Main Street door tot de rivier
+  (zie Panden, westkant): Mill Plaza in het verlengde van Main Street en zo breed als Main Street (het raster blijft
+  symmetrisch), met een fontein op de as, links en rechts twee bomen in een rij, bankjes, een terras met parasols voor
+  de koffiezaak en een bloembak aan de rivierkant; geen lichtslingers. Panden in een blok sluiten op elkaar aan (geen
   kieren). Elm park is natuurlijk: bomen en struiken in onregelmatige groepjes, één slingerend pad dat haaks op de
   stoep aansluit, ruim van een stoephoek (nooit langs of over een stoep). Daarachter Elm park tot de valleiweg, met één pad van de
   brouwerij naar Lake Avenue en het elandbeeld op een rond pleintje ten zuidwesten van het pad.
@@ -387,46 +387,69 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   gestreepte gele middenlijn); het voelt als één wegennet. **De stoep is overal even breed** (3 m).
 - **Stoepen lopen overal door**: elk blok loopt van stoeprand tot stoeprand met stoep rondom; geen gras- of
   asfaltstrook tussen blok en straat. **Nergens gras door de stoep**: ligt het land of de valleiweg achter een blok
-  hoger, dan staat er een keermuur (veldsteen met crème deklijst, grastalud erboven) op de rand van de stoep. Geen parkeerstroken langs de straten en geen parkeerterreinen bij kantoren.
-- **Panden langs alle straatkanten, uniform per blok** (`fillLot`): ook aan de zijstraten gevels, hoekpanden met
-  ramen in de zijgevel. Per rij gelijke breedtes (5-7 m), dezelfde rooilijn en dezelfde hoogte (Main Street 3 lagen,
-  zijstraten 2, stadshuizen 3). Variatieregel: buren verschillen in kleur en kop (kroonlijst, borstwering, fronton,
-  puntgevel); bewaakt door de downtown-test en de audit.
+  hoger, dan staat er een keermuur (veldsteen met crème deklijst, grastalud erboven) op de rand van de stoep. Geen parkeerstroken langs de straten; kantoren en het hotel parkeren ondergronds (inrit met garagedeur in de gevel), geen parkeerterreinen.
+- **Panden (herziening december 2026, gekozen indeling A: klassieke Main Street)**: alle panden volgens de
+  kwaliteitsslag, het stratenplan bleef. **Laag**: gewoon 2 lagen (~8 m); een paar panden hoger, hooguit 4 lagen, en
+  dan nooit op een hoek maar midden in een blok (in bochten zwaait de camera over de hoekpanden). Staat een hoger pand
+  toch in de zwaai van de camera (de rijen aan Elm Street hebben overal een zijstraat tegenover zich), dan ligt de
+  bovenste laag terug met een dakterras ervoor. Bewaakt door de camera-test (`tools/audits/camera-occlusion.mjs`:
+  de auto hooguit 0,5% van de rijtijd verstopt, geen route boven 5%). **Niet uniform per blok**: panden verschillen
+  in breedte, hoogte en kop; buren verschillen altijd in kleur en kop (variatieregel, downtown-test). Panden in een
+  blok sluiten op elkaar aan (geen kieren). Midden in het middenblok een steeg met achteringangen.
+  **Winkelpanden** (gekozen MC, gemengd met MA en MB; `downtown-shops.js`): vooral gerestaureerde oude baksteen (rood,
+  geel, bruin) met strakke zwarte stalen puien (grote ruiten, bovenlicht, de naam op een band erboven, zwarte of effen
+  luifels) en uithangborden haaks op de gevel (in een rij nooit twee naast elkaar); kroonlijsten met consoles,
+  borstweringen en boogramen. **Weinig nieuw**: hooguit één nieuw pand per gevelrij (natuursteen, donkere baksteen,
+  brons, zoals het sheriff's office). Hoekpanden wisselen: afgeschuind met de entree op de hoek, of met de etalage
+  om de hoek. Main Street: zes panden van 2 lagen, PINEWOOD BOOKS (3 lagen) midden in de rij.
+  **Wonen aan Elm Street** (gekozen WC2; `downtown-homes.js`): oude bakstenen rijtjeshuizen van 2 lagen (woonmaat),
+  **geen stoeptrapjes**: alle voordeuren aan de stoep. Elk huis verschilt van zijn buren in de kop (puntgevel,
+  kroonlijst, borstwering, mansarde), de entree (stenen portiek met lantaarn, twee treden met afdakje, gedeelde diepe
+  portiek bij een twee-onder-een-kap) en de ramen (erker, breed raam, zwarte of crème kozijnen). Midden in de
+  zuidelijke rij ELM COURT (3 lagen: natuursteen, donkere baksteen, brons, inspringende balkons; de bovenste laag
+  teruggelegd met een dakterras). Ook aan de Elm-kant van het Business-middenblok rijtjeshuizen.
+  **Business** (gekozen BC2, oud en nieuw; niet lomp: slanke staande ramen, lichte lijsten, massa opgeknipt;
+  `downtown-business.js`): PINEWOOD HOTEL aan Main Street als hoofdpand van 4 lagen (10 m, luifel met de naam,
+  verticaal HOTEL-bord met lampjes) met erachter aan de meerweg een vleugel van 3 lagen met de inrit van de
+  ondergrondse garage (roldeur, P-bord), zodat het als twee panden oogt; aan Cedar Street LAKESIDE BANK (lichte steen,
+  pilasters, hoge bronzen ramen, 2 hoge lagen ~9 m) met **Starlight Cafe** op de begane grond aan het uitgaansplein
+  (glazen pui, groene luifel, naam op de gevel), daarnaast het nieuwe kantoor CEDAR & PINE (natuursteen, donkere
+  baksteen, brons; de derde laag teruggelegd met dakterras en pergola) en op de hoek een winkel. Hoeken 2 lagen
+  (winkelpanden). Het blok naast de bioscoop houdt minstens 6 m vrij van de valleiweg (keermuur en talud).
+  **Westkant** (gekozen MP1: Main Street loopt door tot de rivier; `downtown-west.js`): geen aparte fabriekswijk.
+  Mill Plaza voelt als het laatste stuk van Main Street: aan beide kanten en langs Oak Street winkelpanden zoals aan
+  Main Street (geen oude winkels met trap- of puntgevels: pasten niet; geen apart kantoor). De brouwerij PINEWOOD
+  BREWING staat in de rij aan de zuidkant: een voorhuis van 2 lagen in de lijn van de winkels (drie grote glazen
+  deuren, de naam op een band, boogramen, terras op de stoep), daarachter de hal met zadeldak, gistingstanks aan de
+  rivierkant; de hoge schoorsteen is het herkenningspunt. MILL LOFTS aan de meerweg (fabrieksbaksteen, stalen
+  loftramen onder segmentbogen): de uiteinden 2 lagen, het midden 3.
+  **Stadhuis en Town Hall Square** (gekozen combinatie 3; `downtown-hall.js`, plein in `downtown-parks.js`): een
+  county courthouse van lichte steen **midden op het gazon**, de voorkant naar het meer (altijd), en aan Main Street
+  een gelijke tweede gevel (met een hellingbaan), zodat er geen achterkant is. Twee vleugels van 2 lagen op een
+  stenen sokkel, middenpaviljoen met vier zuilen, PINEWOOD TOWN HALL in het hoofdgestel, fronton met klok, een
+  koperen koepel op een trommel met lantaarn (~16 m). Eén recht pad van het zebrapad bij de pier tot Main Street
+  (zebrapaden aan beide kanten), dwarspaden naar Oak en Maple Street, vlaggen bij de trap aan de meerkant (ze waaien
+  naar buiten, niet voor de zuilen), een monument (obelisk) en bankjes; bomen aan de randen, niet op de hoeken
+  (camera).
+  **Geen hoektoren**: de herkenningspunten zijn de koepel van het stadhuis en de schoorsteen van de brouwerij.
+  **Namen**: bedrijfsnamen direct op het gebouw (een band boven de pui of letters in de steen), niet op een los wit
+  bord.
 - **Geen dode achterkanten**: een pand waarvan je de achterkant ziet (geen buurpand erachter) krijgt ramen per
   verdieping, een achterdeur met lampje en vuilnisbakken (`backFacade`); rug aan rug blijft dicht.
 - **Lantaarns** (één model: gegoten voet, slanke paal, zeskantige lantaarn met kap): op elke hoek van elk blok en
   halverwege zijden langer dan 24 m (hooguit 16 m uit elkaar); twee brandkranen per blok op tegenover elkaar
   liggende hoeken.
-- **Wijken**: Town Hall Square (het stadhuis A alleen in zijn blok), Main Street (losse winkelpanden A, geen
-  passage), de westkant (zie boven), Business (stadshotel A, kantoren en appartementen door elkaar; volgt de schuine
-  rand van de bioscoop), Elm Street (aan beide kanten stadshuizen, winkels en appartementen tot aan de stoep, geen
-  voortuinen), Lake Park (pier met roeiboten, Lakewalk, kerstboom naast de as, muziekkapel B met koperen koepel,
-  ijskiosk A van Piney's), Elm park.
-- **Business is één geheel**: gekozen kantoren 16 (nieuwbouw in baksteen: grote ramen met diepe neggen, glazen
-  winkelpui, plat dak), 17 (oud bakstenen pand met een terugliggende glazen opbouw en daktuin) en 3 (de hoektoren,
-  één keer, aan het eind van Main Street waar de straat naar Cedar Street afbuigt, zodat je de toren door heel
-  Main Street ziet; de toren staat binnen de gevel). Het oostelijkste blok (naast de bioscoop) heeft drie panden aan
-  Cedar Street (de bank, het pand met glazen opbouw, Northwoods) en houdt minstens 6 m vrij van de valleiweg, met een
-  keermuur en talud ertussen (een vierde pand vlak aan de weg is weggehaald). Op de begane grond van de bank, aan het
-  uitgaansplein, zit **Starlight Cafe** (glazen pui, dubbele deur, groene luifel, naam op de gevel). Regels: gedeelde stenen voet en kroonlijsten op
-  3, 4 of 5 lagen; rode en bruine baksteen, lichte steen, crème lijsten, glas; bij Main Street lager, richting de
-  bioscoop hoger (tot 6 lagen). Panden 6-12 m breed, niet diep (7-10 m).
-- **Wonen**: brownstone-rijtjeshuizen (A, stoep-trapje met leuningen, erker over twee lagen, kroonlijst of
-  mansardedakje) aan Elm Street; appartementen met brandtrap en watertoren (B) op de hoeken.
+- **Wijken**: Town Hall Square, Main Street, de westkant, Business (volgt de schuine rand van de bioscoop), Elm
+  Street (aan beide kanten rijtjeshuizen tot aan de stoep, geen voortuinen), Lake Park (pier met roeiboten,
+  Lakewalk, kerstboom naast de as, muziekkapel B met koperen koepel, ijskiosk A van Piney's), Elm park.
 - **Lake Park**: de kerstboom op een ronde bestrating die de helling volgt (geen verhoogd plateau); de muziekkapel
   met het trapje naar het middenpad en een recht pad ernaartoe (geen bankjes ervoor); een opening in de leuning van de
   Lakewalk bij de pier; geen lantaarns op de pier. **Elm park**: het pad blijft overal ~4 m van de stoepen en uit de
   aanloop naar de valleiweg (geen hobbels), twee bankjes langs het rechte stuk aan de buitenkant van de bocht,
   evenwijdig aan het pad en ernaar toe gedraaid, bloemperken aan weerszijden van de ingang.
-- **Town Hall Square**: het stadhuis tegen de achterrand aan Main Street, een bestraat voorplein zo breed als het
-  stadhuis van het zebrapad naar de trap, aan weerszijden een gazon met een rij bomen en een bankje, lage bloembakken
-  langs het voorplein, vlaggenmasten naast de trap. Geen kruisende paden.
-- **Maten passen bij elkaar**: begane grond ~4 m, verdiepingen 3,2-3,4 m, deuren 2,1-2,8 m (zoals op de rest van
-  het eiland, zie Schaal); hoogte loopt op van de oude winkels (8-9 m) via Main Street (7-14 m) naar Business (14-21 m); alleen
-  stadhuistoren, hoektoren en schoorsteen steken erboven uit. Panden niet verkleinen om ze lager te maken: kies
-  panden die van zichzelf passen (pitch ronde 9). **Stadhuis A** (gekozen): twee lagen rode baksteen met witte
-  lijsten, leien schilddak en een houten koepeltje met klok, romp 7,4 m (op de Downtown-maat: deur ~2,6 m, ramen ~1,55 m), top ~15,5 m.
-  Meten: `tools/audits/proportions.mjs` (deur, raam en verdieping per gebouw op het hele eiland). Lantaarns 4,3 m. Controle: `tools/audits/scale.mjs`.
+- **Maten**: de maatstaf van het eiland (zie Schaal; werken: begane grond 4,0 m, verdieping 3,4 m, deur 2,5 m;
+  wonen: verdieping 3,0 m, deur 2,2 m). Panden niet verkleinen om ze lager te maken: minder lagen. Lantaarns 4,3 m.
+  Meten: `tools/audits/proportions.mjs` (deur, raam en verdieping per gebouw), `tools/audits/camera-occlusion.mjs`.
 
 ## Dieren
 
