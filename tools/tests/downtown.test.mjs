@@ -123,6 +123,28 @@ S.scene.children.forEach((o) => {
   if (s.floors > 4) tooHigh++;
 });
 check(declared >= 35 && tooHigh === 0, `hooguit 4 lagen (${declared} panden, te hoog ${tooHigh})`);
+// 7b. niet alles baksteen en niet op elke hoek een afgeschuind pand (ronde 5, december 2026): hooguit 60% van de
+//     gevels in baksteen (de rest planken, pleister of steen); per blok hooguit één afgeschuind hoekpand
+let looks = 0;
+let brick = 0;
+const chamfers = new Map();
+S.scene.children.forEach((o) => {
+  const l = o.userData.look;
+  const b = l && TP.townBlockAt(o.position.x, o.position.z);
+  if (!b) return;
+  looks++;
+  if ((l.material ?? 'brick') === 'brick') brick++;
+  if (l.corner === 'chamfer') chamfers.set(b.id, (chamfers.get(b.id) || 0) + 1);
+});
+const manyChamfers = [...chamfers.values()].filter((n) => n > 1).length;
+// 7c. straatelementen zijn omver te rijden (ronde 5): op de stoepen van de blokken geen kleine vaste botsrand
+//     (bomen, bankjes, plantenbakken, fietsenrekken, krantenbakken, brievenbus, lantaarns zijn los); alleen de
+//     afgesproken uitzonderingen staan vast (fixed), zoals het kiosk op het bomenplein
+const D7 = await mod('demolition');
+const fixedOnWalk = D7.hardColliders.filter((c) => c.r < 1.2 && !c.fixed && ['shops', 'business', 'homes', 'mixed'].includes(TP.townBlockAt(c.x, c.z)?.kind)).length;
+const dressed = D7.destructibles.filter((d) => ['Town tree', 'News box', 'Bike rack', 'Bicycle', 'Collection box', 'Flower pot'].includes(d.label) && TP.townBlockAt(d.x, d.z)).length;
+check(fixedOnWalk === 0 && dressed >= 50, `straatelementen los: ${dressed} aangekleed, vast op de stoep ${fixedOnWalk}`);
+check(looks >= 35 && brick / looks <= 0.6 && manyChamfers === 0, `gevels: ${brick} van ${looks} baksteen (hooguit 60%), blokken met meer dan één afgeschuinde hoek ${manyChamfers}`);
 // 8. geen gras door de stoep: het getekende terrein komt nergens in een blok boven de bestrating (ook niet waar een
 //    hogere weg erachter ligt: daar staat een keermuur), en lantaarns staan niet in de grond
 const T = await mod('terrain');

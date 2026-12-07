@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline, addFrameOutline, outlineFor, pineSnowCapObjects } from '../core/scene-setup.js';
 import { registerDestructible } from '../physics/demolition.js';
 import { PAVE_Y } from '../world/town-plan.js';
-import { houseWindows, warmWindowMat, nightLampHalos, lampHaloMat, streetPostMat, wreathGreenMat, bowRedMat, hydrantRedMat, trimWhiteMat } from './town-kit.js';
+import { buildLampPost, houseWindows, warmWindowMat, nightLampHalos, lampHaloMat, streetPostMat, wreathGreenMat, bowRedMat, hydrantRedMat, trimWhiteMat } from './town-kit.js';
 import { getShopSignTexture } from './town-center.js';
 
 export const INK = 0x2a1810;
@@ -73,10 +73,17 @@ function patternTexture(kind) {
       for (let k = 0; k < 3; k++) x.fillRect((off + k * 64) % 128, r * 32, 4, 32);
     }
   } else if (kind === 'siding') {
+    // houten planken (clapboard): schaduwrand onder elke plank
     for (let r = 0; r < 6; r++) {
       x.fillStyle = '#d8ccc4';
       x.fillRect(0, r * 21 + 15, 128, 6);
     }
+  } else if (kind === 'stucco') {
+    // pleister: rustige spikkels, geen voegen
+    let s = 7;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    x.fillStyle = '#e6dcd6';
+    for (let k = 0; k < 220; k++) x.fillRect(Math.floor(rnd() * 128), Math.floor(rnd() * 128), 2, 2);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -247,56 +254,9 @@ export function nameBoard(g, text, x, y, z, w, h, bg = '#2a1810', fg = '#f7ead9'
 // ---------------------------------------------------------
 // Straatmeubilair
 // ---------------------------------------------------------
-const lanternGlow = new THREE.MeshBasicMaterial({ color: 0xffe896 });
-const lanternGlass = (() => {
-  // Taps toelopende lantaarn (breed boven, smal onder) met zes ruiten
-  const g = new THREE.CylinderGeometry(0.27, 0.18, 0.62, 6);
-  return g;
-})();
-// Klassieke Amerikaanse straatlantaarn: gegoten voet, slanke paal met ring, zeskantige lantaarn met kap en knop.
-// 4,3 m hoog, zoals de lantaarns elders op het eiland (~4,1 m).
-// Het licht zit in de lantaarn (de gloed 's nachts ook).
-export function createStreetLantern(x, z, y = PAVE_Y) {
-  const g = new THREE.Group();
-  cyl(g, 0.17, 0.24, 0.55, 8, ironMat, 0, 0.275, 0);
-  cyl(g, 0.21, 0.21, 0.08, 8, ironMat, 0, 0.6, 0, 0.012);
-  cyl(g, 0.065, 0.085, 2.35, 7, ironMat, 0, 1.775, 0);
-  cyl(g, 0.12, 0.12, 0.1, 8, ironMat, 0, 2.97, 0, 0.012);
-  cyl(g, 0.09, 0.17, 0.2, 6, ironMat, 0, 3.12, 0, 0.012);
-  const glass = createOutlinedMesh(lanternGlass, lanternGlow, 0.022, false);
-  glass.position.y = 3.53;
-  g.add(glass);
-  // stijlen langs de ribben van de lantaarn
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2;
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.64, 0.035), ironMat);
-    rib.position.set(Math.cos(a) * 0.225, 3.53, Math.sin(a) * 0.225);
-    rib.rotation.z = -Math.cos(a) * 0.14;
-    rib.rotation.x = Math.sin(a) * 0.14;
-    g.add(rib);
-  }
-  cyl(g, 0.31, 0.31, 0.06, 6, ironMat, 0, 3.87, 0, 0.012);
-  const cap = createOutlinedMesh(new THREE.ConeGeometry(0.36, 0.34, 6), ironMat, 0.02, false);
-  cap.position.y = 4.07;
-  g.add(cap);
-  const knob = createOutlinedMesh(new THREE.SphereGeometry(0.06, 6, 5), ironMat, 0.008, false);
-  knob.position.y = 4.27;
-  g.add(knob);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 10), lampHaloMat);
-  halo.position.y = 3.53;
-  halo.visible = false;
-  g.add(halo);
-  nightLampHalos.push(halo);
-  // krans in de winter
-  const wreath = new THREE.Group();
-  wreath.add(createOutlinedMesh(new THREE.TorusGeometry(0.3, 0.09, 6, 10), wreathGreenMat, 0.02, false));
-  const bow = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.15, 0.13), bowRedMat), 0.014);
-  bow.position.set(0, -0.28, 0.08);
-  wreath.add(bow);
-  wreath.position.set(0, 2.45, 0.1);
-  wreath.visible = false;
-  g.add(wreath);
-  pineSnowCapObjects.push(wreath);
+// Straatlantaarn (4,3 m): de lantaarn van het eiland (buildLampPost in town-kit.js); twin = dubbele kop (pleinen)
+export function createStreetLantern(x, z, y = PAVE_Y, { twin = false } = {}) {
+  const g = buildLampPost(4.3, twin);
   g.position.set(x, y, z);
   scene.add(g);
   registerDestructible(g, x, y, z, 0.6, 'small', 28, 'Street lamp');

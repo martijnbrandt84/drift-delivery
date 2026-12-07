@@ -86,8 +86,27 @@ export function shopFront(g, x0, x1, z, { doorX = null, label = null, signBg = '
   // naamband boven de pui
   if (band) {
     box(g, w, 0.62, 0.16, frame, cx, 3.66, z + 0.06);
-    if (label) signPlane(g, label, cx, 3.66, z + 0.145, Math.min(w - 0.8, Math.max(2.0, label.length * 0.5)), 0.5, signBg, signFg);
+    if (label) {
+      signPlane(g, label, cx, 3.66, z + 0.145, Math.min(w - 0.8, Math.max(2.0, label.length * 0.5)), 0.5, signBg, signFg);
+      // twee zwanenhalslampjes die de naamband aanlichten
+      if (w > 3.5) [-1, 1].forEach((s) => gooseneck(g, cx + s * Math.min(w * 0.32, 2.4), 4.12, z + 0.14));
+    }
   }
+}
+const goosenekShade = makeToonMat(0x1f2326);
+const gooseGlow = new THREE.MeshBasicMaterial({ color: 0xffe896 });
+// Zwanenhalslampje boven de naamband: gebogen arm uit de gevel met een kapje dat naar de band schijnt
+function gooseneck(g, x, y, z) {
+  const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x, y, z), new THREE.Vector3(x, y + 0.28, z + 0.05), new THREE.Vector3(x, y + 0.2, z + 0.42));
+  g.add(createOutlinedMesh(new THREE.TubeGeometry(curve, 6, 0.02, 4), goosenekShade, 0.006, false));
+  const shade = createOutlinedMesh(new THREE.ConeGeometry(0.13, 0.14, 8, 1, true), goosenekShade, 0.008, false);
+  shade.position.set(x, y + 0.13, z + 0.45);
+  shade.rotation.x = -0.5;
+  g.add(shade);
+  const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.1, 8), gooseGlow);
+  bulb.position.set(x, y + 0.075, z + 0.47);
+  bulb.rotation.x = -Math.PI / 2 - 0.5;
+  g.add(bulb);
 }
 // Effen luifel (schuin doek met rechte val), bovenkant tegen de gevel op y
 export function flatAwning(g, x, y, z, w, depth = 1.2, mat = fabricBlack) {
@@ -118,24 +137,27 @@ export function bladeSign(g, x, y, z, text, bg = '#2c3e5c', fg = '#ffd36b') {
 // Het pand
 //   w, d          breedte en diepte
 //   floors        2 (standaard) of 3 (alleen midden in een blok)
-//   brick         kleur van de baksteen
+//   brick         kleur van de gevel (baksteen, of de verf van planken of pleister)
+//   wall          'brick' (standaard), 'siding' (houten planken) of 'stucco' (pleister): niet alles baksteen
 //   kind          'old' (baksteen, stalen pui) of 'new' (natuursteen onder, donkere baksteen, brons)
 //   top           'cornice' (kroonlijst met consoles), 'parapet' (borstwering met stenen dekplaat), 'arch'
 //                 (kroonlijst en boogramen)
 //   label         naam op de naamband; blade: { text, bg, fg } uithangbord (of null)
 //   awning        null of kleur van een effen luifel
 //   door          'l' of 'r': kant van de deur in de pui
-//   corner        null, { side: 'l'|'r', type: 'chamfer'|'wrap' } voor een hoekpand
+//   corner        null, { side: 'l'|'r', type: 'square'|'chamfer'|'wrap' } voor een hoekpand (recht, afgeschuind,
+//                 of de etalage om de hoek); afgeschuind alleen als uitzondering (hooguit één per blok)
 //   sides         zichtbare zijgevels ('left', 'right'): baksteen en ramen
 // ---------------------------------------------------------
 export function buildStreetShop({
   w, d, floors = 2, brick = 0xa8432f, kind = 'old', top = 'cornice', label = 'SHOP', signBg = '#1f2326', signFg = '#f3e3c3',
-  blade = null, awning = null, door = 'r', corner = null, sides = [], frame = null
+  blade = null, awning = null, door = 'r', corner = null, sides = [], frame = null, wall = 'brick'
 }) {
   const g = new THREE.Group();
   const { ys, top: H } = floorHeights('work', floors);
   const isNew = kind === 'new';
   const wallHex = isNew ? 0x5e4637 : brick;
+  const wk = isNew ? 'brick' : wall; // structuur van de gevel
   const wallMat = makeToonMat(wallHex);
   const frameMat = isNew ? bronzeMat : steelMat;
   const winFrame = frame ?? (isNew ? BRONZE : (top === 'arch' ? CREAM : STEEL));
@@ -168,7 +190,7 @@ export function buildStreetShop({
     facadePlane(g, 'stone', STONE, fx1 - fx0, 4.0, (fx0 + fx1) / 2, 0, e);
     facadePlane(g, 'brick', wallHex, fx1 - fx0, H - 4.0, (fx0 + fx1) / 2, 4.0, e);
   } else {
-    facadePlane(g, 'brick', wallHex, fx1 - fx0, H - 3.95, (fx0 + fx1) / 2, 3.95, e);
+    facadePlane(g, wk, wallHex, fx1 - fx0, H - 3.95, (fx0 + fx1) / 2, 3.95, e);
   }
   // een hoger pand midden in de rij: de blinde zijmuren boven de buren ook in baksteen
   const brickSides = new Set(allSides);
@@ -176,7 +198,7 @@ export function buildStreetShop({
   brickSides.forEach((sd) => {
     const sx = sd === 'left' ? -w / 2 - e : w / 2 + e;
     const z0 = sd === (cs > 0 ? 'right' : 'left') ? -ch : 0;
-    facadePlane(g, 'brick', wallHex, d + z0, H, sx, 0, (z0 - d) / 2, sd === 'left' ? -Math.PI / 2 : Math.PI / 2);
+    facadePlane(g, wk, wallHex, d + z0, H, sx, 0, (z0 - d) / 2, sd === 'left' ? -Math.PI / 2 : Math.PI / 2);
   });
   box(g, fx1 - fx0, 0.3, 0.12, stoneMat, (fx0 + fx1) / 2, 0.15, 0.05); // stenen voet
 
@@ -193,7 +215,7 @@ export function buildStreetShop({
     hold.rotation.y = cs * Math.PI / 4;
     g.add(hold);
     const cw = ch * Math.SQRT2;
-    facadePlane(hold, 'brick', wallHex, cw, H - 3.95, 0, 3.95, e);
+    facadePlane(hold, wk, wallHex, cw, H - 3.95, 0, 3.95, e);
     box(hold, cw, 0.3, 0.12, stoneMat, 0, 0.15, 0.05);
     shopFront(hold, -cw / 2 + 0.05, cw / 2 - 0.05, 0, { doorX: 0, label: null, frame: frameMat });
     for (let f = 1; f < floors; f++) windowUnit(hold, 0, ys[f] + W.sill + WIN_H / 2, 0.02, 1.0, WIN_H, { frame: winFrame });
@@ -248,7 +270,7 @@ export function buildStreetShop({
     extra = 0.3;
   } else if (top === 'parapet') {
     box(g, fx1 - fx0, 0.7, 0.3, wallMat, (fx0 + fx1) / 2, H + 0.35, -0.15);
-    facadePlane(g, 'brick', wallHex, fx1 - fx0, 0.7, (fx0 + fx1) / 2, H, e);
+    facadePlane(g, wk, wallHex, fx1 - fx0, 0.7, (fx0 + fx1) / 2, H, e);
     box(g, fx1 - fx0 + 0.2, 0.16, 0.45, stoneMat, (fx0 + fx1) / 2, H + 0.78, -0.15);
     box(g, fx1 - fx0, 0.18, 0.1, lintelMat, (fx0 + fx1) / 2, H - 0.4, 0.05); // lijst onder de borstwering
     extra = 0.86;
@@ -265,7 +287,7 @@ export function buildStreetShop({
   if (blade) bladeSign(g, corner && cs < 0 ? w / 2 - 0.6 : -w / 2 + 0.6, 5.2, 0.0, blade.text, blade.bg, blade.fg);
 
   g.userData.height = H + extra;
-  g.userData.look = { h: +(H + extra).toFixed(1), wall: wallHex, top: isNew ? 'new' : top, mat: kind, floors };
+  g.userData.look = { h: +(H + extra).toFixed(1), wall: wallHex, top: isNew ? 'new' : top, mat: kind, floors, material: wk, corner: corner ? corner.type : null };
   g.userData.addBack = () => backFacade(g, { w, d, rows: [1.6, ...ys.slice(1).map((y) => y + W.sill + WIN_H / 2)] });
   declareScale(g, { kind: 'work', floors, door: DOOR_H, doorW: DOOR_W, window: WIN_H, etalage: ETALAGE, ground: W.ground, floor: W.floor });
   return tagMap(g, 'shop');

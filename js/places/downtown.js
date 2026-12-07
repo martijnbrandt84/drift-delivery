@@ -18,12 +18,14 @@ import { TOWN_ELEV, PAVE_Y, WALK, TOWN_BLOCKS, STREET_X, STREET_Z, TOWN_STREETS,
 import { lakeSamples, getClosestNetworkRoad } from '../world/roads.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { TOWN_WALL_STRIP } from '../world/town-plan.js';
-import { createBenchAt, createTrashBinAt, courtyardPaverMat, blockLawnMat, plazaTileMat, createFountain, terrazzoMat } from './town-kit.js';
+import { storeAsphaltMat, createBenchAt, createTrashBinAt, courtyardPaverMat, blockLawnMat, plazaTileMat, createFountain, terrazzoMat } from './town-kit.js';
 import { buildStreetShop } from './downtown-shops.js';
+import { dressBlock } from './downtown-street.js';
 import { elmRow } from './downtown-homes.js';
 import { buildHotelMain, buildHotelWing, buildCedarPine, buildLakesideBank } from './downtown-business.js';
-import { buildMillLofts, buildTaproom } from './downtown-west.js';
+import { buildMillLofts, buildKnittingMill } from './downtown-west.js';
 import { buildCourthouse, HALL } from './downtown-hall.js';
+import { createTicketBooth } from './cinema.js';
 import { createStreetLantern, createHydrant, box, patternMat, ironMat, stoneBaseMat } from './downtown-kit.js';
 
 // ---------------------------------------------------------
@@ -142,6 +144,7 @@ export function rectColliders(cx, cz, w, d, yaw) {
 // Straatmeubilair volgens de regel (zie boven)
 // ---------------------------------------------------------
 const furnitureSpots = [];
+const streetTaken = []; // brandkranen en prullenbakken (voor de aankleding van de straten)
 function placeStreetFurniture(poly, { hydrants = true, skip = [], kind = null } = {}) {
   if (kind === 'walk') {
     // stoep langs het park: lantaarns langs de straatkant (de lange zijde die aan de straat ligt), om de 16 m
@@ -160,7 +163,7 @@ function placeStreetFurniture(poly, { hydrants = true, skip = [], kind = null } 
   }
   const lampRing = insetPoly(poly, 0.7);
   // overgeslagen plekken, en nooit vlak naast een lantaarn van een aangrenzend blok
-  const blocked = (x, z) => skip.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r) || furnitureSpots.some(([fx, fz]) => Math.hypot(x - fx, z - fz) < 3);
+  const blocked = (x, z) => skip.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r) || furnitureSpots.some(([fx, fz, fr]) => Math.hypot(x - fx, z - fz) < (fr ?? 3));
   const lamp = (x, z) => {
     if (blocked(x, z)) return;
     createStreetLantern(x, z);
@@ -182,7 +185,7 @@ function placeStreetFurniture(poly, { hydrants = true, skip = [], kind = null } 
       const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
       const x = p[0] + ((q[0] - p[0]) / L) * 2.2;
       const z = p[1] + ((q[1] - p[1]) / L) * 2.2;
-      if (!blocked(x, z)) createHydrant(x, z);
+      if (!blocked(x, z)) { createHydrant(x, z); streetTaken.push([x, z]); }
     });
     // een prullenbak naast de andere hoeklantaarn
     [1, 3].forEach((i) => {
@@ -191,7 +194,7 @@ function placeStreetFurniture(poly, { hydrants = true, skip = [], kind = null } 
       const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
       const x = p[0] + ((q[0] - p[0]) / L) * 1.4;
       const z = p[1] + ((q[1] - p[1]) / L) * 1.4;
-      if (!blocked(x, z)) createTrashBinAt(x, PAVE_Y, z);
+      if (!blocked(x, z)) { createTrashBinAt(x, PAVE_Y, z); streetTaken.push([x, z]); }
     });
   }
 }
@@ -266,6 +269,33 @@ function townRetainingWalls() {
       const nz = (B[0] - A[0]) / L;
       const n = Math.max(1, Math.round(L));
       const pts = [];
+      if (blk.slope) {
+        // geen keermuur: een grastalud van de rand van de stoep tot waar het land de stoephoogte haalt
+        const pts = [];
+        for (let k = 0; k <= n; k++) {
+          const t = k / n;
+          const x = A[0] + (B[0] - A[0]) * t;
+          const z = A[1] + (B[1] - A[1]) * t;
+          let d = TOWN_WALL_STRIP + 0.5;
+          for (let s = 0.5; s <= 9; s += 0.25) {
+            if (roadAt(x + nx * s, z + nz * s) || getTerrainHeight(x + nx * s, z + nz * s) >= PAVE_Y) { d = s; break; }
+          }
+          const H = getTerrainHeight(x + nx * d, z + nz * d);
+          pts.push({ p: [x, z], o: [x + nx * d, z + nz * d], H: Math.max(H, PAVE_Y - 0.3) + 0.02, need: H > PAVE_Y - 0.1 });
+        }
+        for (let k = 0; k < n; k++) {
+          const a = pts[k];
+          const b = pts[k + 1];
+          if (!a.need && !b.need) continue;
+          const geo = new THREE.PlaneGeometry(1, 1);
+          const pos = geo.attributes.position;
+          // vlakke x -> langs de rand, y -> naar binnen (normaal omhoog)
+          [[a.p, PAVE_Y - 0.01], [b.p, PAVE_Y - 0.01], [a.o, a.H], [b.o, b.H]].forEach(([q, y], v) => pos.setXYZ(v, q[0], y, q[1]));
+          geo.computeVertexNormals();
+          bank.push(geo);
+        }
+        continue;
+      }
       for (let k = 0; k <= n; k++) {
         const t = k / n;
         const x = A[0] + (B[0] - A[0]) * t;
@@ -325,11 +355,11 @@ export const facadeRows = [];
 // ---------------------------------------------------------
 const MAIN_ROW = [
   { w: 7.2, brick: 0xa8432f, top: 'cornice', label: 'DRUGSTORE', blade: { text: 'DRUGS', bg: '#2f8a4e', fg: '#ffffff' }, awning: 0x2b2b2b, corner: 'chamfer', door: 'l' },
-  { w: 5.6, brick: 0xd9b77e, top: 'parapet', label: 'BAKERY', blade: { text: 'BAKERY', bg: '#7a4a2a', fg: '#fff3de' }, door: 'l' },
+  { w: 5.6, brick: 0xa9c4d4, wall: 'siding', top: 'parapet', label: 'BAKERY', blade: { text: 'BAKERY', bg: '#7a4a2a', fg: '#fff3de' }, door: 'l' },
   { w: 6.4, brick: 0x8a5a42, top: 'arch', label: 'BARBER', blade: { text: 'BARBER', bg: '#b8243a', fg: '#ffffff' }, awning: 0x2f4f8a, door: 'r' },
   { w: 8.8, brick: 0x7a4a35, top: 'cornice', floors: 3, label: 'PINEWOOD BOOKS', blade: { text: 'BOOKS', bg: '#1d3a32', fg: '#f3e3c3' }, door: 'l' },
   { w: 6.0, kind: 'new', top: 'new', label: 'GALLERY', signBg: '#3a3330', signFg: '#e8c27a', door: 'r' },
-  { w: 8.4, brick: 0xb5543a, top: 'parapet', label: 'HARDWARE', blade: { text: 'TOOLS', bg: '#3a3f45', fg: '#f4b41a' }, awning: 0x2b2b2b, corner: 'wrap', door: 'r' }
+  { w: 8.4, brick: 0xe3cfa6, wall: 'stucco', top: 'parapet', label: 'HARDWARE', blade: { text: 'TOOLS', bg: '#3a3f45', fg: '#f4b41a' }, awning: 0x2b2b2b, corner: 'wrap', door: 'r' }
 ];
 function mainStreetRow(blockId, { alley = 0 } = {}) {
   const L = lotOf(blockId);
@@ -402,9 +432,9 @@ function buildBuildings() {
     // hoek met Oak Street een afgeschuind hoekpand
     const sd = lz1 - lz0 - ld;
     const shops = [
-      { w: 6.4, brick: 0xb86a4b, top: 'cornice', label: 'COFFEE', blade: { text: 'COFFEE', bg: '#3a2a20', fg: '#f3e3c3' }, awning: 0x3f5e3a, door: 'r', sides: ['left'] },
-      { w: 5.4, brick: 0xd9b77e, top: 'parapet', label: 'BAKERY', blade: { text: 'BREAD', bg: '#7a4a2a', fg: '#fff3de' }, door: 'l' },
-      { w: 6.4, brick: 0x8a4a3a, top: 'arch', label: 'GENERAL STORE', blade: { text: 'STORE', bg: '#2c3e5c', fg: '#ffd36b' }, awning: 0x2b2b2b, corner: { side: 'r', type: 'chamfer' }, door: 'l' }
+      { w: 6.4, brick: 0xead7b0, wall: 'stucco', top: 'cornice', label: 'COFFEE', blade: { text: 'COFFEE', bg: '#3a2a20', fg: '#f3e3c3' }, awning: 0x3f5e3a, door: 'r', sides: ['left'] },
+      { w: 5.4, brick: 0x7f9fb0, wall: 'siding', top: 'parapet', label: 'BAKERY', blade: { text: 'BREAD', bg: '#7a4a2a', fg: '#fff3de' }, door: 'l' },
+      { w: 6.4, brick: 0x8a4a3a, top: 'arch', label: 'GENERAL STORE', blade: { text: 'STORE', bg: '#2c3e5c', fg: '#ffd36b' }, awning: 0x2b2b2b, corner: { side: 'r', type: 'square' }, door: 'l' }
     ];
     const k = w / shops.reduce((a, b) => a + b.w, 0);
     let x = lx0;
@@ -418,7 +448,7 @@ function buildBuildings() {
     });
     facadeRows.push({ block: 'loft', looks });
   }
-  // --- Mill Plaza (tussen de oude winkels en de brouwerij): een echt dorpsplein. In het midden een fontein, vier
+  // --- Mill Plaza (tussen de oude winkels en de Knitting Mill): een echt dorpsplein. In het midden een fontein, vier
   //     bomen in een vierkant eromheen met bankjes ertussen, een terras met parasols voor de koffiezaak en de
   //     bakker, en bloembakken aan de kant van de rivier. Aan de kant van Oak Street is het plein open.
   {
@@ -445,7 +475,7 @@ function buildBuildings() {
     planter(lx0 + 0.9, cz);
     createTrashBinAt(cx + 3.0, PAVE_Y, lz1 - 0.8);
   }
-  // --- De brouwerij in de rij aan de zuidkant van Mill Plaza (terras op de stoep ervoor), langs Oak Street drie
+  // --- The Knitting Mill (kantoren) in de rij aan de zuidkant van Mill Plaza (geen terras: een kantoorpand), langs Oak Street drie
   //     winkelpanden; op de hoek met het plein de etalage om de hoek ---
   {
     const L = lotOf('brewery');
@@ -456,13 +486,13 @@ function buildBuildings() {
     const sd = 7.2; // diepte van de panden aan Oak Street
     const bw = lx1 - lx0 - sd;
     const bd = lz1 - lz0;
-    place(buildTaproom({ w: bw - 2.6, d: bd - 1.0, tanks: 'right' }), lx0 + 2.6 + (bw - 2.6) / 2, lz0, Math.PI, bw - 2.6, bd - 1.0);
-    breweryTerrace(lx0 + 3.2, lx0 + bw - 0.6, lz0 - 2.9, lz0 - 0.3);
+    // het pand loopt door tot de stoep aan de rivierkant (geen lege strook); de zijgevel daar heeft puien
+    place(buildKnittingMill({ w: bw, d: bd - 1.0, open: 'right' }), lx0 + bw / 2, lz0, Math.PI, bw, bd - 1.0);
     // aan Oak Street (gevel naar het oosten, yaw PI/2: lokaal rechts = noord, links = zuid)
     const oak = [
       { w: 6.2, brick: 0x8a5a42, top: 'cornice', label: 'OUTFITTERS', blade: { text: 'OUTDOOR', bg: '#3f5e3a', fg: '#f3e3c3' }, awning: 0x3f5e3a, corner: { side: 'r', type: 'wrap' }, door: 'l' },
-      { w: 5.0, brick: 0xc98a5a, top: 'parapet', label: 'RECORDS', blade: { text: 'VINYL', bg: '#2a2040', fg: '#f4b41a' }, door: 'r' },
-      { w: 5.6, brick: 0xa8432f, top: 'arch', label: 'BIKES', blade: { text: 'BIKES', bg: '#2f5d50', fg: '#f3e3c3' }, awning: 0x2b2b2b, corner: { side: 'l', type: 'chamfer' }, door: 'r' }
+      { w: 5.0, brick: 0xd9b25a, wall: 'siding', top: 'parapet', label: 'RECORDS', blade: { text: 'VINYL', bg: '#2a2040', fg: '#f4b41a' }, door: 'r' },
+      { w: 5.6, brick: 0xa8432f, top: 'arch', label: 'BIKES', blade: { text: 'BIKES', bg: '#2f5d50', fg: '#f3e3c3' }, awning: 0x2b2b2b, corner: { side: 'l', type: 'square' }, door: 'r' }
     ];
     const k = bd / oak.reduce((a, b) => a + b.w, 0);
     let z = lz0;
@@ -497,13 +527,14 @@ function buildBuildings() {
     const cw = 6.4;
     const hw = 10;
     // Main Street (gevel naar het zuiden, lokaal links = west)
-    place(buildStreetShop({ w: cw, d, brick: 0x8a5a42, top: 'cornice', label: 'NORTHWOODS', blade: { text: 'OUTDOOR', bg: '#3f5e3a', fg: '#f3e3c3' }, awning: 0x3f5e3a, corner: { side: 'l', type: 'wrap' }, door: 'r' }), lx0 + cw / 2, lz1, 0, cw, d);
+    place(buildStreetShop({ w: cw, d, brick: 0x5f7a5a, wall: 'siding', top: 'cornice', label: 'NORTHWOODS', blade: { text: 'OUTDOOR', bg: '#3f5e3a', fg: '#f3e3c3' }, awning: 0x3f5e3a, corner: { side: 'l', type: 'wrap' }, door: 'r' }), lx0 + cw / 2, lz1, 0, cw, d);
     place(buildHotelMain({ w: hw, d, sides: ['right'], signSide: 'r' }), lx0 + cw + hw / 2, lz1, 0, hw, d);
     // meerweg (gevel naar het noorden, lokaal rechts = west)
-    place(buildStreetShop({ w: cw, d, brick: 0xc98a5a, top: 'parapet', label: 'LAKESIDE GRILL', blade: { text: 'GRILL', bg: '#8a2b1f', fg: '#ffe6b0' }, corner: { side: 'r', type: 'chamfer' }, door: 'l' }), lx0 + cw / 2, lz0, Math.PI, cw, d);
+    place(buildStreetShop({ w: cw, d, brick: 0xe2d0ae, wall: 'stucco', top: 'parapet', label: 'LAKESIDE GRILL', blade: { text: 'GRILL', bg: '#8a2b1f', fg: '#ffe6b0' }, corner: { side: 'r', type: 'square' }, door: 'l' }), lx0 + cw / 2, lz0, Math.PI, cw, d);
     const ww = 5.0;
     place(buildHotelWing({ w: ww, d, sides: ['left'] }), lx0 + cw + ww / 2, lz0, Math.PI, ww, d);
-    businessPlaza(L, lx0 + cw + hw + 1.0);
+    garageApron(lx0 + cw + ww / 2, lz0, N_EDGE);
+    businessPlaza(L, lx0 + cw + hw);
   }
   // --- Business, midden: aan Main Street twee hoekwinkels, aan Elm Street rijtjeshuizen ---
   {
@@ -515,8 +546,8 @@ function buildBuildings() {
     const d = (lz1 - lz0) / 2;
     const wa = (lx1 - lx0) / 2;
     // gevel naar het noorden: lokaal rechts = west (Maple Street), links = oost (Cedar Street)
-    place(buildStreetShop({ w: wa, d, brick: 0x9a4a32, top: 'arch', label: 'JEWELER', blade: { text: 'GOLD', bg: '#2a2a2a', fg: '#e8c27a' }, corner: { side: 'r', type: 'chamfer' }, door: 'l' }), lx0 + wa / 2, lz0, Math.PI, wa, d);
-    place(buildStreetShop({ w: wa, d, brick: 0xd9b77e, top: 'cornice', label: 'FLOWERS', blade: { text: 'FLOWERS', bg: '#6a9a4a', fg: '#ffffff' }, awning: 0x6a9a4a, corner: { side: 'l', type: 'wrap' }, door: 'r' }), lx1 - wa / 2, lz0, Math.PI, wa, d);
+    place(buildStreetShop({ w: wa, d, brick: 0x9a4a32, top: 'arch', label: 'JEWELER', blade: { text: 'GOLD', bg: '#2a2a2a', fg: '#e8c27a' }, corner: { side: 'r', type: 'square' }, door: 'l' }), lx0 + wa / 2, lz0, Math.PI, wa, d);
+    place(buildStreetShop({ w: wa, d, brick: 0xf0e8d8, wall: 'siding', top: 'cornice', label: 'FLOWERS', blade: { text: 'FLOWERS', bg: '#6a9a4a', fg: '#ffffff' }, awning: 0x6a9a4a, corner: { side: 'l', type: 'wrap' }, door: 'r' }), lx1 - wa / 2, lz0, Math.PI, wa, d);
   }
   elmStreetRow('business_mid', 'north');
   // --- Business, zuidoost (naast de bioscoop), aan Cedar Street van noord naar zuid: de bank (2 hoge lagen, met
@@ -531,7 +562,8 @@ function buildBuildings() {
       { z0: 133, w: 7, d: 8, mk: (w, d) => buildStreetShop({ w, d, brick: 0xa8432f, top: 'parapet', label: 'DELI', blade: { text: 'DELI', bg: '#2f5d50', fg: '#f3e3c3' }, awning: 0x2b2b2b, corner: { side: 'r', type: 'chamfer' }, door: 'l' }) }
     ];
     specs.forEach((s) => place(s.mk(s.w, s.d), lx0, s.z0 + s.w / 2, -Math.PI / 2, s.w, s.d));
-    nightPlazaFloor(L, lx0, specs[0]); // de hoek boven de bank hoort bij het uitgaansplein van de bioscoop
+    nightPlazaFloor(L, lx0, specs[0]); // de hoek boven de bank hoort bij het plein van de bioscoop
+    cinemaGreen(lx0, specs[0]);
   }
   // --- Het stadhuis (courthouse) midden op het gazon van Town Hall Square, de voorkant naar het meer; aan Main Street
   //     een gelijke tweede gevel. Het plein eromheen staat in downtown-parks.js (buildSquare). ---
@@ -548,42 +580,6 @@ function buildBuildings() {
       hardColliders.push({ x, z: zf + s * (HALL.portico + 0.6), r: 0.75 });
     }));
   }
-}
-
-// Terras van de brouwerij: picknicktafels, parasols en lichtslingers tussen palen
-function breweryTerrace(x0, x1, z0, z1) {
-  const wood = makeToonMat(0x8a5a32);
-  const umb = [makeToonMat(0x3f7a4a), makeToonMat(0xc8321f), makeToonMat(0x3f7a4a)];
-  const g = new THREE.Group();
-  const n = 3;
-  for (let k = 0; k < n; k++) {
-    const x = x0 + ((x1 - x0) * (k + 0.5)) / n;
-    const z = (z0 + z1) / 2 - 0.2;
-    box(g, 2.2, 0.08, 0.8, wood, x, 0.75, z, 0.01);
-    [-1, 1].forEach((s) => box(g, 2.2, 0.06, 0.3, wood, x, 0.45, z + s * 0.62, 0.008));
-    [-0.9, 0.9].forEach((dx) => box(g, 0.08, 0.75, 1.5, wood, x + dx, 0.38, z, 0.008));
-    box(g, 0.06, 2.3, 0.06, makeToonMat(0xf7ead9), x, 1.15, z, 0.006);
-    const top = createOutlinedMesh(new THREE.ConeGeometry(1.4, 0.55, 8), umb[k % umb.length], 0.02, false);
-    top.position.set(x, 2.45, z);
-    g.add(top);
-  }
-  // palen met lichtslingers langs de voorkant
-  const poleZ = z0 + 0.6;
-  const px = [x0 + 0.5, (x0 + x1) / 2, x1 - 0.5];
-  px.forEach((x) => box(g, 0.1, 3.2, 0.1, makeToonMat(0x5a3a24), x, 1.6, poleZ, 0.01));
-  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe08a });
-  for (let s = 0; s < px.length - 1; s++) {
-    for (let k = 1; k < 9; k++) {
-      const t = k / 9;
-      const x = px[s] + (px[s + 1] - px[s]) * t;
-      const sag = Math.sin(t * Math.PI) * 0.5;
-      const b = createOutlinedMesh(new THREE.SphereGeometry(0.07, 6, 5), bulbMat, 0.008, false);
-      b.position.set(x, 3.05 - sag, poleZ);
-      g.add(b);
-    }
-  }
-  g.position.y = PAVE_Y;
-  scene.add(tagMap(g, 'leisure'));
 }
 
 // Rond cafétafeltje met twee stoeltjes en een parasol
@@ -621,17 +617,109 @@ function planter(x, z) {
   }
   g.position.set(x, PAVE_Y, z);
   scene.add(g);
-  hardColliders.push({ x, z, r: 0.7 });
+  registerDestructible(g, x, PAVE_Y, z, 0.9, 'small', 8, 'Flower pot');
 }
 
-// Pleintje op de schuine kant van Business (noord): bomen, bankjes en het voetpad langs de bioscoop
+// Inrit van de ondergrondse hotelgarage: asfalt van de deur over de stoep (vlak, de stoep loopt erlangs door) en
+// dan over de berm naar de meerweg, met een trechter naar de weg (4,4 m bij de deur, 6,8 m bij de weg: publieke
+// bestemming). Het asfalt volgt de berm en ligt nergens onder het gras.
+function garageApron(x, zFacade, zEdge) {
+  const s = lakeSamples.reduce((m, q) => (Math.hypot(q.x - x, q.z - zEdge) < Math.hypot(m.x - x, m.z - zEdge) ? q : m));
+  const dx = x - s.x;
+  const dz = zEdge - s.z;
+  const dl = Math.hypot(dx, dz);
+  const hw = 4.8;
+  const ex = s.x + (dx / dl) * (hw - 0.3);
+  const ez = s.z + (dz / dl) * (hw - 0.3);
+  const roadY = s.y + 0.03;
+  // stoep: vlak asfalt op stoephoogte
+  const walkD = zFacade - zEdge;
+  const pave = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.04, walkD), storeAsphaltMat);
+  pave.position.set(x, PAVE_Y - 0.012, zFacade - walkD / 2);
+  scene.add(tagMap(pave, 'paved'));
+  // berm: strook van rijen van de stoeprand tot de weg, met een rand naar beneden (geen kier boven het gras)
+  const rows = 8;
+  const pos = [];
+  const idx = [];
+  for (let r = 0; r <= rows; r++) {
+    const t = r / rows;
+    const cx = x + (ex - x) * t;
+    const cz = zEdge + (ez - zEdge) * t;
+    const half = 2.2 + (3.4 - 2.2) * t * t;
+    const lin = PAVE_Y + (roadY - PAVE_Y) * t;
+    for (const side of [-1, 1]) {
+      const px = cx + side * half;
+      const y = Math.max(lin, getTerrainHeight(px, cz) + 0.05, r === rows ? roadY : -Infinity);
+      pos.push(px, y, cz, px, y - 0.6, cz); // bovenrand en rok
+    }
+  }
+  for (let r = 0; r < rows; r++) {
+    const a = r * 4;
+    const b = (r + 1) * 4;
+    // bovenvlak (links 0, rechts 2), rokken langs de zijkanten (links 0-1, rechts 2-3)
+    idx.push(a, a + 2, b, a + 2, b + 2, b);
+    idx.push(a, b, a + 1, a + 1, b, b + 1);
+    idx.push(a + 2, a + 3, b + 2, a + 3, b + 3, b + 2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, storeAsphaltMat);
+  scene.add(tagMap(m, 'paved'));
+  furnitureSpots.push([x, zEdge + 0.7, 4.0]); // geen lantaarn, boom of brandkraan op de inrit
+  furnitureSpots.push([x - 2.6, zEdge + 0.7]);
+  furnitureSpots.push([x + 2.6, zEdge + 0.7]);
+}
+// Pleintje op de schuine kant van Business (noord), naast het hotel (gekozen T1, ronde 6): terrazzo zoals het plantsoen
+// aan de overkant, met bomen in grasvakken op hetzelfde raster van 4 m en een bankje; de stoep langs de straten
+// blijft 3 m stoeptegels
 function businessPlaza(L, xFrom) {
   const zs = L.map((p) => p[1]);
   const z0 = Math.min(...zs);
   const z1 = Math.max(...zs);
-  const pts = [[xFrom + 2, z0 + 3.5], [xFrom + 6.5, z0 + 8.5], [cinemaEdgeX(z1 - 3) - 4.5, z1 - 3.2]];
-  pts.forEach(([x, z]) => plazaTree(x, z));
-  createBenchAt(xFrom + 4.6, PAVE_Y, z0 + 6.2, -0.9);
+  const Y = PAVE_Y + 0.012;
+  const zTop = z1; // de stoep langs Main Street blijft stoeptegels
+  const poly = [[xFrom, z0], [cinemaEdgeX(z0), z0], [cinemaEdgeX(zTop), zTop], [xFrom, zTop]].filter((p, k) => k !== 1 || p[0] > xFrom + 0.5);
+  if (cinemaEdgeX(z0) <= xFrom + 0.5) poly.splice(0, 1, [xFrom, zAtEdge(xFrom)]);
+  const s = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const geo = new THREE.ShapeGeometry(s);
+  geo.rotateX(-Math.PI / 2);
+  const m = tagMap(new THREE.Mesh(geo, terrazzoMat), 'paved');
+  m.position.y = Y;
+  m.receiveShadow = true;
+  scene.add(m);
+  // bomen in het raster van het plantsoen (x = 67,2 - 4k), alleen waar het grasvak ruim in het pleintje past
+  const beds = [];
+  for (const z of [z1 - 2.8, z1 - 7.2]) {
+    for (let x = GRID_X0; x > xFrom; x -= GRID) {
+      if (x - BED / 2 >= xFrom + 0.8 && x + BED / 2 <= cinemaEdgeX(z + BED / 2) - 0.8) beds.push([x, z]);
+    }
+  }
+  beds.forEach(([x, z]) => treeBed(x, z, Y));
+  if (beds.length >= 2) {
+    const [a, b] = beds;
+    createBenchAt((a[0] + b[0]) / 2, Y, (a[1] + b[1]) / 2, Math.PI);
+  }
+}
+function zAtEdge(x) {
+  const za = 100;
+  const zb = 120;
+  return za + ((x - cinemaEdgeX(za)) / (cinemaEdgeX(zb) - cinemaEdgeX(za))) * (zb - za);
+}
+// raster van de bomenpleinen (T1): grasvakken van 2,4 m, 4 m uit elkaar, in lijn met Main Street
+const GRID = 4.0;
+const GRID_X0 = 67.2;
+const BED = 2.4;
+function treeBed(x, z, y) {
+  const h = BED / 2;
+  lawnPatch([[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]], y + 0.02);
+  const tr = createDeciduousTreeFast(1.0);
+  tr.position.set(x, y, z);
+  scene.add(tr);
+  registerDestructible(tr, x, y, z, 0.8, 'tree', 20, 'Town tree');
+  markLastPlanted();
+  furnitureSpots.push([x, z, 2.0]);
 }
 // Vloer van het uitgaansplein (Business, zuidoost): de hoek boven de bank, de strook naast de bank en de stoep langs
 // de schuine rand (geen straat) liggen in dezelfde terrazzo als het plein van de bioscoop, zodat het één vloer is.
@@ -657,6 +745,76 @@ function nightPlazaFloor(L, x0, bank) {
   m.receiveShadow = true;
   scene.add(m);
 }
+// BOMENPLEIN (gekozen T1, ronde 6): op de hoek tussen de bioscoop, het hotel en Starlight Cafe een terrazzo plein met
+// bomen in grasvakken op een raster van 4 m in lijn met Main Street (het raster loopt door op het pleintje bij het
+// hotel), bankjes tussen de bomen, een rond kiosk (kaartjes en popcorn) op de as van Main Street, een strook gras
+// onder de filmposters en het terras van Starlight Cafe voor de bank. De stoep langs Cedar Street blijft 3 m
+// stoeptegels. Alles behalve het kiosk omver te rijden.
+function lawnPatch(poly, y) {
+  const s = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const geo = new THREE.ShapeGeometry(s);
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, blockLawnMat);
+  m.position.y = y;
+  m.receiveShadow = true;
+  scene.add(tagMap(m, 'park'));
+  // lage stenen rand (0,06 m) rondom: een lijn tussen gras en terrazzo
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, z1] = poly[i];
+    const [x2, z2] = poly[(i + 1) % poly.length];
+    const L = Math.hypot(x2 - x1, z2 - z1);
+    // tot onder de vloer (aan de kant van de bioscoop ligt de terrazzo een paar cm lager)
+    const e = createOutlinedMesh(new THREE.BoxGeometry(L + 0.12, 0.2, 0.12), stoneBaseMat, 0.008, false);
+    e.position.set((x1 + x2) / 2, y - 0.05, (z1 + z2) / 2);
+    e.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    scene.add(e);
+  }
+}
+function cinemaGreen(x0, bank) {
+  const Y = PAVE_Y + 0.012;
+  const zTerr = bank.z0 - 3.6; // terras van Starlight Cafe voor de bank
+  const lotEdge = (z) => cinemaEdgeX(z) + 5.26; // rand van het bioscoopkavel (4 m loodrecht voorbij de blokrand)
+  // bioscoopkavel lokaal <-> wereld
+  const CIN = { x: 81.7, z: 93.4, yaw: -2.433 };
+  const cs = Math.cos(CIN.yaw);
+  const sn = Math.sin(CIN.yaw);
+  const cinW = (lx, lz) => [CIN.x + lx * cs + lz * sn, CIN.z - lx * sn + lz * cs];
+  // twee rijen bomen aan weerskanten van de as van Main Street; geen vak op het voorplein van de bioscoop
+  const rows = [STREET_Z.main - 3.0, STREET_Z.main + 2.2];
+  const beds = [];
+  rows.forEach((z) => {
+    for (let x = GRID_X0; x < lotEdge(z); x += GRID) {
+      const corners = [[x - BED / 2, z - BED / 2], [x + BED / 2, z - BED / 2], [x - BED / 2, z + BED / 2], [x + BED / 2, z + BED / 2]];
+      if (corners.every(([cx, cz]) => cx <= lotEdge(cz) + 0.2)) beds.push([x, z]); // (het voorplein ligt binnen het kavel)
+    }
+  });
+  beds.forEach(([x, z]) => treeBed(x, z, Y));
+  // bankjes tussen de bomen op de as, met de rug naar elkaar (één naar elke rij)
+  const row0 = beds.filter((b) => b[1] === rows[0]);
+  for (let k = 0; k + 1 < row0.length; k++) {
+    const bx = (row0[k][0] + row0[k + 1][0]) / 2;
+    createBenchAt(bx, Y, STREET_Z.main - 0.4, 0);
+  }
+  // een lantaarn (het gewone model) aan het eind van de as bij de bioscoop
+  const lastX = Math.max(...beds.map((b) => b[0]));
+  createStreetLantern(Math.min(lastX + GRID * 0.75, lotEdge(STREET_Z.main) - 2.0), STREET_Z.main - 0.4, Y);
+  // strook gras onder de filmposters op de zijgevel (lokaal lx 9 tot 10,8)
+  lawnPatch([cinW(9.05, -4.5), cinW(10.8, -4.5), cinW(10.8, -14.5), cinW(9.05, -14.5)], Y + 0.02);
+  // rond kiosk (kaartjes en popcorn) op de as van Main Street, bij Cedar Street
+  const kx = x0 + 1.8;
+  const kz = STREET_Z.main - 0.4;
+  const kiosk = createTicketBooth();
+  kiosk.position.set(kx, Y, kz);
+  kiosk.rotation.y = Math.PI / 2;
+  scene.add(tagMap(kiosk, 'leisure'));
+  hardColliders.push({ x: kx, z: kz, r: 1.05, fixed: true }); // een gebouwtje: staat vast (afgesproken)
+  furnitureSpots.push([kx, kz, 2.2]);
+  // terras van Starlight Cafe voor de bank: bistrotafels met groene parasols (omver te rijden)
+  const tx0 = x0 + 1.6;
+  const tx1 = Math.min(x0 + bank.d - 1.0, lotEdge(zTerr + 1.8) + 3.3);
+  const nT = Math.max(2, Math.floor((tx1 - tx0) / 2.6));
+  for (let i = 0; i < nT; i++) cafeTable(tx0 + ((tx1 - tx0) * (i + 0.5)) / nT, zTerr + 1.8, 0x2f5e3f);
+}
 // Boom in een boomrooster (bestaande parkboom), omver te rijden
 export function plazaTree(x, z, s = 0.8, y = PAVE_Y) {
   const t = createDeciduousTreeFast(s);
@@ -676,6 +834,11 @@ finishBacks();
 // lantaarns, brandkranen en prullenbakken langs alle blokken
 const MAIN_HW = TOWN_STREETS.find((s) => s.id === 'main_st').hw;
 TOWN_BLOCKS.forEach((b) => placeStreetFurniture(b.poly, { kind: b.kind, hydrants: b.kind !== 'plaza', skip: b.id === 'main_mid' ? [[0, STREET_Z.main + MAIN_HW + 0.7, 2.2]] : b.id === 'square' ? [[0, N_EDGE + 0.7, 2.2], [0, STREET_Z.main - MAIN_HW - 0.7, 2.2]] : [] }));
+// aankleding van de straten: bomen in roosters, bankjes, fietsenrekken, krantenbakken, brievenbus, plantenbakken
+TOWN_BLOCKS.filter((b) => ['shops', 'business', 'homes', 'mixed'].includes(b.kind)).forEach((b, i) => {
+  const skip = b.id === 'main_mid' ? [[0, STREET_Z.main + MAIN_HW + 0.7, 3.0]] : [];
+  dressBlock(b.poly, insetPoly(b.poly, 0.7), [...furnitureSpots, ...streetTaken, ...skip], { seed: i });
+});
 // zebrapaden op de as van het plein
 {
   const lakeY = lakeSamples.filter((s) => s.z > 60).reduce((m, s) => (Math.abs(s.x) < Math.abs(m.x) ? s : m));

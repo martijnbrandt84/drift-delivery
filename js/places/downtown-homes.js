@@ -51,13 +51,13 @@ const winY = (base, f) => base + f * FH + HOME.sill + WIN_H / 2;
 //   doorSide   'l' of 'r'
 //   sides      zichtbare zijgevels
 // ---------------------------------------------------------
-export function buildRowHouse({ w, d, brick = 0xa8432f, entry = 'portico', top = 'cornice', front = 'plain', frame = CREAM, doorSide = 'l', sides = [], doorColor = 'green' }) {
+export function buildRowHouse({ w, d, brick = 0xa8432f, wall = 'brick', entry = 'portico', top = 'cornice', front = 'plain', frame = CREAM, doorSide = 'l', sides = [], doorColor = 'green' }) {
   const g = new THREE.Group();
   const base = entry === 'step' ? 0.4 : 0.15;
   const floors = 2;
   const H = base + floors * FH + 0.2;
   const dm = doorColor === 'red' ? redDoorMat : doorColor === 'blue' ? blueDoorMat : darkDoorMat;
-  texturedBlock(g, 'brick', brick, w, H, d, 0, 0, -d / 2, ['front', ...sides]);
+  texturedBlock(g, wall, brick, w, H, d, 0, 0, -d / 2, ['front', ...sides]);
   box(g, w + 0.04, 0.45, 0.1, stoneMat, 0, 0.225, 0.03); // stenen plint
   const dx = entry === 'recess' ? 0 : (doorSide === 'l' ? -w / 2 + 1.15 : w / 2 - 1.15);
   const bx = doorSide === 'l' ? w / 2 - 1.85 : -w / 2 + 1.85;
@@ -124,7 +124,7 @@ export function buildRowHouse({ w, d, brick = 0xa8432f, entry = 'portico', top =
     extra = 0.45;
   } else if (top === 'parapet') {
     box(g, w, 0.7, d, brickMat, 0, H + 0.35, -d / 2);
-    facadePlane(g, 'brick', brick, w, 0.7, 0, H, 0.012);
+    facadePlane(g, wall, brick, w, 0.7, 0, H, 0.012);
     box(g, w + 0.16, 0.16, 0.5, stoneMat, 0, H + 0.78, -0.1);
     box(g, w, 0.16, 0.1, stoneMat, 0, H - 0.05, 0.05);
     extra = 0.86;
@@ -168,7 +168,7 @@ export function buildRowHouse({ w, d, brick = 0xa8432f, entry = 'portico', top =
   }
 
   g.userData.height = H + extra;
-  g.userData.look = { h: +H.toFixed(1), wall: brick, top, entry, front };
+  g.userData.look = { h: +H.toFixed(1), wall: brick, top, entry, front, material: wall };
   g.userData.addBack = () => backFacade(g, { w, d, doorY: 0, rows: [winY(base, 0), winY(base, 1)] });
   declareScale(g, { kind: 'home', floors, door: DOOR_H, doorW: entry === 'recess' ? 1.0 : DOOR_W, window: WIN_H, ground: FH, floor: FH });
   return tagMap(g, 'home');
@@ -262,13 +262,13 @@ export function buildElmCourt({ w = 11, d = 9, sides = [] }) {
 // ---------------------------------------------------------
 const ROW_PATTERN = [
   { w: 5.6, brick: 0xb5543a, entry: 'portico', top: 'gable', front: 'plain', frame: CREAM, doorSide: 'l', doorColor: 'green' },
-  { w: 6.0, brick: 0xe0d2b6, entry: 'step', top: 'cornice', front: 'bay', frame: STEEL, doorSide: 'r', doorColor: 'blue' },
+  { w: 6.0, brick: 0x9fb4c4, wall: 'siding', entry: 'step', top: 'cornice', front: 'bay', frame: CREAM, doorSide: 'r', doorColor: 'red' },
   { w: 7.2, brick: 0x9a4430, entry: 'recess', top: 'parapet', front: 'plain', frame: CREAM, doorColor: 'green' },
   { w: 5.4, brick: 0x7a4a35, entry: 'step', top: 'mansard', front: 'plain', frame: CREAM, doorSide: 'r', doorColor: 'red' },
-  { w: 5.8, brick: 0xc98a5a, entry: 'portico', top: 'cornice', front: 'wide', frame: STEEL, doorSide: 'l', doorColor: 'green' },
+  { w: 5.8, brick: 0xe8dcc0, wall: 'stucco', entry: 'portico', top: 'cornice', front: 'wide', frame: STEEL, doorSide: 'l', doorColor: 'green' },
   { w: 6.0, brick: 0x8a5a42, entry: 'step', top: 'gable', front: 'bay', frame: CREAM, doorSide: 'l', doorColor: 'blue' },
-  { w: 5.6, brick: 0xa8432f, entry: 'portico', top: 'parapet', front: 'plain', frame: STEEL, doorSide: 'r', doorColor: 'red' },
-  { w: 6.2, brick: 0xd9b77e, entry: 'step', top: 'mansard', front: 'wide', frame: CREAM, doorSide: 'l', doorColor: 'green' }
+  { w: 5.6, brick: 0xf2ede2, wall: 'siding', entry: 'portico', top: 'parapet', front: 'plain', frame: STEEL, doorSide: 'r', doorColor: 'blue' },
+  { w: 6.2, brick: 0x8fa58a, wall: 'siding', entry: 'step', top: 'mansard', front: 'wide', frame: CREAM, doorSide: 'l', doorColor: 'red' }
 ];
 export function elmRow(W, d, { court = 0, start = 0, courtAt = 0.5 } = {}) {
   // huizen links en rechts van ELM COURT (of over de hele breedte), elke kant gevuld en geschaald op de breedte

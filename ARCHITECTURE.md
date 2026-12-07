@@ -71,9 +71,11 @@ bij overstappen).
   met `town: true` (geen ronde asfaltschijf). `tools/tests/downtown.test.mjs` bewaakt de regels.
   **Panden (herziening december 2026)**, per soort een eigen bestand met gedeelde onderdelen: `downtown-shops.js`
   (winkelpand `buildStreetShop`: stalen pui `shopFront`, effen luifel `flatAwning`, uithangbord `bladeSign`, kop
-  kroonlijst/borstwering/boogramen, hoekpand `corner: { side, type: 'chamfer' | 'wrap' }`, nieuw pand `kind: 'new'`),
+  kroonlijst/borstwering/boogramen, hoekpand `corner: { side, type: 'square' | 'chamfer' | 'wrap' }`, gevel `wall: 'brick' | 'siding' | 'stucco'`,
+  nieuw pand `kind: 'new'`; de downtown-test eist hooguit 60% baksteen en één afgeschuinde hoek per blok),
+  `downtown-street.js` (straatbomen, bankjes, fietsenrekken, krantenbakken, brievenbus, plantenbakken: `dressBlock`),
   `downtown-homes.js` (rijtjeshuis `buildRowHouse`, ELM COURT, de rij `elmRow`), `downtown-business.js` (hotel in
-  twee delen, CEDAR & PINE, LAKESIDE BANK), `downtown-west.js` (Mill Lofts, brouwerij `buildTaproom`) en
+  twee delen, CEDAR & PINE, LAKESIDE BANK), `downtown-west.js` (Mill Lofts, The Knitting Mill `buildKnittingMill`) en
   `downtown-hall.js` (het stadhuis `buildCourthouse`, met de klok). `downtown.js` zet ze per blok neer
   (`mainStreetRow`, `elmStreetRow`, de Business- en westblokken) en vult `facadeRows` voor de variatieregel.
   **Camera**: hoge panden (3-4 lagen) alleen midden in een blok; staat zo'n pand toch in de zwaai van de camera in een
@@ -87,7 +89,9 @@ bij overstappen).
   in `getRawTerrainHeight`); onder een straat op dorpshoogte blijft het terrein ongemoeid, onder een hoger liggende weg
   (de valleiweg) gaat het in de strook mee omlaag en vervalt daar de berm. Waar het land of de weg achter de strook
   hoger ligt dan de stoep, bouwt `townRetainingWalls` (`downtown.js`) een keermuur op de rand van het blok: stenen
-  muur, crème deklijst en een grastalud tot het terrein of de weg, in stukken van 1 m. Meten:
+  muur, crème deklijst en een grastalud tot het terrein of de weg, in stukken van 1 m. Een blok met `slope: true`
+  (`TOWN_BLOCKS`, nu Business zuidoost) krijgt geen muur maar alleen een grastalud: een schuin vlak van de rand van de
+  stoep tot waar het land de stoephoogte haalt. Meten:
   `node audits/ground-sink.mjs` (bestrating en losse voorwerpen tegen het terrein; bij een haag telt de bovenkant
   `topY`, want een haag met een strakke bovenkant loopt bewust onder de grond door, zoals de voorhaag van de villa).
   Alle panden gaan via `place()` (grondvlak in `footprints`): daarna krijgen vrije achterkanten een achtergevel
@@ -267,6 +271,7 @@ Eenmalig `npm install` in `tools/` (three 0.160.0). Daarna in `tools/`:
 | `node audits/sign-text.mjs [--alles]` | tekst op borden: past, uitgerekt, letterhoogte, iets ervoor |
 | `node audits/proportions.mjs` | deur, raam en verdieping per gebouw (maatstaf, zie CLAUDE.md "Schaal") |
 | `node audits/camera-occlusion.mjs [--detail]` | verstopt een pand in Downtown de auto voor de volgcamera (per route en per pand) |
+| `node audits/downtown-ground.mjs [--alles] [--dump f.json]` | zichtbare vloer van Downtown (om de 0,5 m) tegen de stoephoogte en de rijhoogte: hobbels, plateaus, zweven |
 | `node audits/river.mjs`, `node audits/bridges.mjs [--arches\|--suspension]` | rivierbreedte en oevers; bruggen, bogen, hangbrug |
 
 Tests: `game-loop` (wereld, gameloop, seizoenen), `world` (wegen, kruispunten, percelen, bruggen, parkeren),

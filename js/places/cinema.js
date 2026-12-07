@@ -348,90 +348,8 @@ function terrazzoPatch(g, r, opts) {
   g.add(m);
 }
 
-// Uitgaansplein (kant van Downtown): het zijplein, de strook naar Business en de hoek boven de bank (terrazzo in
-// downtown.js) vormen één plein. Zes masten in twee rijen (langs de strook en langs Cedar Street) met lichtslingers
-// kriskras erover, bistrotafeltjes eronder (omver te rijden) en plantenbakken met siergras langs de straatkant.
-// Het zijplein zelf (bomen, bankje bij de posters) blijft vrij van slingers. Lokale maten (kavel van de bioscoop):
-// rand van het kavel lx 15, rand van het blok lx 19, stoep langs Cedar Street van (21,2, 2,7) naar (28,9, -6,2),
-// noordgevel van de bank van (28,9, -6,2) naar (21,3, -12,7).
-const NIGHT_MASTS = { inner: [[16.8, -1.5], [16.8, -7.5], [16.8, -13.5]], outer: [[21.0, 0.6], [25.5, -4.0], [20.8, -11.3]] };
-const NIGHT_TABLES = [[18.4, -3.4], [21.6, -2.6], [19.4, -6.6], [22.6, -6.0], [18.6, -9.8], [21.6, -9.0]];
-const bulbWarmMat = new THREE.MeshBasicMaterial({ color: 0xffe08a });
-const bulbAmberMat = new THREE.MeshBasicMaterial({ color: 0xffb35c });
-const bistroChairMat = makeToonMat(0x2f4a3a);
-const bistroTopMat = makeToonMat(0xf7ead9);
-function buildNightPlaza(g, toWorld, yaw, surfaceY) {
-  // hoogte (lokaal) van de vloer: plein 0,16, de strook loopt op naar de stoephoogte van Downtown
-  const paveL = PAVE_Y - surfaceY + 0.012;
-  const yAt = (lx) => (lx <= 15 ? 0.16 : lx >= 19 ? paveL : 0.16 + ((lx - 15) / 4) * (paveL - 0.16));
-
-  // masten (vast: grote palen) met voetplaat en gouden knop
-  const MAST_H = 4.7;
-  [...NIGHT_MASTS.inner, ...NIGHT_MASTS.outer].forEach(([lx, lz]) => {
-    const y = yAt(lx);
-    cyl(g, 0.22, 0.26, 0.12, 10, ironMat, lx, y + 0.06, lz);
-    cyl(g, 0.065, 0.085, MAST_H, 8, ironMat, lx, y + MAST_H * 0.5, lz);
-    cyl(g, 0.13, 0.13, 0.22, 8, cinemaGoldMat, lx, y + MAST_H + 0.08, lz);
-    const p = toWorld(lx, lz);
-    hardColliders.push({ x: p.x, z: p.z, r: 0.3 });
-  });
-
-  // lichtslingers: draad met lampjes om de ~0,55 m, warm wit met af en toe amber; doorhangend naar lengte
-  const top = ([lx, lz]) => new THREE.Vector3(lx, yAt(lx) + MAST_H - 0.2, lz);
-  const [i1, i2, i3] = NIGHT_MASTS.inner;
-  const [o1, o2, o3] = NIGHT_MASTS.outer;
-  const runs = [[i1, i2], [i2, i3], [o1, o2], [o2, o3], [i1, o1], [i1, o2], [i2, o2], [i2, o3], [i3, o3]];
-  const wires = [];
-  const warm = [];
-  const amber = [];
-  let n = 0;
-  runs.forEach(([a, b]) => {
-    const A = top(a);
-    const B = top(b);
-    const len = A.distanceTo(B);
-    const sag = 0.15 + len * 0.05;
-    const steps = Math.max(4, Math.round(len / 0.55));
-    const pts = [];
-    for (let k = 0; k <= steps; k++) {
-      const t = k / steps;
-      const p = A.clone().lerp(B, t);
-      p.y -= Math.sin(t * Math.PI) * sag;
-      pts.push(p);
-    }
-    wires.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), steps * 2, 0.015, 4));
-    pts.forEach((p, k) => {
-      if (k === 0 || k === steps) return;
-      (n++ % 3 === 2 ? amber : warm).push(new THREE.SphereGeometry(0.08, 6, 5).translate(p.x, p.y - 0.1, p.z));
-    });
-  });
-  // lijn-audit: de draad is zelf een lijn
-  g.add(new THREE.Mesh(BufferGeometryUtils.mergeGeometries(wires), ironMat));
-  g.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(warm), bulbWarmMat, 0.012, false));
-  g.add(createOutlinedMesh(BufferGeometryUtils.mergeGeometries(amber), bulbAmberMat, 0.012, false));
-
-  // bistrotafeltjes (tafel 0,75 m) met twee stoeltjes, zonder parasol (de slingers zijn het dak); los, omver te rijden
-  NIGHT_TABLES.forEach(([lx, lz], i) => {
-    const tg = new THREE.Group();
-    cyl(tg, 0.22, 0.24, 0.04, 10, ironMat, 0, 0.02, 0);
-    cyl(tg, 0.04, 0.04, 0.7, 6, ironMat, 0, 0.38, 0);
-    cyl(tg, 0.4, 0.4, 0.05, 14, bistroTopMat, 0, 0.75, 0);
-    [-1, 1].forEach((s) => {
-      box(tg, 0.05, 0.44, 0.05, ironMat, s * 0.72, 0.22, 0);
-      box(tg, 0.42, 0.05, 0.42, bistroChairMat, s * 0.72, 0.46, 0);
-      box(tg, 0.05, 0.48, 0.42, bistroChairMat, s * 0.92, 0.72, 0);
-    });
-    const p = toWorld(lx, lz);
-    const y = surfaceY + yAt(lx);
-    tg.position.set(p.x, y, p.z);
-    tg.rotation.y = yaw + 0.4 + i * 0.9;
-    scene.add(tg);
-    registerDestructible(tg, p.x, y, p.z, 0.7, 'small', 8, 'Cafe table');
-  });
-
-  // plantenbakken met siergras langs de stoep van Cedar Street (de straatkant van het plein)
-  [[22.83, -0.25], [24.59, -2.3]].forEach(([lx, lz]) => placePlanter(toWorld, yaw, surfaceY + paveL, lx, lz, 2.2, 0.857));
-}
-
+// Het plantsoen tussen de bioscoop, het hotel en Starlight Cafe (gekozen P2, ronde 5) staat in downtown.js
+// (cinemaGreen); de masten met lichtslingers en de bistrotafeltjes zijn weg.
 export function buildCinema() {
   const lot = ruralLots.find((l) => l.type === 'cinema');
   if (!lot) return;
@@ -465,7 +383,7 @@ export function buildCinema() {
   plinth.position.set(1.5, -slabH * 0.5 + 0.08, -8.0);
   g.add(plinth);
   terrazzoPatch(g, FRONT, { sunX: 0 });
-  terrazzoPatch(g, SIDE, { star: true });
+  terrazzoPatch(g, SIDE, {}); // het zijplein hoort bij het plantsoen (gras tot het looppad langs de posters)
 
   // Het zijplein loopt over de hele lengte door tot het uitgaansplein van Business (de strook van 4 m tussen het
   // kavel en het blok, glooiend van pleinhoogte naar stoephoogte), in dezelfde terrazzo: één plein, één vloer
@@ -512,35 +430,8 @@ export function buildCinema() {
     }
   });
 
-  // Zijplein (kant van Downtown): twee bomen in een rooster, een bankje dat naar de posters op de zijgevel kijkt
-  // tussen twee plantenbakken met siergras, lantaarns en een prullenbak
-  const grateMat = makeToonMat(0x3b3532);
-  const plazaTree = (lx, lz) => {
-    const p = toWorld(lx, lz);
-    const tree = createParkTree();
-    tree.position.set(p.x, plazaY, p.z);
-    scene.add(tree);
-    registerDestructible(tree, p.x, plazaY, p.z, 0.7, 'tree', 15, 'Plaza tree');
-    markLastPlanted();
-    const grate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 1.3), grateMat);
-    grate.position.set(lx, 0.18, lz);
-    g.add(grate);
-  };
-  plazaTree(13.3, -13.2);
-  plazaTree(13.3, -6.8);
-  const bp = toWorld(14.0, -10.0);
-  createBenchAt(bp.x, plazaY, bp.z, yaw - Math.PI * 0.5);
-  placePlanter(toWorld, yaw, plazaY, 14.3, -11.7, 1.5, Math.PI * 0.5);
-  placePlanter(toWorld, yaw, plazaY, 14.3, -8.3, 1.5, Math.PI * 0.5);
-  // (vooraan geven de masten van het uitgaansplein het licht; alleen achterin nog een lantaarn)
-  [[14.3, -14.5]].forEach(([lx, lz]) => {
-    const p = toWorld(lx, lz);
-    createStreetLantern(p.x, p.z, plazaY);
-  });
-  const tb = toWorld(11.6, -14.6);
-  createTrashBinAt(tb.x, plazaY, tb.z);
-
-  buildNightPlaza(g, toWorld, yaw, surfaceY);
+  // Zijplein (kant van Downtown): rustig, alleen de terrazzo met de ster langs de posters; de bomen, bankjes en
+  // lantaarns staan op het plantsoen ernaast (downtown.js, cinemaGreen), zodat het één geheel is
 
   // Smalle kant (links, 3 m): rustig gehouden, alleen een lantaarn bij het kassahokje
   const lp = toWorld(-11.4, -2.0);

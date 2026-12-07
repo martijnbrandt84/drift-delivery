@@ -137,11 +137,22 @@ export function buildHotelWing({ w = 5.5, d = 7, sides = [] }) {
   const BRICK = 0xb86a4b;
   texturedBlock(g, 'brick', BRICK, w, H, d, 0, 0, -d / 2, ['front', ...sides]);
   [-1, 1].forEach((s) => box(g, (w - CLEARANCE.garageDoor[1]) / 2 - 0.3, 0.45, 0.12, stoneMat, s * (w / 2 - ((w - CLEARANCE.garageDoor[1]) / 2 - 0.3) / 2), 0.225, 0.05));
-  // garage: roldeur (3,0 x 2,7 m) in een stenen omlijsting, de inrit loopt naar beneden
+  // garage: open roldeur (3,0 x 2,7 m) in een stenen omlijsting; binnen loopt de inrit omlaag het donker in
+  // (de inrit over de stoep met verlaagde stoeprand legt downtown.js aan)
   const [gh, gw] = CLEARANCE.garageDoor;
   box(g, gw + 0.6, gh + 0.4, 0.16, stoneMat, 0, (gh + 0.4) / 2, 0.06);
-  box(g, gw, gh, 0.06, makeToonMat(0x6d7378), 0, gh / 2, 0.12);
-  for (let k = 1; k < 9; k++) box(g, gw, 0.03, 0.03, makeToonMat(0x52585c), 0, (gh * k) / 9, 0.16, 0.002);
+  const dark = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), new THREE.MeshBasicMaterial({ color: 0x141518 }));
+  dark.position.set(0, gh / 2, 0.15);
+  g.add(dark);
+  // de helling naar beneden: een donker vlak dat net achter de deur wegzakt, met een gele drempelstreep
+  const slope = new THREE.Mesh(new THREE.PlaneGeometry(gw, 1.2), makeToonMat(0x2b2a2e));
+  slope.rotation.x = -Math.PI / 2 + 0.35;
+  slope.position.set(0, -0.18, 0.12 - 0.55);
+  g.add(slope);
+  box(g, gw, 0.03, 0.18, makeToonMat(0xe8b830), 0, 0.015, 0.22, 0.002);
+  // opgerolde deur in een kast boven de opening
+  box(g, gw + 0.1, 0.32, 0.22, makeToonMat(0x6d7378), 0, gh - 0.16, 0.2, 0.008);
+  [-1, 1].forEach((s) => box(g, 0.08, gh, 0.1, makeToonMat(0x52585c), s * (gw / 2 - 0.04), gh / 2, 0.18, 0.004));
   box(g, 1.1, 0.6, 0.08, makeToonMat(0x2c5aa0), 0, gh + 0.55, 0.12, 0.008);
   sign(g, 'P', 0, gh + 0.55, 0.17, 0.96, 0.48, '#2c5aa0', '#ffffff');
   for (let f = 1; f < floors; f++) [-1, 1].forEach((s) => tallWindow(g, s * (w / 2 - 1.4), ys[f] + W.sill + WIN_H / 2, 0.0, { frame: CREAM }));
@@ -272,7 +283,7 @@ export function buildLakesideBank({ w = 10, d = 10, sides = [], cafe = null }) {
     }
   });
   g.userData.height = H + 1.05;
-  g.userData.look = { h: +H.toFixed(1), wall: LIGHT_STONE, top: 'cornice', floors: 2 };
+  g.userData.look = { h: +H.toFixed(1), wall: LIGHT_STONE, top: 'cornice', floors: 2, material: 'stone' };
   g.userData.addBack = () => backFacade(g, { w, d, rows: [1.8, ground + 0.9 + WIN_H / 2] });
   declareScale(g, { kind: 'work', floors: 2, door: DOOR_H, doorW: 1.6, window: WIN_H, ground, floor });
   return tagMap(g, 'shop');

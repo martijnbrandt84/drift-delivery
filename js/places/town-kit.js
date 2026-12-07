@@ -267,33 +267,75 @@ export function createHedgeRun({ toWorld, yaw, x0, z0, x1, z1, height, thick, ma
   }
 }
 
-export function createSmashableStreetLampAt(x, y, z) {
+// ---------------------------------------------------------
+// DE LANTAARN VAN HET EILAND (ronde 5, gekozen A: eenvoudig en sfeervol): een effen zwarte paal op een vierkante voet,
+// een ronde glazen kop met warm licht, een plat kegelkapje met een knopje. Eén model voor straten, pleinen, parken en
+// parkeerterreinen; alleen de hoogte verschilt (straat 4,3 m, parkeerterrein 4,9 m). twin: twee koppen aan een korte
+// dwarsarm (pleinen en het plantsoen). Het licht zit in het glas (de gloed 's nachts ook).
+// ---------------------------------------------------------
+const lampIronMat = makeToonMat(0x22262a);
+const lampGlassGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.54, 12);
+function lampHead(g, x, y) {
+  // y = onderkant van de kop
+  const collar = createOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.13, 0.08, 10), lampIronMat, 0.012, false);
+  collar.position.set(x, y + 0.04, 0);
+  g.add(collar);
+  const glass = createOutlinedMesh(lampGlassGeo, streetLampGlow, 0.022, false);
+  glass.position.set(x, y + 0.35, 0);
+  g.add(glass);
+  const ring = createOutlinedMesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 12), lampIronMat, 0.012, false);
+  ring.position.set(x, y + 0.65, 0);
+  g.add(ring);
+  const cap = createOutlinedMesh(new THREE.ConeGeometry(0.31, 0.22, 12), lampIronMat, 0.016, false);
+  cap.position.set(x, y + 0.79, 0);
+  g.add(cap);
+  const knob = createOutlinedMesh(new THREE.SphereGeometry(0.05, 6, 5), lampIronMat, 0.008, false);
+  knob.position.set(x, y + 0.93, 0);
+  g.add(knob);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 10), lampHaloMat);
+  halo.position.set(x, y + 0.35, 0);
+  halo.visible = false;
+  g.add(halo);
+  nightLampHalos.push(halo);
+}
+export const LAMP_HEAD_H = 0.98;
+export function buildLampPost(height = 4.3, twin = false) {
   const g = new THREE.Group();
-  const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.1, 0.15, 3.6, 7), streetPostMat, 0.028);
-  pole.position.y = 1.8;
+  const base = createOutlinedMesh(new THREE.BoxGeometry(0.34, 0.55, 0.34), lampIronMat, 0.016, false);
+  base.position.y = 0.275;
+  g.add(base);
+  const plate = createOutlinedMesh(new THREE.BoxGeometry(0.4, 0.07, 0.4), lampIronMat, 0.012, false);
+  plate.position.y = 0.585;
+  g.add(plate);
+  const headY = height - LAMP_HEAD_H;
+  const top = twin ? headY - 0.1 : headY;
+  const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.06, 0.07, top - 0.62, 8), lampIronMat, 0.016, false);
+  pole.position.y = 0.62 + (top - 0.62) / 2;
   g.add(pole);
-
-  const globe = createOutlinedMesh(new THREE.SphereGeometry(0.32, 8, 8), streetLampGlow, 0.03, false, false);
-  globe.position.y = 3.75;
-  g.add(globe);
-
-  // Cirkelvormige lichtbol rond de lantaarnkop in Nachtmodus
-  const haloSphere = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), lampHaloMat);
-  haloSphere.position.y = 3.75;
-  haloSphere.visible = false;
-  g.add(haloSphere);
-  nightLampHalos.push(haloSphere);
-
+  if (twin) {
+    const arm = createOutlinedMesh(new THREE.BoxGeometry(1.26, 0.09, 0.09), lampIronMat, 0.012, false);
+    arm.position.y = headY - 0.06;
+    g.add(arm);
+    [-0.56, 0.56].forEach((hx) => lampHead(g, hx, headY));
+  } else {
+    lampHead(g, 0, headY);
+  }
+  // krans in de winter
   const wreath = new THREE.Group();
-  wreath.add(createOutlinedMesh(new THREE.TorusGeometry(0.32, 0.1, 6, 10), wreathGreenMat, 0.02, false, false));
-  const bow = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.14), bowRedMat), 0.014);
-  bow.position.set(0, -0.3, 0.08);
+  wreath.add(createOutlinedMesh(new THREE.TorusGeometry(0.3, 0.09, 6, 10), wreathGreenMat, 0.02, false, false));
+  const bow = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.15, 0.13), bowRedMat), 0.014);
+  bow.position.set(0, -0.28, 0.08);
   wreath.add(bow);
-  wreath.position.set(0, 2.75, 0);
+  wreath.position.set(0, 2.45, 0.08);
   wreath.visible = false;
   g.add(wreath);
   pineSnowCapObjects.push(wreath);
+  return g;
+}
 
+// Lamp op een parkeerterrein (4,9 m): dezelfde lantaarn op een hogere paal
+export function createSmashableStreetLampAt(x, y, z) {
+  const g = buildLampPost(4.9);
   g.position.set(x, y, z);
   scene.add(g);
   registerDestructible(g, x, y, z, 0.65, 'small', 28, 'Street lamp');

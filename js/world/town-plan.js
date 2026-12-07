@@ -43,6 +43,8 @@ const S_MAIN = STREET_Z.main + hwOf('main_st');
 const N_ELM = STREET_Z.elm - hwOf('elm_st');
 const S_ELM = STREET_Z.elm + hwOf('elm_st');
 export const N_EDGE = 85.25;                          // noordrand van de blokken (stoep tegen de meerweg)
+// achterrand van Business zuidoost: 3 m achter de bank en CEDAR & PINE (de diepste panden, 10 m vanaf de stoep)
+const SE_BACK = STREET_X.cedar + hwOf('cedar_st') + 3 + 10 + 3;
 // Westrand van de stad: daarachter de groene oever langs de rivier (geen straat langs het water)
 export const WEST_EDGE = -58;
 const E_LAKE = STREET_X.lake + hwOf('lake_ave');
@@ -81,7 +83,9 @@ export const TOWN_BLOCKS = [
   { id: 'main_mid', kind: 'shops', poly: rect(E_OAK, S_MAIN, W_MAPLE, N_ELM) },
   { id: 'business_mid', kind: 'business', poly: rect(E_MAPLE, S_MAIN, W_CEDAR, N_ELM) },
   // houdt overal minstens 6 m vrij van de valleiweg (die ligt hier tot 5 m hoger; ertussen een keermuur met talud)
-  { id: 'business_se', kind: 'business', poly: [[E_CEDAR, N_MAIN], [cinemaEdgeX(N_MAIN), N_MAIN], [80, cinemaEdgeX(N_MAIN) < 80 ? zAtCinemaX(80) : N_MAIN], [80, 136], [74, 143], [E_CEDAR, 143]] },
+  // Business zuidoost: de stoep achter de panden (3 m) is de rand; daarachter loopt het land als grastalud op naar de
+  // valleiweg (slope: geen keermuur, downtown.js)
+  { id: 'business_se', kind: 'business', slope: true, poly: [[E_CEDAR, N_MAIN], [cinemaEdgeX(N_MAIN), N_MAIN], [SE_BACK, zAtCinemaX(SE_BACK)], [SE_BACK, 136 + ((80 - SE_BACK) * 7) / 6], [74, 143], [E_CEDAR, 143]] },
   { id: 'elm_south', kind: 'homes', poly: rect(E_LAKE, S_ELM, W_CEDAR, 158.3), lot: rect(E_LAKE + WALK, S_ELM + WALK, W_CEDAR - WALK, 157.3) },
   // stoep langs het park: west van Oak Street (tot het blok van de brouwerij) en de zuidkant van Elm Street
   { id: 'park_walk_oak', kind: 'walk', poly: rect(W_OAK - WALK, 138, W_OAK, S_ELM) },

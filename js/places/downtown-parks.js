@@ -180,25 +180,6 @@ function groundDisc(x, z, r, mat = pathMat, lift = 0.06) {
   return getTerrainHeight(x, z) + lift;
 }
 
-function roundPlaza(x, z, r) {
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (let a = 0; a < 16; a++) for (const f of [0.5, 1]) {
-    const h = getTerrainHeight(x + Math.cos(a * 0.3927) * r * f, z + Math.sin(a * 0.3927) * r * f);
-    lo = Math.min(lo, h);
-    hi = Math.max(hi, h);
-  }
-  const top = hi + 0.06;
-  const hgt = top - lo + 0.3;
-  const rim = createOutlinedMesh(new THREE.CylinderGeometry(r + 0.25, r + 0.35, hgt, 28), stoneBaseMat, 0.03, false, true);
-  rim.position.set(x, top - hgt / 2 - 0.02, z);
-  scene.add(rim);
-  const disc = createOutlinedMesh(new THREE.CylinderGeometry(r, r, 0.1, 28), pathMat, 0.035, false, true);
-  disc.position.set(x, top - 0.03, z);
-  scene.add(disc);
-  return top;
-}
-
 // ---------------------------------------------------------
 // TOWN HALL SQUARE
 // ---------------------------------------------------------
@@ -607,15 +588,15 @@ function valleyEdgeZ(x) {
   for (const s of valleySamples) if (s.z > 130 && (!best || Math.abs(s.x - x) < Math.abs(best.x - x))) best = s;
   return best.z - 4.8 - 0.8;
 }
-// Elm park: van het blok van de brouwerij tot de valleiweg, tussen de rivier en Lake Avenue. Eén pad van de
-// brouwerij naar Lake Avenue; het elandbeeld op een rond pleintje ten zuidwesten van het pad, met een kort zijpad;
+// Elm park: van het blok van de Knitting Mill tot de valleiweg, tussen de rivier en Lake Avenue. Eén pad van de
+// Knitting Mill naar Lake Avenue; het elandbeeld op een rond pleintje ten zuidwesten van het pad, met een kort zijpad;
 // bomen in groepjes; een bloemperk met lantaarn bij de ingang aan Lake Avenue. De oever blijft groen (geen pad).
 function buildElmGreen() {
   const lake = TOWN_STREETS.find((s) => s.id === 'lake_ave');
   const elm = TOWN_STREETS.find((s) => s.id === 'elm_st');
   const zWalk = STREET_Z.elm + elm.hw + WALK; // achterrand van de stoep langs Elm Street
   // het pad slingert door het park, overal minstens ~4 m van de stoepen (Oak Street, Elm Street, Lake Avenue): van
-  // de achterkant van de brouwerij (haaks) met een ruime bocht door het midden naar de stoep van Elm Street (haaks)
+  // de achterkant van de Knitting Mill (haaks) met een ruime bocht door het midden naar de stoep van Elm Street (haaks)
   const PATH_END_X = -17;
   // (het oostelijke deel blijft op z <= 155: zuidelijker loopt de grond op naar de valleiweg, dat gaf een hobbel)
   const ctrl = [[-50, ELM_PARK.zN + 0.1], [-50, 142], [-48, 147], [-44, 152], [-37, 155], [-30, 155.3], [-24, 153.6], [-19.6, 152.6], [-17.3, 151.6], [PATH_END_X, zWalk - 0.1]];
@@ -654,16 +635,20 @@ function buildElmGreen() {
   {
     const x = -50;
     const z = 155;
-    const top = roundPlaza(x, z, 4.6);
+    // ronde bestrating die de helling volgt (geen verhoogd plateau, net als bij de kerstboom); de sokkel staat
+    // op het laagste punt eronder en loopt mee de helling in
+    groundDisc(x, z, 4.6);
+    let top = Infinity;
+    for (const [dx, dz] of [[-2, -1.2], [2, -1.2], [-2, 1.2], [2, 1.2], [0, 0]]) top = Math.min(top, getTerrainHeight(x + dx, z + dz) + 0.06);
     // kort zijpad van het dichtstbijzijnde punt van het pad recht naar het pleintje
     let best = pathPts[0];
     pathPts.forEach((p) => { if (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(best[0] - x, best[1] - z)) best = p; });
     const dd = Math.hypot(best[0] - x, best[1] - z);
     groundPath([best, [x + ((best[0] - x) * 4.5) / dd, z + ((best[1] - z) * 4.5) / dd]], 1.5);
     const g = new THREE.Group();
-    box(g, 3.6, 1.4, 2.0, darkStoneMat, 0, 0.7, 0);
+    box(g, 3.6, 1.6, 2.0, darkStoneMat, 0, 0.6, 0);
     box(g, 3.9, 0.2, 2.3, stoneBaseMat, 0, 1.5, 0);
-    box(g, 4.0, 0.3, 2.4, stoneBaseMat, 0, 0.15, 0);
+    box(g, 4.0, 0.6, 2.4, stoneBaseMat, 0, 0.0, 0);
     const m = createMoose();
     const bronze = makeToonMat(0x7a5a3a);
     const bronzeDark = makeToonMat(0x5a4028);
@@ -679,7 +664,7 @@ function buildElmGreen() {
     g.position.set(x, top, z);
     scene.add(tagMap(g, 'civic'));
     hardColliders.push({ x: x - 1, z, r: 1.6 }, { x: x + 1, z, r: 1.6 });
-    [-1, 1].forEach((sd) => bench(x + sd * 3.4, z + 3.0, Math.PI + sd * 0.5));
+    [-1, 1].forEach((sd) => bench(x + sd * 3.4, z + 3.0, Math.PI + sd * 0.5, getTerrainHeight(x + sd * 3.4, z + 3.0) + 0.06));
   }
   // de oever langs de rivier groeit natuurlijk (wild bos en struiken uit island-scenery en vegetation)
 }
