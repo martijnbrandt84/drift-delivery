@@ -505,10 +505,9 @@ function buildLakePark() {
     k.rotation.y = Math.PI; // verkoopraam naar het pad en het meer
     scene.add(k);
     hardColliders.push({ x, z: z + 1.5, r: 2.4 });
-    // een pad van het pleintje van de kerstboom langs het kiosk naar het verkoopraam en door tot het wandelpad
+    // een kort pad van het wandelpad langs het meer naar het verkoopraam (tussen de tafeltjes door)
     const [, tz] = trailAtX(x);
-    const xt = XMAS_TREE_POS.x;
-    groundPath([[xt + 4.4, XMAS_TREE_POS.z], [x - 3.6, z + 1.0], [x, z - 2.2], [x, tz]], 1.8);
+    groundPath([[x + 0.4, tz], [x + 0.4, z - 0.7]], 1.8); // tot onder de luifel, in het midden van het raam
     // twee tafeltjes met parasol
     [[-3.2, -2.6], [3.2, -2.6]].forEach(([dx, dz]) => {
       const tx = x + dx;
