@@ -46,7 +46,8 @@ for (const d of D.destructibles) {
   if (!d.mesh || d.instRefs || !(d.label in LABELS)) continue;
   box.setFromObject(d.mesh).getSize(sz);
   if (!seen.has(d.label)) seen.set(d.label, []);
-  seen.get(d.label).push(sz.y);
+  // een bankje op een helling heeft langere poten aan de lage kant (legDrop, hooguit 0,3 m): de maat telt vanaf de hoge kant
+  seen.get(d.label).push(sz.y - (d.mesh.userData.legDrop || 0));
 }
 for (const [label, hs] of seen) {
   const refs = LABELS[label];

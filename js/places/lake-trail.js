@@ -11,7 +11,7 @@ import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat } from '../
 import { getTerrainHeight } from '../world/terrain.js';
 import { WATER_LEVEL, lakeSamples } from '../world/roads.js';
 import { walkways } from '../world/drive-surface.js';
-import { clearPaths, createBenchAt } from './town-kit.js';
+import { clearPaths, createBenchAt, flattestBenchSpot } from './town-kit.js';
 
 export const TRAIL_W = 2.4;
 const OFF = 6.5; // afstand van de waterlijn tot het midden van het pad (een strook gras tussen pad en zand)
@@ -198,12 +198,21 @@ LAKE_TRAIL.forEach(([x, z], d) => { if (d % 2 === 0) clearPaths.push({ x, z, r: 
 // ---- bankjes op uitkijkplekjes buiten Lake Park (aan de waterkant van het pad, gezicht naar het meer) ----
 const inLakePark = (x, z) => x > -46 && x < 46 && z > 40;
 [-150, -112, -60, -20, 20, 150].forEach((deg) => {
-  const d = ((deg % 360) + 360) % 360;
-  const th = (d * Math.PI) / 180;
-  const r = pathR[d] - TRAIL_W / 2 - 1.0;
-  const x = Math.cos(th) * r;
-  const z = Math.sin(th) * r;
-  if (inLakePark(x, z) || channel[d] || onBridge[d]) return;
-  createBenchAt(x, getTerrainHeight(x, z), z, Math.atan2(-Math.cos(th), -Math.sin(th)));
+  // de vlakste plek in de buurt (de oever is op veel plekken steil), naast het pad
+  const cands = [];
+  for (const k of [0, -2, 2, -4, 4, -6, 6, -8, 8]) {
+    const d = (((deg + k) % 360) + 360) % 360;
+    if (channel[d] || onBridge[d]) continue;
+    const th = (d * Math.PI) / 180;
+    // eerst aan de waterkant, anders aan de landkant (over het pad heen naar het meer kijkend)
+    for (const off of [1.0, 1.4, 1.8, -1.0, -1.4]) {
+      const r = off > 0 ? pathR[d] - TRAIL_W / 2 - off : pathR[d] + TRAIL_W / 2 - off;
+      cands.push([Math.cos(th) * r, Math.sin(th) * r, Math.atan2(-Math.cos(th), -Math.sin(th))]);
+    }
+  }
+  const spot = cands.length && flattestBenchSpot(cands);
+  if (!spot || inLakePark(spot[0], spot[1])) return;
+  const [x, z, yaw] = spot;
+  createBenchAt(x, null, z, yaw);
   clearPaths.push({ x, z, r: 1.8 });
 });

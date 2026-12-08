@@ -6,6 +6,7 @@ import { updateHarvest } from '../vehicles/harvest.js';
 import { updateCropDusting } from '../vehicles/crop-dusting.js';
 import { cancelRace, race, updateRace } from '../vehicles/race.js';
 import { cancelDelivery, delivery, updateDelivery } from '../vehicles/delivery.js';
+import { cancelPursuit, pursuit, updatePursuit } from '../vehicles/pursuit.js';
 import { updateMinigameMarkers } from '../vehicles/minigame-markers.js';
 import { syncScooterRiders } from '../vehicles/scooter.js';
 import { WATER_LEVEL } from '../world/roads.js';
@@ -30,6 +31,9 @@ export function updatePlayerAircraft(dt, elapsed) {
   else if (race.state !== 'idle') cancelRace('Race cancelled');
   if (!flight.active) updateDelivery(dt, elapsed, game.playerVeh, carState);
   else if (delivery.state !== 'idle') cancelDelivery('Delivery cancelled');
+  if (!flight.active) updatePursuit(dt, elapsed, game.playerVeh, carState);
+  else if (pursuit.state !== 'idle') cancelPursuit('Pursuit called off');
+  game.onDuty = !flight.active && !!game.playerVeh.isDutyCruiser;
   updateMinigameMarkers(elapsed, flight.active ? null : game.playerVeh);
   syncScooterRiders(flight.active ? null : game.playerVeh);
   document.body.classList.toggle('flying', flight.active);

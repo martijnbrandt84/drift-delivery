@@ -3,7 +3,9 @@ import { scene, createOutlinedMesh } from '../core/scene-setup.js';
 import { markDynamic } from '../core/static.js';
 import { showToast } from '../core/ui-controls.js';
 import { addCash } from '../core/wallet.js';
-import { allRoadNetworks, isInsideIntersection, streetSampleSets, TOWN_ELEV, TOWN_BOUNDS } from '../world/roads.js';
+import { nodes, adj, nearestNode, shortestFrom, pathTo } from '../world/road-graph.js';
+import { createRouteGuide } from './route-guide.js';
+import { isInsideIntersection, streetSampleSets, TOWN_ELEV, TOWN_BOUNDS } from '../world/roads.js';
 import { ruralLots } from '../world/water-lots.js';
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
 import { fitText } from '../core/sign-text.js';
@@ -24,117 +26,6 @@ const DEC = 14;
 const STOP_TIME = 3;     // stoppen en de bestelling afgeven
 const DELIVER_R = 6.5;
 const REWARD = 450;
-
-// ---------- Wegennet als graaf (knopen om de ~3 m, verbonden langs de weg en op kruispunten) ----------
-const nodes = [];   // { x, y, z, net }
-const adj = [];     // [[buur, afstand], ...]
-function link(a, b) {
-  const d = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z);
-  adj[a].push([b, d]);
-  adj[b].push([a, d]);
-}
-allRoadNetworks.forEach((net, ni) => {
-  const s = net.samples;
-  if (s.length < 2) return;
-  const step = Math.max(1, Math.round(3 / (Math.hypot(s[1].x - s[0].x, s[1].z - s[0].z) || 1)));
-  const first = nodes.length;
-  for (let i = 0; i < s.length; i += step) {
-    nodes.push({ x: s[i].x, y: s[i].y, z: s[i].z, net: ni });
-    adj.push([]);
-  }
-  if ((s.length - 1) % step) { // het eindpunt altijd meenemen (aansluiting op een kruispunt)
-    const e = s[s.length - 1];
-    nodes.push({ x: e.x, y: e.y, z: e.z, net: ni });
-    adj.push([]);
-  }
-  for (let k = first + 1; k < nodes.length; k++) link(k - 1, k);
-  if (net.isClosed) link(nodes.length - 1, first);
-});
-// kruispunten en aansluitingen: knopen van verschillende wegen die (bijna) samenvallen, op gelijke hoogte
-{
-  const CELL = 8;
-  const grid = new Map();
-  const key = (cx, cz) => cx * 100003 + cz;
-  nodes.forEach((n, i) => {
-    const k = key(Math.floor(n.x / CELL), Math.floor(n.z / CELL));
-    if (!grid.has(k)) grid.set(k, []);
-    grid.get(k).push(i);
-  });
-  nodes.forEach((n, i) => {
-    const cx = Math.floor(n.x / CELL);
-    const cz = Math.floor(n.z / CELL);
-    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-      for (const j of grid.get(key(cx + dx, cz + dz)) || []) {
-        if (j <= i || nodes[j].net === n.net) continue;
-        if (Math.abs(nodes[j].y - n.y) > 1.6) continue; // brug over een andere weg
-        if (Math.hypot(nodes[j].x - n.x, nodes[j].z - n.z) < 6.5) link(i, j);
-      }
-    }
-  });
-}
-
-function nearestNode(x, z) {
-  let best = 0;
-  let bd = Infinity;
-  for (let i = 0; i < nodes.length; i++) {
-    const d = (nodes[i].x - x) ** 2 + (nodes[i].z - z) ** 2;
-    if (d < bd) { bd = d; best = i; }
-  }
-  return best;
-}
-
-// Dijkstra met een binaire heap; geeft afstanden en voorgangers vanaf één knoop
-function shortestFrom(src) {
-  const n = nodes.length;
-  const dist = new Float64Array(n).fill(Infinity);
-  const prev = new Int32Array(n).fill(-1);
-  const heap = [];
-  const push = (d, i) => {
-    heap.push([d, i]);
-    let c = heap.length - 1;
-    while (c > 0) {
-      const p = (c - 1) >> 1;
-      if (heap[p][0] <= heap[c][0]) break;
-      [heap[p], heap[c]] = [heap[c], heap[p]];
-      c = p;
-    }
-  };
-  const pop = () => {
-    const top = heap[0];
-    const last = heap.pop();
-    if (heap.length) {
-      heap[0] = last;
-      let c = 0;
-      for (;;) {
-        const l = c * 2 + 1;
-        const r = l + 1;
-        let m = c;
-        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
-        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
-        if (m === c) break;
-        [heap[m], heap[c]] = [heap[c], heap[m]];
-        c = m;
-      }
-    }
-    return top;
-  };
-  dist[src] = 0;
-  push(0, src);
-  while (heap.length) {
-    const [d, i] = pop();
-    if (d > dist[i]) continue;
-    for (const [j, w] of adj[i]) {
-      const nd = d + w;
-      if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push(nd, j); }
-    }
-  }
-  return { dist, prev };
-}
-function pathTo(tree, dst) {
-  const out = [];
-  for (let i = dst; i !== -1; i = tree.prev[i]) out.push(i);
-  return out.reverse().map((i) => ({ x: nodes[i].x, y: nodes[i].y, z: nodes[i].z }));
-}
 
 // Rijtijd over een lijn: optrekken vanuit stilstand, op tijd afremmen voor bochten en voor de stop aan het eind
 function legTime(pts) {
@@ -201,79 +92,8 @@ const nearBurger = (p) => burgerLot && Math.hypot(p.x - burgerLot.x, p.z - burge
 const withHeight = (p) => ({ x: p.x, y: nearBurger(p) ? burgerLot.roadY : getDriveHeightAndWaterState(p.x, p.z).height, z: p.z });
 
 // ---------- Weergave: route op de weg, lichtzuilen bij de adressen, HUD ----------
-const chevronTex = (() => {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 64;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = 'rgba(156,240,108,0.55)';
-  ctx.fillRect(0, 0, 64, 64);
-  ctx.fillStyle = '#e9ffd8';
-  ctx.strokeStyle = '#2a1810';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(10, 14); ctx.lineTo(32, 46); ctx.lineTo(54, 14); ctx.lineTo(54, 26); ctx.lineTo(32, 58); ctx.lineTo(10, 26); ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapT = THREE.RepeatWrapping;
-  return t;
-})();
-const routeMat = new THREE.MeshBasicMaterial({ map: chevronTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, toneMapped: false });
-let routeMesh = null;
-let routePts = [];
-
-function buildRibbon(pts) {
-  // gelijkmatig herbemonsteren (~1,5 m) en de hoogte iets gladstrijken
-  const res = [pts[0]];
-  for (let i = 1; i < pts.length; i++) {
-    const a = res[res.length - 1];
-    const b = pts[i];
-    const d = Math.hypot(b.x - a.x, b.z - a.z);
-    const n = Math.floor(d / 1.5);
-    for (let k = 1; k <= n; k++) {
-      const f = (k * 1.5) / d;
-      res.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f });
-    }
-    if (d - n * 1.5 > 0.3) res.push(b);
-  }
-  const pos = [];
-  const uv = [];
-  const idx = [];
-  let along = 0;
-  const HW = 0.7;
-  for (let i = 0; i < res.length; i++) {
-    const a = res[Math.max(0, i - 1)];
-    const b = res[Math.min(res.length - 1, i + 1)];
-    const dl = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-    const nx = -(b.z - a.z) / dl;
-    const nz = (b.x - a.x) / dl;
-    if (i > 0) along += Math.hypot(res[i].x - res[i - 1].x, res[i].z - res[i - 1].z);
-    const y = res[i].y + 0.2; // net boven het asfalt (de weg ligt iets boven de wegpunten)
-    pos.push(res[i].x + nx * HW, y, res[i].z + nz * HW, res[i].x - nx * HW, y, res[i].z - nz * HW);
-    uv.push(0, -along / 1.6, 1, -along / 1.6);
-    if (i > 0) {
-      const p = (i - 1) * 2;
-      idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  return g;
-}
-function showRoute(pts) {
-  if (routeMesh) { scene.remove(routeMesh); routeMesh.geometry.dispose(); routeMesh = null; }
-  routePts = pts;
-  if (!pts || pts.length < 2) return;
-  routeMesh = new THREE.Mesh(buildRibbon(pts), routeMat);
-  routeMesh.renderOrder = 2;
-  routeMesh.frustumCulled = false;
-  scene.add(routeMesh);
-  markDynamic(routeMesh);
-}
+const route = createRouteGuide();
+const showRoute = (pts) => route.show(pts);
 
 const beamMat = new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
 const ringMat = new THREE.MeshBasicMaterial({ color: 0xffc83d, toneMapped: false });
@@ -414,11 +234,7 @@ export function cancelDelivery(reason) {
   if (reason) showToast(reason);
 }
 
-function distToRoute(x, z) {
-  let best = Infinity;
-  for (let i = 0; i < routePts.length; i += 2) best = Math.min(best, Math.hypot(routePts[i].x - x, routePts[i].z - z));
-  return best;
-}
+const distToRoute = (x, z) => route.distTo(x, z);
 
 // Elke frame na de rijfysica (niet tijdens het vliegen)
 export function updateDelivery(dt, elapsed, playerVeh, carState) {

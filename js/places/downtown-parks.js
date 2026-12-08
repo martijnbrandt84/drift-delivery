@@ -20,7 +20,7 @@ import { getTerrainHeight } from '../world/terrain.js';
 import { walkways } from '../world/drive-surface.js';
 import { LAKE_TRAIL, TRAIL_W } from './lake-trail.js';
 import { PAVE_Y, WALK, TOWN_BLOCKS, STREET_X, STREET_Z, TOWN_STREETS, N_EDGE, ELM_PARK } from '../world/town-plan.js';
-import { createBenchAt, createTrashBinAt, blockLawnMat, XMAS_TREE_POS, houseWindows } from './town-kit.js';
+import { createBenchAt, flattestBenchSpot, createTrashBinAt, blockLawnMat, XMAS_TREE_POS, houseWindows } from './town-kit.js';
 import { buildChristmasTownCenterpiece } from './town-center.js';
 import { createStreetLantern, box, cyl, creamMat, ironMat, copperMat, goldMat, stoneBaseMat, darkStoneMat, awning, CREAM } from './downtown-kit.js';
 import { insetPoly, plazaTree, sidewalkTileMat } from './downtown.js';
@@ -71,8 +71,8 @@ function createShrubAt(x, z) {
   markLastPlanted();
   return g;
 }
-function bench(x, z, yaw, y = null) {
-  createBenchAt(x, y ?? getTerrainHeight(x, z), z, yaw);
+function bench(x, z, yaw, y = null, lift = 0) {
+  createBenchAt(x, y, z, yaw, lift); // zonder hoogte: op het gras, het bankje zoekt zelf de grond
 }
 // Rond bloemperk met een stenen rand en bloemen; centerpiece: optioneel iets in het midden
 function flowerBed(x, z, r, y = null) {
@@ -532,10 +532,18 @@ function buildLakePark() {
     parkTree(xx, z, 1.05);
   }));
   // bankjes aan de waterkant van het pad, met het gezicht naar het meer; prullenbakken aan de landkant
+  // (op de vlakste plek in de buurt: de oever loopt hier steil af naar het water)
   [-40, -30, 40, 30, -16, 16].forEach((x) => {
-    const [px, pz] = trailAtX(x);
-    const [ox, oz] = outward(px, pz);
-    bench(px - ox * (TRAIL_W / 2 + 0.9), pz - oz * (TRAIL_W / 2 + 0.9), Math.atan2(-ox, -oz));
+    const cands = [];
+    // eerst aan de waterkant; is het daar te steil, dan aan de landkant (over het pad heen naar het meer kijkend)
+    for (const sd of [1, -1]) for (const dx of [0, -1.5, 1.5, -3, 3]) for (const off of [0.9, 1.3, 1.7]) {
+      const [px, pz] = trailAtX(x + dx);
+      const [ox, oz] = outward(px, pz);
+      const o = sd * (TRAIL_W / 2 + off);
+      cands.push([px - ox * o, pz - oz * o, Math.atan2(-ox, -oz)]);
+    }
+    const spot = flattestBenchSpot(cands);
+    if (spot) bench(spot[0], spot[1], spot[2]); // nergens vlak genoeg: geen bankje
   });
   [-34, 34, 6].forEach((x) => {
     const [px, pz] = trailAtX(x);
@@ -630,7 +638,7 @@ function buildElmGreen() {
     g.position.set(x, top, z);
     scene.add(tagMap(g, 'civic'));
     hardColliders.push({ x: x - 1, z, r: 1.6 }, { x: x + 1, z, r: 1.6 });
-    [-1, 1].forEach((sd) => bench(x + sd * 3.4, z + 3.0, Math.PI + sd * 0.5, getTerrainHeight(x + sd * 3.4, z + 3.0) + 0.06));
+    [-1, 1].forEach((sd) => bench(x + sd * 3.4, z + 3.0, Math.PI + sd * 0.5, null, 0.06)); // op het pleintje dat de helling volgt
   }
   // de oever langs de rivier groeit natuurlijk (wild bos en struiken uit island-scenery en vegetation)
 }

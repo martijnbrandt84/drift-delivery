@@ -12,6 +12,7 @@ import { tagMap } from '../core/map-tags.js';
 import { declareScale, floorHeights, BUILDING_KINDS } from '../core/scale.js';
 import { houseWindows } from './town-kit.js';
 import { getShopSignTexture } from './town-center.js';
+import { logoSignTexture } from '../core/logos.js';
 import { CREAM, box, facadePlane, windowUnit, archWindow, cornice, glassShopMat, backFacade } from './downtown-kit.js';
 
 const SIGN_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
@@ -37,8 +38,10 @@ const ETALAGE = 2.6;
 // ---------------------------------------------------------
 // Onderdelen
 // ---------------------------------------------------------
-function signPlane(g, text, x, y, z, w, h, bg, fg, yaw = 0) {
-  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: getShopSignTexture({ label: text, bg, fg, aspect: w / h }), ...SIGN_OPTS }));
+// logo: sleutel uit core/logos.js; dan het beeldmerk met de naam in de letters van het merk
+function signPlane(g, text, x, y, z, w, h, bg, fg, yaw = 0, logo = null) {
+  const map = logo ? logoSignTexture(logo, { lines: [text], worldW: w, worldH: h, bg, fg, weight: 400 }) : getShopSignTexture({ label: text, bg, fg, aspect: w / h });
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, ...SIGN_OPTS }));
   p.position.set(x, y, z);
   p.rotation.y = yaw;
   g.add(p);
@@ -63,7 +66,7 @@ function steelDoor(g, x, y0, z, frame = steelMat) {
 }
 // Winkelpui van x0 tot x1 (op z): plint, etalage met stijlen, bovenlicht, naamband met de naam; deur op doorX.
 // frame: staal (oud pand) of brons (nieuw pand).
-export function shopFront(g, x0, x1, z, { doorX = null, label = null, signBg = '#1f2326', signFg = '#f3e3c3', frame = steelMat, band = true } = {}) {
+export function shopFront(g, x0, x1, z, { doorX = null, label = null, signBg = '#1f2326', signFg = '#f3e3c3', frame = steelMat, band = true, logo = null } = {}) {
   const w = x1 - x0;
   const cx = (x0 + x1) / 2;
   // zijstijlen en plint
@@ -87,7 +90,7 @@ export function shopFront(g, x0, x1, z, { doorX = null, label = null, signBg = '
   if (band) {
     box(g, w, 0.62, 0.16, frame, cx, 3.66, z + 0.06);
     if (label) {
-      signPlane(g, label, cx, 3.66, z + 0.145, Math.min(w - 0.8, Math.max(2.0, label.length * 0.5)), 0.5, signBg, signFg);
+      signPlane(g, label, cx, 3.66, z + 0.145, Math.min(w - 0.8, Math.max(2.0, label.length * 0.5) + (logo ? 0.6 : 0)), 0.5, signBg, signFg, 0, logo);
       // twee zwanenhalslampjes die de naamband aanlichten
       if (w > 3.5) [-1, 1].forEach((s) => gooseneck(g, cx + s * Math.min(w * 0.32, 2.4), 4.12, z + 0.14));
     }
@@ -124,7 +127,24 @@ export function flatAwning(g, x, y, z, w, depth = 1.2, mat = fabricBlack) {
 }
 // Uithangbord haaks op de gevel (je leest het als je door de straat rijdt): stalen arm en een bord, aan beide
 // kanten de naam. x = plek langs de gevel, y = midden van het bord.
-export function bladeSign(g, x, y, z, text, bg = '#2c3e5c', fg = '#ffd36b') {
+export function bladeSign(g, x, y, z, text, bg = '#2c3e5c', fg = '#ffd36b', logo = null) {
+  if (logo) {
+    // rond embleem van het merk aan de arm (aan beide kanten het beeldmerk)
+    const r = 0.5;
+    box(g, 0.06, 0.06, 2 * r + 0.45, steelMat, x, y + r + 0.12, z + (2 * r + 0.45) / 2, 0.006);
+    box(g, 0.05, 0.3, 0.05, steelMat, x, y + r, z + 0.05, 0.005);
+    const disc = createOutlinedMesh(new THREE.CylinderGeometry(r, r, 0.06, 24), makeToonMat(0x1d1f22), 0.01, false);
+    disc.rotation.z = Math.PI / 2;
+    disc.position.set(x, y, z + 0.35 + r);
+    g.add(disc);
+    [1, -1].forEach((s) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(2 * r, 2 * r), new THREE.MeshBasicMaterial({ map: logoSignTexture(logo, { worldW: 2 * r, worldH: 2 * r, part: 'mark', fit: 1.08 }), transparent: true, ...SIGN_OPTS }));
+      p.position.set(x + s * 0.035, y, z + 0.35 + r);
+      p.rotation.y = s * Math.PI / 2;
+      g.add(p);
+    });
+    return;
+  }
   const bw = 1.2;
   const bh = 0.7;
   box(g, 0.06, 0.06, bw + 0.35, steelMat, x, y + bh / 2 + 0.12, z + (bw + 0.35) / 2, 0.006);
@@ -142,7 +162,8 @@ export function bladeSign(g, x, y, z, text, bg = '#2c3e5c', fg = '#ffd36b') {
 //   kind          'old' (baksteen, stalen pui) of 'new' (natuursteen onder, donkere baksteen, brons)
 //   top           'cornice' (kroonlijst met consoles), 'parapet' (borstwering met stenen dekplaat), 'arch'
 //                 (kroonlijst en boogramen)
-//   label         naam op de naamband; blade: { text, bg, fg } uithangbord (of null)
+//   label         naam op de naamband; blade: { text, bg, fg, logo? } uithangbord (of null)
+//   logo          sleutel uit core/logos.js: beeldmerk en naam in de merkletters op de naamband
 //   awning        null of kleur van een effen luifel
 //   door          'l' of 'r': kant van de deur in de pui
 //   corner        null, { side: 'l'|'r', type: 'square'|'chamfer'|'wrap' } voor een hoekpand (recht, afgeschuind,
@@ -151,7 +172,7 @@ export function bladeSign(g, x, y, z, text, bg = '#2c3e5c', fg = '#ffd36b') {
 // ---------------------------------------------------------
 export function buildStreetShop({
   w, d, floors = 2, brick = 0xa8432f, kind = 'old', top = 'cornice', label = 'SHOP', signBg = '#1f2326', signFg = '#f3e3c3',
-  blade = null, awning = null, door = 'r', corner = null, sides = [], frame = null, wall = 'brick'
+  blade = null, awning = null, door = 'r', corner = null, sides = [], frame = null, wall = 'brick', logo = null
 }) {
   const g = new THREE.Group();
   const { ys, top: H } = floorHeights('work', floors);
@@ -206,7 +227,7 @@ export function buildStreetShop({
   const px0 = fx0 + 0.1;
   const px1 = fx1 - 0.1;
   const doorX = door === 'l' ? px0 + 0.4 + DOOR_W / 2 : px1 - 0.4 - DOOR_W / 2;
-  shopFront(g, px0, px1, 0, { doorX: ch ? null : doorX, label, signBg, signFg, frame: frameMat });
+  shopFront(g, px0, px1, 0, { doorX: ch ? null : doorX, label, signBg, signFg, frame: frameMat, logo });
   if (awning != null) flatAwning(g, (px0 + px1) / 2, 3.3, 0.12, px1 - px0 - 0.4, 1.2, makeToonMat(awning));
   if (ch) {
     // de afgeschuinde hoek: entree met bovenlicht, erboven een raam per laag
@@ -284,7 +305,11 @@ export function buildStreetShop({
   }
   // uithangbord aan de linkerkant (lokaal), bij een hoek aan de linkerkant aan de rechterkant: zo hangen ze in de rij
   // nooit twee naast elkaar
-  if (blade) bladeSign(g, corner && cs < 0 ? w / 2 - 0.6 : -w / 2 + 0.6, 5.2, 0.0, blade.text, blade.bg, blade.fg);
+  if (blade) {
+    // een rond embleem is hoger dan een bord: lager en tegen de rand van het pand, zodat het niet voor een raam hangt
+    const e = blade.logo ? 0.3 : 0.6;
+    bladeSign(g, corner && cs < 0 ? w / 2 - e : -w / 2 + e, blade.logo ? 4.85 : 5.2, 0.0, blade.text, blade.bg, blade.fg, blade.logo || null);
+  }
 
   g.userData.height = H + extra;
   g.userData.look = { h: +(H + extra).toFixed(1), wall: wallHex, top: isNew ? 'new' : top, mat: kind, floors, material: wk, corner: corner ? corner.type : null };

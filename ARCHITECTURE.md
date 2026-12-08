@@ -16,7 +16,7 @@ js/
                            (attractions.js), dorpsdetails
   seasons/                 herfst (pompoenen, bladhopen) en winter (sneeuw, ijs, kerst)
   vehicles/                voertuigen (vehicle-kit, cars, trucks), verkeer, parkeren, politie, achtervolging,
-                           race, oogst, vliegtuig
+                           race, oogst, bezorgen, politieachtervolging (pursuit), vliegtuig
   wildlife/                gedeelde sets (animal-kit, bird-kit), dieren, vogels, orka's, aanrijden van dieren
   physics/                 botsranden en sloop (demolition), aanrijden (impacts), stammenstapels
   player/                  spelstatus (state), rijden, vliegen, besturing, camera, gezocht-niveau, terugzetten
@@ -89,7 +89,9 @@ bij overstappen).
   in `getRawTerrainHeight`); onder een straat op dorpshoogte blijft het terrein ongemoeid, onder een hoger liggende weg
   (de valleiweg) gaat het in de strook mee omlaag en vervalt daar de berm. Waar het land of de weg achter de strook
   hoger ligt dan de stoep, bouwt `townRetainingWalls` (`downtown.js`) een keermuur op de rand van het blok: stenen
-  muur, crème deklijst en een grastalud tot het terrein of de weg, in stukken van 1 m. Een blok met `slope: true`
+  muur, crème deklijst en een grastalud tot het terrein of de weg, in stukken van 1 m. Ligt er binnen 9 m een weg,
+  dan ligt het gras van de muur tot de weg op de hoogte van de weg (geen grasvlakken op wisselende hoogte) en is het
+  berijdbaar (`walkways`, per stuk met dezelfde hoogte en breedte). Een blok met `slope: true`
   (`TOWN_BLOCKS`, nu Business zuidoost) krijgt geen muur maar alleen een grastalud: een schuin vlak van de rand van de
   stoep tot waar het land de stoephoogte haalt. Meten:
   `node audits/ground-sink.mjs` (bestrating en losse voorwerpen tegen het terrein; bij een haag telt de bovenkant
@@ -115,6 +117,12 @@ bij overstappen).
   Bézier-kromme met snelheid naar de scherpste plek, `MAX_YAW_RATE`); het verkeer kijkt vooruit (`tv.plan`) en
   remt af voor kruispunten, het eind van de weg en scherpe stukken. Nooit `dir` of de rijbaan in één beeld
   omdraaien.
+- **Minigames over het wegennet**: het wegennet als graaf staat op één plek (`world/road-graph.js`: knopen om de
+  ~3 m, `nearestNode`, `shortestFrom` (Dijkstra), `pathTo`), de lichtgroene pijlenstrook op de weg ook
+  (`vehicles/route-guide.js`, `createRouteGuide()`). Bezorgen (`delivery.js`) en de politieachtervolging
+  (`pursuit.js`) gebruiken ze allebei. De vluchtauto rijdt over een afgeronde lijn door de graaf met een
+  snelheidsprofiel (bochten, afremmen), plant vooruit zonder te keren en staat tijdelijk in `extraVehicles`
+  (`traffic.js`) zodat het verkeer ervoor stopt. Bewaakt door `tests/minigames.test.mjs`.
 - **Omlijning op hoeken.** De lijn is een opgeblazen kopie van de vorm (`buildInflatedOutlineGeo`). Hoekpunten
   op dezelfde plek schuiven samen langs het gemiddelde van hun vlakrichtingen, zo lang dat elk vlak de volle dikte
   opschuift (verstek); zo valt de lijn op blokhoeken en cilinderranden niet open. Scherpe punten (vlakken meer dan
@@ -214,6 +222,17 @@ het model. Zie CLAUDE.md, "Schaal" (ook de herstelronde voor bestaande gebouwen)
 bouw rijen en verharding vanuit die maten (geen losse getallen) en meld elk vak aan met `markBay` of `bayMarkers`.
 `tools/tests/parking.test.mjs` meet achter elk vak de vrije rijbaan (tot het volgende vak, een botsrand, een haag of
 het eind van de verharding) en eist 4,8 of 7,3 m (±0,35), niets ertussenin.
+
+**Bankjes**: één model, `createBenchAt(x, y, z, rotY, lift)` in `places/town-kit.js`. Op een vlakke vloer (stoep, plein,
+terras) geef je de hoogte van die vloer mee; op het gras `y = null`: het bankje staat dan op het hoogste punt onder de
+poten en de lagere poten worden langer (`lift` voor een pad dat het terrein een paar cm volgt). Langs een oever of
+helling kies je de plek met `flattestBenchSpot(kandidaten)` (vlakste plek; `null` als geen plek binnen
+`BENCH_MAX_SLOPE` (0,3 m) valt, dan geen bankje). `tools/audits/benches.mjs` meet alle bankjes (zweven, wegzakken, te
+steil, weg of water, in een gebouw/boom/lantaarn, tegen een los voorwerp, iets vast vlak voor de zitting, dubbel;
+gedeelde meting in `audits/bench-check.mjs`), `tools/tests/benches.test.mjs` eist nul problemen.
+Terrasmeubels (alles met *table* in het label) meet `tableFlags()` in dezelfde module: de onderkant staat op de
+hoogste vloer onder en rond de tafel (raycast op vaste meshes, losse objecten en geparkeerde auto's tellen niet).
+Staat een tafel op een verhoging (terras van planken), geef dan de hoogte mee (`lift`).
 
 **Een woonhuis** (`places/homes.js`): bouwfuncties per ontwerp (`createCabinA/C`, `createHouseA/C(palet, seed)`,
 `createFarmhouseA/C`) met gedeelde bouwstenen in hetzelfde bestand (dak als dikke V met lijst `gableRoof`, kopgevel

@@ -89,9 +89,10 @@ function buildLobsterShack() {
     return getTerrainHeight(p.x, p.z);
   };
   // los object dat je om kunt rijden; op het plein of (op de kaap) op het terrein
-  const loose = (obj, lx, lz, rotY, r, label, onTerrain = false) => {
+  // lift: op een verhoging (het terras van planken is 0,26 m hoog)
+  const loose = (obj, lx, lz, rotY, r, label, onTerrain = false, lift = 0) => {
     const p = toWorld(lx, lz);
-    const y = onTerrain ? groundAt(lx, lz) : surfaceY + 0.02;
+    const y = (onTerrain ? groundAt(lx, lz) : surfaceY + 0.02) + lift;
     obj.position.set(p.x, y, p.z);
     obj.rotation.y = lot.yaw + rotY;
     scene.add(obj);
@@ -345,8 +346,8 @@ function buildLobsterShack() {
     }
     return o;
   };
-  loose(picnic(true), 6.3, 1.2, 0.1, 1.0, 'Picnic table');
-  loose(picnic(true, redMat), 10.6, 1.4, -0.12, 1.0, 'Picnic table');
+  loose(picnic(true), 6.3, 1.2, 0.1, 1.0, 'Picnic table', false, 0.24); // op het terras
+  loose(picnic(true, redMat), 10.6, 1.4, -0.12, 1.0, 'Picnic table', false, 0.24);
 
   // ---- Los spul: kisten met ijs, krijtbord, kreeftenkooien en tonnen ----
   const crate = () => {

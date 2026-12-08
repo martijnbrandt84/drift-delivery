@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible } from '../physics/demolition.js';
-import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, PARK_AISLE, markBay } from './town.js';
+import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, PARK_AISLE, markBay, createBenchAt } from './town.js';
 import { box, texturedBlock, windowUnit } from './downtown-kit.js';
 import { createShrubFast } from '../world/props.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
@@ -369,23 +369,10 @@ function buildSchool() {
     scene.add(ball);
     registerDestructible(ball, p.x, by, p.z, 0.45, 'small', 2, 'Basketball');
   });
-  // Bankjes langs de zijlijn (los, omrijdbaar)
-  const benchMat = makeToonMat(0x8a5a36);
+  // Bankjes langs de zijlijn (het eilandmodel, los en omrijdbaar), met het gezicht naar het veld
   [ccz - 6.0, ccz + 6.0].forEach((bz) => {
-    const bench = new THREE.Group();
-    const seat = createOutlinedMesh(new THREE.BoxGeometry(0.45, 0.08, 2.2), benchMat, 0.015, false);
-    seat.position.y = 0.45;
-    bench.add(seat);
-    [-0.9, 0.9].forEach((oz) => {
-      const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 0.08), makeToonMat(0x3a3f45)), 0.016);
-      leg.position.set(0, 0.22, oz);
-      bench.add(leg);
-    });
     const p = toWorld(CX0 - 0.55, bz);
-    bench.position.set(p.x, surfaceY + 0.06, p.z);
-    bench.rotation.y = lot.yaw;
-    scene.add(bench);
-    registerDestructible(bench, p.x, surfaceY + 0.06, p.z, 0.8, 'small', 6, 'Bench');
+    createBenchAt(p.x, surfaceY + 0.06, p.z, lot.yaw + Math.PI / 2);
   });
 
   // ---- Natuurlijk bos achter en naast de school, tussen de school en de startbaan ----

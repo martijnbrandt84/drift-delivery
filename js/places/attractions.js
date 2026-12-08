@@ -831,13 +831,13 @@ function buildSawmill(lot) {
   shed.add(table);
   const log = createOutlinedMesh(new THREE.CylinderGeometry(0.55, 0.55, 7, 10), lightWoodMat, 0.035);
   log.rotation.z = Math.PI * 0.5;
-  log.position.set(-2, 1.6, 0);
+  log.position.set(SAW_LOG_X0, 1.6, 0);
   shed.add(log);
   sawLogs.push(log);
   markDynamic(log); // schuift naar de zaag (zie updateAttractions)
   const blade = createOutlinedMesh(new THREE.CylinderGeometry(1.3, 1.3, 0.08, 24), sawBladeMat, 0.03, false);
   blade.rotation.x = Math.PI * 0.5;
-  blade.position.set(3, 1.5, 0);
+  blade.position.set(-3, 1.5, 0); // links, bij de rollenbaan waar de planken de hal uit gaan
   shed.add(blade);
   sawBlades.push(blade);
   markDynamic(blade); // draait/beweegt (zie core/static.js)
@@ -988,6 +988,10 @@ function buildSawmill(lot) {
 }
 const sawBlades = [];
 const sawLogs = [];
+// stam op de zaagtafel (lokaal in de hal, zaag op x -3 bij de planken, opening voor de stammen rechts op x 8): het achtereind ligt bij het begin op de
+// stammenbrug, het voorste eind schuift tot ruim voorbij de zaag
+const SAW_LOG_X0 = 8.5;
+const SAW_LOG_RUN = 10.5;
 
 // ---------------------------------------------------------
 // HERFSTKERMIS
@@ -1423,8 +1427,9 @@ export function updateAttractions(elapsed, dt, isNight) {
   updateFairRides(elapsed);
   updateCinema(elapsed);
   sawBlades.forEach((b) => { b.rotation.y = elapsed * 14; });
-  // de stam schuift langzaam naar de zaag en begint dan opnieuw
-  sawLogs.forEach((l) => { l.position.x = -6.5 + ((elapsed * 0.7) % 6.2); });
+  // de stam komt van de stammenbrug (rechter kopgevel) binnen, schuift door de zaag naar links (de planken gaan links
+  // de hal uit) en begint dan opnieuw
+  sawLogs.forEach((l) => { l.position.x = SAW_LOG_X0 - ((elapsed * 0.7) % SAW_LOG_RUN); });
   fireFlames.forEach((f, i) => {
     const flicker = 0.85 + Math.sin(elapsed * 11 + i * 2.1) * 0.12 + Math.sin(elapsed * 23 + i) * 0.05;
     f.mesh.scale.set(1, flicker, 1);

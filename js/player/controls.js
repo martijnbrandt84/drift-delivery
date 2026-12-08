@@ -12,12 +12,13 @@ import { canExitPlane, enterPlane, exitPlane, flight, nearPlaneName, planeIsNear
 import { markUnitLost } from '../vehicles/police.js';
 import { cancelRace, race, startRace } from '../vehicles/race.js';
 import { startDelivery } from '../vehicles/delivery.js';
+import { startPursuit } from '../vehicles/pursuit.js';
 import { beamConeGeo, buildPickupTruckMesh, buildYellowTaxiMesh, parkedCars, policePool, setVehicleLights, trafficVehicles } from '../vehicles/vehicles.js';
 import { notifyHorn } from '../wildlife/wildlife-ai.js';
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
 import { resetToClosestRoad, teleportToTown } from './respawn.js';
 import { carState, game, keys } from './state.js';
-import { addCrimeHeat, clearWantedStars, renderPoliceButton, togglePolice } from './wanted.js';
+import { addCrimeHeat, clearWantedStars, renderPoliceButton, syncPoliceUnitsWithStars, togglePolice, updateWantedHUD } from './wanted.js';
 
 export function findHijackCandidate() {
   const px = game.playerVeh.root.position.x;
@@ -88,7 +89,13 @@ export function tryHijackNearbyVehicle() {
   } else if (target.source === 'parked') {
     parkedCars.splice(target.index, 1);
     game.playerVeh = target.veh;
-    if (game.playerVeh.isPoliceModel) {
+    if (game.playerVeh.isDutyCruiser) {
+      // de dienstwagen bij het bureau: jij bent de sheriff (geen gezocht-sterren), de achtervolging begint
+      game.onDuty = true;
+      game.wantedHeat = 0;
+      syncPoliceUnitsWithStars();
+      updateWantedHUD();
+    } else if (game.playerVeh.isPoliceModel) {
       game.playerVeh.playerSirenOn = true;
       addCrimeHeat(95, 'Sheriff Cruiser taken');
     } else {
@@ -106,6 +113,7 @@ export function tryHijackNearbyVehicle() {
   vehicleBadgeEl.textContent = game.playerVeh.name;
   if (game.playerVeh.isRaceCar) startRace(game.playerVeh, carState);
   if (game.playerVeh.isDeliveryScooter) startDelivery(game.playerVeh);
+  if (game.playerVeh.isDutyCruiser) startPursuit(game.playerVeh, game.playerVeh.root.position.x, game.playerVeh.root.position.z);
 }
 
 const honkRings = [];

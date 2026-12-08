@@ -11,7 +11,8 @@ import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, PARK_AISLE, markBa
 import { box, texturedBlock, windowUnit } from '../places/downtown-kit.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { tagMap } from '../core/map-tags.js';
-import { setVehicleLights } from './vehicles.js';
+import { buildPoliceCruiserMesh, parkedCars, setVehicleLights } from './vehicles.js';
+import { addMinigameMarker } from './minigame-markers.js';
 import { createPineFast, createDeciduousTreeFast, createShrubFast, plantNaturalGrove } from '../world/props.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { plantForestPatch, lotBoxDist, edgeWobble } from '../world/island-scenery.js';
@@ -422,6 +423,25 @@ function buildStation() {
   // geen wegwijzer aan de weg: SHERIFF'S OFFICE op de luifel zegt het al
 }
 buildStation();
+
+// ---------- Dienstwagen voor de achtervolging (pursuit.js): in het rechter bezoekersvak, neus naar de gevel ----------
+// Hiermee ben jij de sheriff: instappen kost geen gezocht-sterren en start de achtervolging van de bankrovers.
+export const dutySpot = (() => {
+  const p = rotLocal(11.4, -2.0 + PARK_BAY_D / 2);
+  return { x: p.x, z: p.z, yaw: lot.yaw + Math.PI };
+})();
+export const dutyCruiser = (() => {
+  const car = buildPoliceCruiserMesh();
+  car.name = 'Sheriff Cruiser';
+  car.isDutyCruiser = true;
+  car.playerSirenOn = false;
+  setAlignedTransform(car.root, dutySpot.x, getDriveHeightAndWaterState(dutySpot.x, dutySpot.z).height, dutySpot.z, dutySpot.yaw, 0);
+  scene.add(car.root);
+  parkedCars.push(car);
+  setVehicleLights(car, false);
+  addMinigameMarker(car, 3.3);
+  return car;
+})();
 
 // ---------- Patrouilleroutes ----------
 function makeRoute(curve, elevFn, bridgeFn, closed) {

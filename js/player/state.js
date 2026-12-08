@@ -5,6 +5,7 @@ export const game = {
   playerVeh: null, // het voertuig van de speler (wisselt bij overstappen)
   chaosScore: 0,
   wantedHeat: 0,
+  onDuty: false, // in de dienstwagen van het bureau (achtervolging): geen gezocht-sterren
   wantedStars: 0,
   // Politie staat standaard uit: overtredingen leveren dan alleen punten op, geen sterren en geen achtervolging.
   // Aanzetten met de knop in het menu of P (de keuze wordt onthouden).

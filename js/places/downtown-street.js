@@ -211,7 +211,7 @@ export function dressBlock(poly, ring, taken, { seed = 0, trees = true } = {}) {
         if (!free(x, z)) continue;
         let kind = ITEMS[item++ % ITEMS.length];
         if (!mail && sq > 6) { kind = 'mail'; mail = true; }
-        if (kind === 'bench') createBenchAt(x, PAVE_Y, z, yawIn);
+        if (kind === 'bench') createBenchAt(x, PAVE_Y, z, yawIn + Math.PI); // gezicht naar de straat (naar de gevel op 2 m oogde gek)
         else if (kind === 'planter') streetPlanter(x, z, item);
         else if (kind === 'bike') bikeRack(x, z, Math.atan2(-uz, ux), item % 2 === 0, item);
         else if (kind === 'news') newsBoxes(x, z, yawIn);

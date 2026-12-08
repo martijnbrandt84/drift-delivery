@@ -139,7 +139,7 @@ S.scene.children.forEach((o) => {
 const manyChamfers = [...chamfers.values()].filter((n) => n > 1).length;
 // 7c. straatelementen zijn omver te rijden (ronde 5): op de stoepen van de blokken geen kleine vaste botsrand
 //     (bomen, bankjes, plantenbakken, fietsenrekken, krantenbakken, brievenbus, lantaarns zijn los); alleen de
-//     afgesproken uitzonderingen staan vast (fixed), zoals het kiosk op het bomenplein
+//     afgesproken uitzonderingen staan vast (fixed)
 const D7 = await mod('demolition');
 const fixedOnWalk = D7.hardColliders.filter((c) => c.r < 1.2 && !c.fixed && ['shops', 'business', 'homes', 'mixed'].includes(TP.townBlockAt(c.x, c.z)?.kind)).length;
 const dressed = D7.destructibles.filter((d) => ['Town tree', 'News box', 'Bike rack', 'Bicycle', 'Collection box', 'Flower pot'].includes(d.label) && TP.townBlockAt(d.x, d.z)).length;

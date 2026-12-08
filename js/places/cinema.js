@@ -14,6 +14,7 @@ import { tagMap } from '../core/map-tags.js';
 import { fitText, fitSize, fitLines, signTexture } from '../core/sign-text.js';
 import { declareScale } from '../core/scale.js';
 import { PAVE_Y } from '../world/town-plan.js';
+import { plantForestPatch, lotBoxDist, lotLocal, edgeWobble } from '../world/island-scenery.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
 const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
@@ -453,6 +454,18 @@ export function buildCinema() {
   glow.position.set(glowPos.x, surfaceY + 4.5, glowPos.z);
   scene.add(glow);
   dinerNightLights.push(glow);
+
+  // ---- Bos rondom (binnen de bocht van de meerweg): de bioscoop staat aan de rand van het dorp in het bos, met een
+  // grillige bosrand tot vlak bij het parkeerterrein; aan de kant van Downtown blijft het open (het plein) ----
+  const c0 = toWorld(0, -12);
+  plantForestPatch({
+    cx: c0.x, cz: c0.z, r: 62, seed: 11, coverage: 0.95, coreGap: 2.8, edgeGap: 4.0, minCharacter: 0.8,
+    // vrij: lx > 10 (de zijgevel met de filmposters en het plein naar Downtown) en lz > 12 (de voorgevel en het bord
+    // blijven vanaf de weg te zien)
+    blocked: (x, z) => { const [lx, lz] = lotLocal(lot, x, z); return lx > 10 || lz > 12 || lotBoxDist(lot, x, z) < edgeWobble(x, z, 3, 2.5) || ruralLots.some((o) => o !== lot && o.flatBox && lotBoxDist(o, x, z) < edgeWobble(x, z, 6)); },
+    edgeDist: (x, z) => lotBoxDist(lot, x, z),
+    edgeWidth: 6
+  });
 }
 buildCinema();
 

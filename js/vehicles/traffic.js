@@ -18,6 +18,8 @@ import { PLANE_BODY_R, flight, planeObject, planeOnGroundLevel } from './flight.
 import { bumpVehicle, parkedCars, policePool, trafficVehicles, updateVehicleBump, updateVehicleMood } from './vehicles.js';
 
 export const vehicleRoots = [];
+// voertuigen die een minigame tijdelijk neerzet (de vluchtauto van de achtervolging): { root, radius }
+export const extraVehicles = [];
 export function collectVehicleRoots() {
   vehicleRoots.length = 0;
   trafficVehicles.forEach((tv) => vehicleRoots.push({ root: tv.veh.root, r: tv.veh.radius, tv }));
@@ -27,6 +29,7 @@ export function collectVehicleRoots() {
     if (!p.home) p.home = { x: p.root.position.x, z: p.root.position.z };
     if (Math.hypot(p.root.position.x - p.home.x, p.root.position.z - p.home.z) > 0.8) vehicleRoots.push({ root: p.root, r: p.radius });
   });
+  extraVehicles.forEach((v) => vehicleRoots.push({ root: v.root, r: v.radius }));
   vehicleRoots.push({ root: game.playerVeh.root, r: game.playerVeh.radius });
   // het vliegtuig op de grond (geparkeerd of taxiënd): verkeer en politie stoppen ervoor
   if (planeOnGroundLevel()) vehicleRoots.push({ root: planeObject, r: PLANE_BODY_R });

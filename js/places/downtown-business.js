@@ -9,11 +9,12 @@
 // Werkmaat (core/scale.js). Bouwen zoals downtown-kit.js: voorgevel naar +z, oorsprong midden onder de voorgevel.
 // =========================================================
 import * as THREE from 'three';
-import { makeToonMat, addFrameOutline } from '../core/scene-setup.js';
+import { makeToonMat, addFrameOutline, createOutlinedMesh } from '../core/scene-setup.js';
 import { tagMap } from '../core/map-tags.js';
 import { declareScale, floorHeights, BUILDING_KINDS, CLEARANCE } from '../core/scale.js';
 import { houseWindows, warmWindowMat } from './town-kit.js';
 import { getShopSignTexture } from './town-center.js';
+import { logoSignTexture } from '../core/logos.js';
 import { CREAM, box, cyl, texturedBlock, facadePlane, windowUnit, cornice, glassShopMat, backFacade } from './downtown-kit.js';
 import { STEEL, BRONZE, shopFront, flatAwning } from './downtown-shops.js';
 
@@ -88,9 +89,12 @@ export function buildHotelMain({ w = 10, d = 7, sides = [], signSide = 'r' }) {
     glass(g, 2.1, 2.7, x, 2.15, 0.18, glassShopMat);
   });
   // luifel (marquee) met de naam aan voor- en zijkanten
-  box(g, 3.6, 0.5, 2.0, steelMat, 0, 3.45, 1.0);
-  sign(g, 'PINEWOOD HOTEL', 0, 3.45, 2.01, 3.3, 0.36, '#2a2e32', '#ffd36b');
-  [-1, 1].forEach((s) => box(g, 0.04, 0.04, 2.0, steelMat, s * 1.6, 3.95, 0.5, 0.004));
+  // het takje van het logo (gekozen H56) vóór de naam in de letters van het logo (Bodoni Moda), goud op zwart
+  box(g, 3.8, 0.66, 2.0, steelMat, 0, 3.47, 1.0);
+  const marq = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.58), new THREE.MeshBasicMaterial({ map: logoSignTexture('hotel', { lines: ['PINEWOOD HOTEL'], worldW: 3.6, worldH: 0.58, bg: '#1c1a19', fg: '#e3c77a', weight: 600, markScale: 2.2 }), ...SIGN_OPTS }));
+  marq.position.set(0, 3.47, 2.015);
+  g.add(marq);
+  [-1, 1].forEach((s) => box(g, 0.04, 0.04, 2.0, steelMat, s * 1.6, 4.02, 0.5, 0.004));
   // verdiepingen: vier assen slanke ramen
   const n = 4;
   for (let f = 1; f < floors; f++) {
@@ -108,9 +112,14 @@ export function buildHotelMain({ w = 10, d = 7, sides = [], signSide = 'r' }) {
   const sy0 = ys[1] + 0.6;
   const sh = 6.2;
   [sy0 + 0.6, sy0 + sh - 0.6].forEach((y) => box(g, 0.08, 0.08, 0.7, steelMat, sx, y, 0.35, 0.006));
-  box(g, 0.24, sh, 1.1, makeToonMat(0x2a2a2a), sx, sy0 + sh / 2, 0.85);
+  box(g, 0.24, sh, 1.1, makeToonMat(0x1c1a19), sx, sy0 + sh / 2, 0.85);
   [1, -1].forEach((s) => {
-    sign(g, 'HOTEL', sx + s * 0.125, sy0 + sh / 2, 0.85, sh - 0.5, 0.8, '#2a2a2a', '#ffd36b', s * Math.PI / 2).rotation.z = s * Math.PI / 2;
+    // HOTEL in de letters van het logo (Bodoni Moda), goud op zwart, net als de luifel
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(sh - 0.5, 0.8), new THREE.MeshBasicMaterial({ map: logoSignTexture('hotel', { lines: ['HOTEL'], worldW: sh - 0.5, worldH: 0.8, bg: '#1c1a19', fg: '#e3c77a', weight: 600, noMark: true }), ...SIGN_OPTS }));
+    p.position.set(sx + s * 0.125, sy0 + sh / 2, 0.85);
+    p.rotation.y = s * Math.PI / 2;
+    p.rotation.z = s * Math.PI / 2;
+    g.add(p);
   });
   for (let k = 0; k < 9; k++) {
     const y = sy0 + 0.25 + ((sh - 0.5) * k) / 8;
@@ -249,31 +258,75 @@ export function buildLakesideBank({ w = 10, d = 10, sides = [], cafe = null }) {
     box(g, 0.5, H - 1.4, 0.22, pilasterMat, x, 0.5 + (H - 1.4) / 2, 0.1);
     box(g, 0.7, 0.3, 0.3, pilasterMat, x, H - 0.75, 0.13);
   }
-  // hoge bronzen ramen over beide lagen; het middelste reikt tot de grond (entree met dubbele deur)
+  // ramen zoals bij een echte bank: per vak een diepe stenen omlijsting (neggen, vensterbank, latei met sluitsteen)
+  // met daarin bronzen kozijnen: beneden een hoog raam met middenstijl en bovenlicht, op de verdiepingsvloer een
+  // bronzen borstwering, boven een raam met middenstijl. In het middelste vak de entree: een stenen portaal met een
+  // bronzen dubbele deur, bovenlicht en een granieten trede. (Eerst één glasplaat over twee lagen: oogde als een pui.)
+  const ww = Math.min(1.6, bay - 1.0);
+  const yUp0 = ground + 0.15;
+  const yUp1 = H - 2.05; // onder de naamband
+  const frameBox = (x, y0, y1, wdt, z = 0.1) => {
+    // bronzen kozijn rondom (zichtbare dikte) met het glas iets terug
+    box(g, wdt + 0.16, 0.1, 0.1, bronzeMat, x, y0, z, 0.006);
+    box(g, wdt + 0.16, 0.1, 0.1, bronzeMat, x, y1, z, 0.006);
+    [-1, 1].forEach((s) => box(g, 0.1, y1 - y0, 0.1, bronzeMat, x + s * (wdt / 2 + 0.03), (y0 + y1) / 2, z, 0.006));
+  };
   for (let k = 0; k < n; k++) {
     const x = -w / 2 + 0.5 + bay * (k + 0.5);
-    const y0 = k === 1 ? 0.0 : 0.9;
-    const y1 = ground + floor - 1.6;
-    const ww = Math.min(1.6, bay - 1.0);
-    box(g, ww + 0.2, y1 - y0 + 0.1, 0.08, bronzeMat, x, (y0 + y1) / 2, 0.03);
-    glass(g, ww, y1 - y0 - 0.1, x, (y0 + y1) / 2, 0.08, k === 1 ? doorGlassMat : warmWindowMat, k !== 1);
-    box(g, ww, 0.1, 0.06, bronzeMat, x, ground, 0.1, 0.006); // tussenregel op de vloer
-    if (k === 1) box(g, 0.05, DOOR_H, 0.05, bronzeMat, x, DOOR_H / 2, 0.11, 0.004);
+    const door = k === 1;
+    const y0 = door ? 0.0 : 0.9;
+    // stenen omlijsting rondom het hele vak (twee lagen), 0,18 m voor de gevel
+    const sy1 = yUp1 + 0.2;
+    [-1, 1].forEach((s) => box(g, 0.26, sy1 - (door ? 0 : y0 - 0.1), 0.2, pilasterMat, x + s * (ww / 2 + 0.2), (sy1 + (door ? 0 : y0 - 0.1)) / 2, 0.1, 0.008));
+    box(g, ww + 0.66, 0.34, 0.26, pilasterMat, x, sy1 + 0.17, 0.13, 0.01); // latei
+    box(g, 0.36, 0.36, 0.3, lightStoneMat, x, sy1 + 0.15, 0.15, 0.008); // sluitsteen
+    if (!door) box(g, ww + 0.8, 0.14, 0.34, pilasterMat, x, y0 - 0.12, 0.15, 0.008); // vensterbank
+    // begane grond
+    if (door) {
+      const dh = DOOR_H + 0.1;
+      glass(g, ww, dh, x, dh / 2, 0.06, doorGlassMat, false);
+      frameBox(x, 0.05, dh, ww);
+      box(g, 0.1, dh, 0.1, bronzeMat, x, dh / 2, 0.1, 0.005); // twee deuren
+      [-1, 1].forEach((s) => box(g, 0.05, 0.9, 0.06, bronzeMat, x + s * 0.22, 1.1, 0.17, 0.004)); // duwstangen
+      glass(g, ww, ground - dh - 0.35, x, (dh + ground - 0.35) / 2 + 0.05, 0.06, warmWindowMat, true); // bovenlicht
+      frameBox(x, dh, ground - 0.25, ww);
+      box(g, ww + 1.4, 0.14, 0.7, stoneMat, x, 0.07, 0.35, 0.008); // granieten trede
+    } else {
+      glass(g, ww, ground - 0.25 - y0, x, (y0 + ground - 0.25) / 2, 0.06);
+      frameBox(x, y0, ground - 0.25, ww);
+      box(g, 0.08, ground - 0.25 - y0, 0.08, bronzeMat, x, (y0 + ground - 0.25) / 2, 0.1, 0.005); // middenstijl
+      box(g, ww, 0.08, 0.08, bronzeMat, x, ground - 1.0, 0.1, 0.005); // bovenlicht
+    }
+    // bronzen borstwering op de verdiepingsvloer met een ingezet paneel
+    box(g, ww + 0.16, yUp0 - (ground - 0.25), 0.08, bronzeMat, x, (yUp0 + ground - 0.25) / 2, 0.08, 0.006);
+    box(g, ww - 0.4, 0.2, 0.04, pilasterMat, x, (yUp0 + ground - 0.25) / 2, 0.13, 0.004);
+    // verdieping
+    glass(g, ww, yUp1 - yUp0, x, (yUp0 + yUp1) / 2, 0.06);
+    frameBox(x, yUp0, yUp1, ww);
+    box(g, 0.08, yUp1 - yUp0, 0.08, bronzeMat, x, (yUp0 + yUp1) / 2, 0.1, 0.005);
   }
-  // naam in de steen
-  box(g, Math.min(w - 1.2, 6.6), 0.62, 0.08, copingMat, 0, H - 1.05, 0.25);
-  sign(g, 'LAKESIDE BANK', 0, H - 1.05, 0.3, Math.min(w - 1.6, 6.2), 0.48, '#3a3330', '#e8c27a');
+  // naam in de steen met het logo (gekozen B3b: zegel met den, zon en meer) ervoor, in de letters van het merk (Domine)
+  box(g, Math.min(w - 1.2, 6.6), 0.86, 0.08, copingMat, 0, H - 1.05, 0.25);
+  const nameW = Math.min(w - 1.6, 6.2);
+  const nameP = new THREE.Mesh(new THREE.PlaneGeometry(nameW, 0.8), new THREE.MeshBasicMaterial({ map: logoSignTexture('bank', { lines: ['LAKESIDE BANK'], worldW: nameW, worldH: 0.8, fg: '#e8c27a', weight: 700 }), transparent: true, ...SIGN_OPTS }));
+  nameP.position.set(0, H - 1.05, 0.3);
+  g.add(nameP);
   cornice(g, w, H + 0.45, 0.0, LIGHT_STONE, { depth: 0.55, h: 0.4, consoles: true });
   box(g, w, 0.9, d, lightStoneMat, 0, H + 0.45, -d / 2);
   box(g, w + 0.2, 0.15, 0.5, pilasterMat, 0, H + 0.97, -0.15);
   sides.forEach((sd) => {
     const hold = sideHold(g, sd, w, d);
     if (cafe && cafe.side === sd) {
-      // Starlight Cafe: glazen pui over de zijgevel, dubbele deur, groene luifel, naam op de gevel
+      // Starlight Cafe: glazen pui over de zijgevel, dubbele deur, groene luifel, logo op de gevel
       const pw = d - 1.0;
       shopFront(hold, -pw / 2, pw / 2, 0.0, { doorX: (sd === 'left' ? -1 : 1) * (pw / 2 - 1.2), label: null, frame: steelMat, band: false });
       flatAwning(hold, 0, 3.4, 0.1, pw - 0.4, 1.3, makeToonMat(0x1f5f5b));
-      sign(hold, cafe.name, 0, 3.95, 0.03, Math.min(pw - 0.8, 5.0), 0.46, '#e9dfcc', '#1f5f5b');
+      // het logo (gekozen S4) op de gevel tussen de luifel en de ramen: het groene veld met Starlight en de vallende
+      // ster, zonder CAFE eronder (dan werd het te klein); een vierkant vlak, het veld is ~2,3 x 1,2 m
+      const LS = 2.6;
+      const logo = new THREE.Mesh(new THREE.PlaneGeometry(LS, LS), new THREE.MeshBasicMaterial({ map: logoSignTexture('starlight', { worldW: LS, worldH: LS, part: 'mark' }), transparent: true, ...SIGN_OPTS }));
+      logo.position.set(0, 4.45, 0.03);
+      hold.add(logo);
       for (let k = 0; k < 2; k++) tallWindow(hold, -d / 4 + (d / 2) * k, ground + 0.9 + WIN_H / 2, 0.02, { frame: BRONZE, lintel: 0xd3c6ab });
     } else {
       for (let k = 0; k < 2; k++) {

@@ -366,10 +366,10 @@ function buildGardenCenter() {
       t.add(chair);
     });
     const p = toWorld(tx, tz);
-    t.position.set(p.x, surfaceY + 0.16, p.z);
+    t.position.set(p.x, surfaceY, p.z); // op de tegels (stond 0,16 m te hoog)
     t.rotation.y = lot.yaw;
     scene.add(t);
-    registerDestructible(t, p.x, surfaceY + 0.16, p.z, 0.9, 'small', 8, 'Patio table');
+    registerDestructible(t, p.x, surfaceY, p.z, 0.9, 'small', 8, 'Patio table');
   });
   [18.6, 22.2, 25.8, 29.4].forEach((x) => placePlanter(toWorld, lot.yaw, surfaceY + 0.16, x, -2.7, 3.3));
   placePlanter(toWorld, lot.yaw, surfaceY + 0.16, 31.3, -5.0, 4.0, Math.PI / 2);
@@ -936,9 +936,9 @@ function buildGardenCenter() {
     createSmashableStreetLampAt(p.x, getTerrainHeight(p.x, p.z), p.z);
   });
   // Bankjes bij de ingang
-  [[-15.0, -5.0], [10.5, -5.0]].forEach(([lx, lz]) => {
+  [[-11.85, -6.9], [11.85, -6.9]].forEach(([lx, lz]) => {
     const p = toWorld(lx, lz);
-    createBenchAt(p.x, surfaceY + 0.16, p.z, lot.yaw);
+    createBenchAt(p.x, surfaceY, p.z, lot.yaw); // op de stoep, met de rug naar de gevel en het gezicht naar het plein
   });
 
   // Kwekerij links van de parkeerplaats: rijen jonge boompjes in kweekpotten op grind, een paar grote bomen

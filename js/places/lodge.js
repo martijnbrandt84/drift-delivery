@@ -247,20 +247,7 @@ function buildLodge() {
     [-8.6, -12.4].forEach((z) => addWindow(lodge, sd * 15.52, 4.55, z, 1.0, 1.2, sd > 0 ? 'x+' : 'x-'));
     addWindow(lodge, sd * 15.52, 1.75, -10.5, 1.2, 1.1, sd > 0 ? 'x+' : 'x-');
     [8.2, 12.8].forEach((x) => addWindow(lodge, sd * x, 4.55, -14.52, 1.0, 1.2, -1));
-    // bank op het terras voor de vleugel (los, omrijdbaar)
-    const bench = new THREE.Group();
-    const seatGeo = new THREE.CylinderGeometry(0.24, 0.26, 2.2, 8);
-    seatGeo.rotateZ(Math.PI / 2);
-    const seat = createOutlinedMesh(seatGeo, logMat, 0.02, false);
-    seat.position.y = 0.42;
-    bench.add(seat);
-    const backGeo = new THREE.CylinderGeometry(0.16, 0.16, 2.2, 8);
-    backGeo.rotateZ(Math.PI / 2);
-    const back = createOutlinedMesh(backGeo, logMat, 0.016, false);
-    back.position.set(0, 0.85, -0.25);
-    bench.add(back);
-    [-0.85, 0.85].forEach((bx) => box(bench, 0.14, 0.7, 0.5, logDarkMat, bx, 0.35, -0.1));
-    loose(bench, sd * 10.5, 0.14, -5.4, 0, 0.9, 'Bench', 6);
+    // geen bank voor de vleugel: daar liggen nu de parkeervakken (de bank stond met de neus tegen de auto's)
   });
 
   // Middenstuk met de A-gevel

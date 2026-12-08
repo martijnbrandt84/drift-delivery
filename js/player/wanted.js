@@ -31,7 +31,8 @@ export function syncPoliceUnitsWithStars() {
 }
 
 export function addCrimeHeat(amount, reasonText) {
-  if (!game.policeOn) {
+  // politie uit, of je rijdt zelf als sheriff in de dienstwagen (achtervolging): alleen punten
+  if (!game.policeOn || game.onDuty) {
     game.chaosScore += amount * 4;
     updateWantedHUD();
     if (amount >= 15) showToast(`${reasonText} (+${amount * 4} PTS)`);

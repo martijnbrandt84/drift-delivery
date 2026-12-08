@@ -109,6 +109,12 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   tafels, prullenbakken, lantaarns, kraampjes-spullen, hooibalen, pompoenen, borden, ballonnen, bloembakken) rijd je
   omver (`registerDestructible`, gewicht in `OBJECT_MASS`). Vast (botsrand in `hardColliders`) zijn alleen gebouwen,
   attracties, muren, grote palen en bomen.
+- **Bankjes staan op een logische plek**: recht en op de grond (op een helling worden de poten langer, hooguit
+  30 cm; steiler: een vlakkere plek in de buurt, of geen bankje), met het gezicht naar iets om naar te kijken (water,
+  veld, plein) en niets vlak voor de zitting; nooit tegen of in iets anders, nooit met de neus naar parkeervakken.
+  Eén model (`createBenchAt`), ook bij de school. Bewaakt door de bankjestest.
+- **Terrasmeubels staan op de vloer**: stoelen hebben poten tot op de grond, tafels staan op het terras (niet
+  zwevend, niet erin weggezakt). Bewaakt door de bankjestest (`tableFlags`).
 - **Bij elk nieuw ontwerp** (gebouw, plek, attractie, voorwerp) vóór het klaar is nalopen: alles omlijnd volgens de
   huisregel, kleine losse dingen omver te rijden, maten volgens de maatstaf (Schaal), Engelse teksten.
 - **Lantaarns op het eiland** (ronde 5, gekozen A; eenvoudig en sfeervol, de sfeer komt van het warme licht): één
@@ -268,7 +274,8 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   windveren, een ventilatiekap op de nok, kopgevels van planken met latten en palen met schoren aan de open voorkant.
   Het werk is zichtbaar: een stammenbrug met kettingen voert van de stammen naar de opening in de rechter kopgevel,
   de stam schuift over de zaagtafel naar de draaiende zaag, links komen de planken over een rollenbaan naar buiten,
-  een afzuigbuis op een paal loopt door het dak naar de zaagselberg. Het grind heeft een natuurlijke rand en
+  een afzuigbuis op een paal loopt door het dak naar de zaagselberg. De stam schuift van de stammenbrug (rechts) over
+  de hele tafel naar de zaag aan de linkerkant, bij de rollenbaan waar de planken de hal uit gaan. Het grind heeft een natuurlijke rand en
   wielsporen; het kantoortje een veranda met afdakje, lantaarn en bankje en een kachelpijp die rookt.
 - **Pinewood Cinema** (`places/cinema.js`, kwaliteitsslag B-A met B-B): de rode art-deco doos blijft. Alle kanten
   af: pilasters met gouden kop rondom, gouden randen op de getrapte kroon met een gouden zonnewaaier, op de zijgevels
@@ -284,10 +291,9 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   ronde 6; `cinemaGreen` en `businessPlaza` in `downtown.js`; vervangt het gazon P2 en eerder het uitgaansplein met
   masten): een terrazzo plein met **bomen in grasvakken** (2,4 m, lage stenen rand) op **één raster van 4 m** in lijn
   met Main Street, twee rijen aan weerskanten van de as van Main Street; het raster loopt door op het **pleintje naast
-  het hotel**, zodat de twee pleintjes als één plein lezen. Bankjes tussen de bomen, het kiosk (kaartjes en popcorn,
-  in de stijl van het kassahokje) op de as van Main Street bij Cedar Street, een gewone lantaarn (het eilandmodel)
+  het hotel**, zodat de twee pleintjes als één plein lezen. Bankjes tussen de bomen (geen kiosk op het plein: afgewezen), een gewone lantaarn (het eilandmodel)
   aan het eind van de as bij de bioscoop, een strook gras onder de filmposters op de zijgevel en het terras van
-  Starlight Cafe (bistrotafels met groene parasols) voor de bank. Alles los behalve het kiosk. **De stoep heeft
+  Starlight Cafe (bistrotafels met groene parasols) voor de bank. Alles los. **De stoep heeft
   overal dezelfde breedte (3 m stoeptegels)**, ook rond het hotelblok en langs Cedar Street; het plein begint pas
   daarachter. Afgewezen: één gazon met een pad erdoor of eromheen (smalle paadjes en stroken). Op het zijplein geen
   eigen bomen, bakken of ster: de bomen staan alleen in het raster, zodat het één rustig geheel is. Geen straatmeubels langs de rand naar de bioscoop (geen straat); de smalle kant blijft rustig
@@ -359,7 +365,16 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   achtbaan tussen de dennen, Bungee), Pinewood Cinema (de zaal van bovenaf: doek en drie rijen, Urbanist), Pinewood
   Outfitters (donker vlak met berg, Patua One), Pinewood Market (mand met fruit, liggend, Fredoka), Pinewood Farm
   (rode schuur met naam in een balk, Arvo), Sunny Acres (zon boven de wei, Chewy), The Potting Shed (donker vlak met
-  bloempot, Pangolin). De bedrijven in Downtown (Starlight Cafe, de bank, Northwoods) krijgen later een logo.
+  bloempot, Pangolin), Starlight Cafe (S4: script in een groen veld met een vallende ster, Yellowtail; op de gevel
+  boven de luifel alleen het veld, zonder CAFE), Lakeside Bank (B3b: zegel met den, zon en meer in een ronde schijf,
+  Domine; met de naam in goud in de donkere steenband boven de ingang), Northwoods (N11: noordster boven de boomgrens
+  in een rond embleem, Staatliches; het embleem als rond uithangbord, beeldmerk en naam op de naamband), Pinewood
+  Hotel (H56, hoger segment, na elf rondes: Pinewood in Bodoni Moda met een gouden dennentakje liggend en gecentreerd
+  erboven, HOTEL in Tenor Sans tussen gouden lijntjes; alles op één as, een takje opzij oogde scheef; in het spel de
+  takje vóór de naam in Bodoni-goud op zwart op de luifel, HOTEL in dezelfde letters op het verticale bord; geen rond
+  bord of los takje erboven (oogde gek, viel weg tegen
+  de baksteen). Bij een logo aan de gevel telt zichtbaarheid: een massieve vorm die van ver leest, fijne lijnen
+  alleen als detail van dichtbij.
   **Waar de nieuwe logo's hangen**: tuincentrum op de gevel (logo met naam) en op het bord aan de weg (het hele
   logo), The Potting Shed op de pui van het café, Lobster Shack in de punt van de gevel, Pinewood Fair op de poort,
   Pinewood Market en Pinewood Outfitters op hun gevel en op de zuil (net als PINEWOOD MALL op de luifel), Sunny
@@ -399,7 +414,9 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   gestreepte gele middenlijn); het voelt als één wegennet. **De stoep is overal even breed** (3 m).
 - **Stoepen lopen overal door**: elk blok loopt van stoeprand tot stoeprand met stoep rondom; geen gras- of
   asfaltstrook tussen blok en straat. **Nergens gras door de stoep**: ligt het land of de valleiweg achter een blok
-  hoger, dan staat er een keermuur (veldsteen met crème deklijst, grastalud erboven) op de rand van de stoep. Is er
+  hoger, dan staat er een keermuur (veldsteen met crème deklijst, grastalud erboven) op de rand van de stoep; ligt de weg vlak achter de muur
+  (zoals de valleiweg achter de rijtjeshuizen aan Elm Street), dan ligt het gras gelijk met de weg (een getrapt
+  grastalud is afgewezen). Is er
   achter de panden ruimte genoeg, dan liever geen muur: het blok houdt 3 m achter de panden op (een stoep) en het
   land loopt als grastalud op (achter de bank en CEDAR & PINE; de keermuur stond daar te ver). Geen parkeerstroken langs de straten; kantoren en het hotel parkeren ondergronds (inrit met garagedeur in de gevel), geen parkeerterreinen.
 - **Panden (herziening december 2026, gekozen indeling A: klassieke Main Street)**: alle panden volgens de
@@ -428,7 +445,9 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   `downtown-business.js`): PINEWOOD HOTEL aan Main Street als hoofdpand van 4 lagen (10 m, luifel met de naam,
   verticaal HOTEL-bord met lampjes) met erachter aan de meerweg een vleugel van 3 lagen met de inrit van de
   ondergrondse garage (roldeur, P-bord), zodat het als twee panden oogt; aan Cedar Street LAKESIDE BANK (lichte steen,
-  pilasters, hoge bronzen ramen, 2 hoge lagen ~9 m) met **Starlight Cafe** op de begane grond aan het plantsoen
+  pilasters, 2 hoge lagen ~9 m; per vak een diepe stenen omlijsting met sluitsteen en bronzen kozijnen: beneden een
+  hoog raam met middenstijl en bovenlicht, een bronzen borstwering op de verdiepingsvloer, boven een raam; in het
+  midden een stenen portaal met bronzen dubbele deur en trede; één glasplaat over twee lagen oogde niet als bank) met **Starlight Cafe** op de begane grond aan het plantsoen
   (glazen pui, groene luifel, naam op de gevel), daarnaast het nieuwe kantoor CEDAR & PINE (natuursteen, donkere
   baksteen, brons; de derde laag teruggelegd met dakterras en pergola) en op de hoek een winkel. Hoeken 2 lagen
   (winkelpanden). Het blok naast de bioscoop houdt 3 m stoep achter de panden; daarachter een grastalud naar de valleiweg (geen keermuur).
@@ -452,7 +471,7 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   **Namen**: bedrijfsnamen direct op het gebouw (een band boven de pui of letters in de steen), niet op een los wit
   bord.
 - **Straten aangekleed** (`downtown-street.js`): langs elke straatkant op de stoeprandlijn tussen de lantaarns een
-  boom in een rooster en op de kwarten om en om een bankje (gezicht naar de winkels), plantenbak, fietsenrek (soms
+  boom in een rooster en op de kwarten om en om een bankje (gezicht naar de straat; naar de gevel op 2 m oogde gek), plantenbak, fietsenrek (soms
   met fiets) of krantenbakken; per blok één blauwe brievenbus. Alles los omver te rijden; de looproute langs de
   gevels blijft vrij.
 - **Hotelgarage**: open roldeur met de helling omlaag, asfalt over de stoep en de berm tot de meerweg (trechter
@@ -550,13 +569,20 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   achteruitsnelheid van hooguit 40% van zijn topsnelheid.
 - Lading past in de laadbak (een ladder mag achter uitsteken).
 - **Minigames** zijn herkenbaar aan een zwevende lichtgroene 3D-pijl boven het voertuig waarin je overstapt, die rustig op en neer
-  beweegt ("hier staat iets", niet draaien; `vehicles/minigame-markers.js`): de raceauto bij het motel, de tractor op Pinewood Farm en de bezorgscooter bij
-  Pine Burger. **Race** (Pinewood Loop): raceauto in een vak bij het North Beach Motel, start en finish op de kustweg
+  beweegt ("hier staat iets", niet draaien; `vehicles/minigame-markers.js`): de raceauto bij het motel, de tractor op Pinewood Farm, de bezorgscooter bij
+  Pine Burger en de dienstwagen bij het Sheriff's Office. **Race** (Pinewood Loop): raceauto in een vak bij het North Beach Motel, start en finish op de kustweg
   bij het motel, 40 m vóór de inrit en ruim van een kruising (~90 m). **Bezorgen** (`vehicles/delivery.js`, scooter met een bezorger erop in `vehicles/scooter.js`: eenvoudig speelgoedpoppetje, alles rond en vloeiend, rond hoofd met cartoonogen zoals de dieren en een pet; de bezorger ben jij: hij zit er alleen op als je zelf op de scooter rijdt): drie adressen op de stoep,
   verspreid over Downtown (minstens 55 m uit elkaar); de tijd is de kortste route over het wegennet (beste
   volgorde) op normaal tempo (afremmen voor bochten, even stoppen per adres) plus 10% marge. De route naar het
   volgende adres ligt als lichtgroene pijlenstrook op de weg (opnieuw berekend als je ervan af rijdt); elk adres
   heeft een gouden lichtzuil met nummer en een cirkel waarin je stopt. Bewaakt door `tools/tests/minigames.test.mjs`.
+  **Politieachtervolging** (`vehicles/pursuit.js`, Bank Robbery): de dienstwagen (Sheriff Cruiser, groene pijl) staat
+  in het rechter bezoekersvak van het Sheriff's Office. Instappen kost geen gezocht-sterren (jij bent de sheriff; zolang
+  je erin rijdt geven botsingen alleen punten). Bij Lakeside Bank staat een vluchtauto; groene pijlen op de weg wijzen
+  erheen. Op 70 m zien de rovers je en vluchten ze over het wegennet (rechts rijden, afremmen voor bochten, niet
+  keren). Ram de vluchtauto tot de schadebalk vol is (een klap vanaf 4 m/s naderingssnelheid telt) of zet hem klem
+  (2 s stil met de dienstwagen ertegen): BUSTED en $700 plus tijdbonus. Kwijt (verder dan 240 m, 5 s) of de tijd
+  (2:30) op: mislukt. Opnieuw: stilstaan op het vak bij het bureau. Een rood lichtbaken boven de vluchtauto.
 - **Mobiel (aanraakscherm)**: één vaste indeling zonder overlap (zie `styles.css`, blok MOBIEL): linksboven de
   Settings-knop en de minikaart (tik = grote kaart), midden boven meldingen, rechtsboven sterren en snelheid,
   linksonder claxon en sturen, rechtsonder (vliegen) drift, rem en gas. Alle instellingen staan in het

@@ -341,22 +341,59 @@ export function createSmashableStreetLampAt(x, y, z) {
   registerDestructible(g, x, y, z, 0.65, 'small', 28, 'Street lamp');
 }
 
-export function createBenchAt(x, y, z, rotY = 0) {
+// Parkbankje (1,65 m, zitting 0,46 m). Op een vlakke vloer (stoep, plein, terras) geef je de hoogte van die vloer
+// mee; op het gras (y = null) zoekt het bankje zelf de grond: het staat op het hoogste punt onder de poten en de
+// poten die lager staan worden langer, zodat het nergens zweeft of wegzakt (ook op een helling); lift: een
+// bestrating die het terrein volgt (een pad of pleintje een paar cm boven het gras). Gemeten door
+// tools/audits/benches.mjs, bewaakt door tools/tests/benches.test.mjs.
+const BENCH_LEG_X = 0.7;
+const BENCH_LEG_D = 0.23;
+// hoogteverschil van het gras onder de poten van een bankje (zoveel langer wordt de langste poot)
+export function benchSlope(x, z, rotY) {
+  const c = Math.cos(rotY);
+  const s = Math.sin(rotY);
+  const hs = [];
+  for (const lx of [-BENCH_LEG_X, BENCH_LEG_X]) for (const lz of [-BENCH_LEG_D, BENCH_LEG_D]) hs.push(getTerrainHeight(x + lx * c + lz * s, z - lx * s + lz * c));
+  return Math.max(...hs) - Math.min(...hs);
+}
+// Kies uit kandidaten [x, z, rotY] de vlakste plek voor een bankje op het gras (een bankje op een steile oever oogt
+// gek: lange poten, scheef ervoor). Kandidaten in volgorde van voorkeur; een plek die bijna even vlak is als de
+// vlakste (binnen 5 cm) en eerder in de lijst staat wint. Is nergens een plek vlak genoeg (BENCH_MAX_SLOPE), dan
+// null: dan komt er geen bankje.
+export const BENCH_MAX_SLOPE = 0.3;
+export function flattestBenchSpot(cands) {
+  const scored = cands.map((p) => [p, benchSlope(p[0], p[1], p[2])]);
+  const best = Math.min(...scored.map((s) => s[1]));
+  if (best > BENCH_MAX_SLOPE) return null;
+  return scored.find((s) => s[1] <= best + 0.05)[0];
+}
+export function createBenchAt(x, y, z, rotY = 0, lift = 0) {
   const g = new THREE.Group();
+  const c = Math.cos(rotY);
+  const s = Math.sin(rotY);
+  // grond onder de voor- en achterkant van elke poot (lokaal x langs de zitting, z naar voren)
+  const legDrop = [0, 0];
+  if (y === null || y === undefined) {
+    const under = [BENCH_LEG_X, -BENCH_LEG_X].map((lx) => [-BENCH_LEG_D, BENCH_LEG_D].map((lz) => getTerrainHeight(x + lx * c + lz * s, z - lx * s + lz * c) + lift));
+    y = Math.max(...under.flat());
+    under.forEach((hs, i) => (legDrop[i] = y - Math.min(...hs)));
+  }
   const seat = createOutlinedMesh(new THREE.BoxGeometry(1.65, 0.1, 0.5), benchWoodMat, 0.02, false);
   seat.position.y = 0.46;
   g.add(seat);
   const back = createOutlinedMesh(new THREE.BoxGeometry(1.65, 0.5, 0.08), benchWoodMat, 0.02, false);
   back.position.set(0, 0.74, -0.21);
   g.add(back);
-  [-0.7, 0.7].forEach((lx) => {
-    const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.46), streetPostMat), 0.016);
-    leg.position.set(lx, 0.23, 0);
+  [BENCH_LEG_X, -BENCH_LEG_X].forEach((lx, i) => {
+    const h = 0.46 + legDrop[i];
+    const leg = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.46), streetPostMat), 0.016);
+    leg.position.set(lx, 0.46 - h / 2, 0);
     g.add(leg);
   });
 
   g.position.set(x, y, z);
   g.rotation.y = rotY;
+  g.userData.legDrop = legDrop; // voor de bankjes-audit: hoeveel elke poot (lokaal x +0,7 en -0,7) langer is
   scene.add(g);
   registerDestructible(g, x, y, z, 0.9, 'small', 10, 'Bench');
 }
