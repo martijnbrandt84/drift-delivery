@@ -489,6 +489,13 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   schoorstenen op de scheidsmuren (puntgevel en mansarde alleen een schoorsteen); PINEWOOD BOOKS een dakterras met
   plantenbakken en een parasol. Voorin 1,5 m vrij; elk pand een eigen indeling (vast getal per pand). Niet op The
   Knitting Mill (de watertoren blijft het herkenningspunt) en niet op het stadhuis.
+  **Ook buiten Downtown** staat op elk plat dak wat er hoort, naar functie: supermarkt een rij grote airco-units en
+  een koelinstallatie; de mall airco naast de lichtstraat (die blijft vrij); de diner een afzuigkap; het Sheriff's Office
+  airco op de kantoorvleugel, schotel en antennes (radio), ontluchting op de cellen, een afzuiger op de sally port; de
+  school een schoorsteen van de stookkelder en airco, de gymzaal grote afzuigkappen; Pine Burger alleen op de keuken
+  (afzuigkap, luchttoevoer; het stalen dak blijft leeg); Pine Coffee een kleine airco; het motel ontluchting per paar
+  kamers en schotels, de wasserij een drogerafvoer en boilerpijp; de bioscoop een afzuigkap tussen de airco-kasten.
+  Schuine daken, glas (kas) en het terras van het vliegveld blijven leeg.
 - **Geen dode achterkanten**: een pand waarvan je de achterkant ziet (geen buurpand erachter) krijgt ramen per
   verdieping, een achterdeur met lampje en vuilnisbakken (`backFacade`); rug aan rug blijft dicht.
 - **Lantaarns** (het eilandmodel, zie Stijl): op elke hoek van elk blok en

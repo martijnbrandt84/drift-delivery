@@ -10,6 +10,7 @@ import { getClosestNetworkRoad } from '../world/roads.js';
 import { getTerrainHeight, getTerrainCoverHeight, getLocalSlope } from '../world/terrain.js';
 import { houseWindows, warmWindowMat, createLogCabin, PARK_BAY_W, PARK_BAY_D, PARK_AISLE, markBay, nightLampHalos, lampHaloMat, streetLampGlow, chimneySmokes, createBenchAt } from './town.js';
 import { buildWoodenCoaster, updateCoasters } from './coaster.js';
+import { dressRoof, roofSeed } from './roof-kit.js';
 import { updateCinema } from './cinema.js';
 import { createCarousel, createFerrisWheel, createBigTop, createFoodStand, updateFairRides } from './fair-rides.js';
 import { createRoadSign } from '../world/scenery.js';
@@ -379,6 +380,10 @@ function buildMotel(lot) {
   const B = M.BACK, Wg = M.WING, L = M.LAUNDRY, CO = M.COLONNADE;
   block(B.x0, B.z0, B.x1, B.z1, '+z');
   block(Wg.x0, Wg.z0, Wg.x1, Wg.z1, '+x', B.z1 + M.WALK, 0.03); // galerij vanaf de hoek met de achterste galerij
+  // op de daken: ontluchting van de badkamers (achterin) en een paar schotels
+  const roofY = 0.3 + M.ROOM_H + 0.15 + 0.15;
+  dressRoof(building, { x0: B.x0 + 0.3, x1: B.x1 - 0.3, z0: B.z1, z1: B.z0 + 0.3, y: roofY, kind: 'motel', frontGap: 0.5, seed: roofSeed('motel') });
+  dressRoof(building, { x0: Wg.x0 + 0.3, x1: Wg.x1 - 0.3, z0: Wg.z1 - 0.3, z1: B.z1 + 0.3, y: roofY + 0.03, kind: 'motel', frontGap: 0.5, seed: roofSeed('motel', 'wing') });
   // achterste rij: u langs +x vanaf x0, galerij naar +z
   roomFacade(B.x1 - B.x0, B.rooms, 0, (u, v) => ({ lx: B.x0 + u, lz: B.z1 + v }), 0, 0);
   // vleugel: u loopt van de voorkant (z1) naar achteren; lokaal +z wordt +x; de eerste 2,2 m (de hoek met de
@@ -398,6 +403,7 @@ function buildMotel(lot) {
     const roof = createOutlinedMesh(new THREE.BoxGeometry(LW + 0.5, 0.3, LD + 0.5), roofMat, 0.04);
     roof.position.set(LX + 0.25, top + 0.02, LZ);
     building.add(roof);
+    dressRoof(building, { x0: L.x0 + 0.3, x1: L.x1 - 0.3, z0: L.z1 - 0.2, z1: L.z0 + 0.3, y: top + 0.17, kind: 'laundry', frontGap: 0.8, seed: roofSeed('laundry') });
     const fascia = createOutlinedMesh(new THREE.BoxGeometry(LW + 0.5, 0.45, 0.14), trimMat, 0.03, false);
     fascia.position.set(LX + 0.25, top - 0.01, L.z1 + 0.32);
     building.add(fascia);

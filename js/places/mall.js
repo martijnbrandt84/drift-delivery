@@ -1,6 +1,7 @@
 import { getShopSignTexture } from './town-center.js';
 import { PARK_AISLE, PARK_AISLE_ONE, PARK_BAY_D, PARK_BAY_W, bayMarkers, blockLawnMat, createBenchAt, createHedgeRun, createParkTree, createSmashableStreetLampAt, createTrashBinAt, houseWindows, sidewalkMat, stoneMat, storeAsphaltMat, storeLineMat, streetPostMat, trimWhiteMat, warmWindowMat, wheelStopMat } from './town-kit.js';
 import { box, texturedBlock } from './downtown-kit.js';
+import { dressRoof, roofSeed } from './roof-kit.js';
 import { placePlanter } from './diner.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { fitText, signCanvas, signTexture } from '../core/sign-text.js';
@@ -181,6 +182,7 @@ export function createMarket__build(w = 19, d = 26) {
     bronzeWindow(g, x, 1.1, 2.6, 1.8, 0);
     bronzeWindow(g, x, 5.2, 2.6, 1.6, 0);
   });
+  dressRoof(g, { x0: -w / 2 + 0.5, x1: w / 2 - 0.5, z0: -0.5, z1: -d + 0.5, y: 7.6 + 0.65, kind: 'market', seed: roofSeed('market') });
   return g;
 }
 
@@ -220,6 +222,8 @@ export function createMallCenter__build(w = 22, d = 24) {
     bronzeWindow(g, x, 1.2, 2.2, 1.8, 0);
     bronzeWindow(g, x, 4.9, 2.2, 1.6, 0);
   });
+  // naast de lichtstraat (die blijft vrij) aan elke kant twee airco-units
+  [-1, 1].forEach((sd) => dressRoof(g, { x0: sd < 0 ? -w / 2 + 0.4 : w / 2 - 1.9, x1: sd < 0 ? -w / 2 + 1.9 : w / 2 - 0.4, z0: -0.5, z1: -d + 0.5, y: 7.0 + 0.65, kind: 'mallside', seed: roofSeed('mall', sd) }));
   return g;
 }
 
@@ -239,6 +243,7 @@ export function createShopRow__build(w = 14, d = 14) {
     box(g, tw + 0.02, 0.6, d + 0.02, mallStoneMat, cx, 0.3, -d / 2);
     box(g, tw + 0.3, 0.45, 0.5, trimWhiteMat, cx, t.h - 0.22, 0.05);
     box(g, tw - 0.4, 0.06, d - 0.4, mallRoofMat, cx, t.h + 0.03, -d / 2, 0.01);
+    dressRoof(g, { x0: x0 + 0.4, x1: x0 + tw - 0.4, z0: -0.5, z1: -d + 0.5, y: t.h + 0.06, kind: 'shop', kitchen: t.name === 'DINER', seed: roofSeed(t.name) });
     bronzeFront(g, x0 + 0.6, x0 + tw - 0.6, 3.0, 0);
     facadeLetters(g, t.name, '#' + t.body.toString(16).padStart(6, '0'), t.fg, tw - 2.0, 0.6, cx, 4.55, 0.02);
     [x0 + 0.35, x0 + tw - 0.35].forEach((x) => {

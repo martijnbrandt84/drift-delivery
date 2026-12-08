@@ -266,7 +266,9 @@ dakvoorwerpen in het vrije dakvlak van een pand (lokale coördinaten, gevel naar
 1,5 m vrij aan de voorkant; `kind` is old, wood, new, hotel, bank, home, mansard, gable of terrace. `roofSeed(...)` maakt
 uit de kenmerken van een pand een vast getal, zodat een dak bij elke run gelijk is. Aangeroepen aan het eind van
 `buildStreetShop`, `buildRowHouse`, `buildElmCourt`, `buildHotelMain`/`Wing`, `buildCedarPine`, `buildLakesideBank` en
-`buildMillLofts`. Een nieuw pandtype in Downtown roept hem ook aan.
+`buildMillLofts`; buiten Downtown door de mall, het Sheriff's Office, de school, Pine Burger, Pine Coffee, het
+motel en de bioscoop (soorten per functie, zie de kop van roof-kit.js; `frontGap` voor de vrije voorrand). Een nieuw
+gebouw met een plat dak roept hem ook aan.
 
 **Het wandelpad in Lake Park** (`places/lake-trail.js`): de lijn langs de oever wordt bij het laden per graad bepaald
 langs een straal vanuit het midden van het meer (0, 0): de laatste waterlijn vóór de meerweg plus `OFF`, nooit dichter

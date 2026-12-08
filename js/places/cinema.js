@@ -2,6 +2,7 @@ import { dinerNightLights, placePlanter } from './diner.js';
 import { rotateLocal } from './mall.js';
 import { PARK_AISLE_ONE, PARK_BAY_D, PARK_BAY_W, addRoofStringLights, houseWindows, markBay, sidewalkMat, storeAsphaltMat, storeLineMat, warmWindowMat, wheelStopMat, createParkTree, createBenchAt, createTrashBinAt, nightLampHalos, lampHaloMat, terrazzoMat, terrazzoSpeckles, TERRAZZO_PPM } from './town-kit.js';
 import { box, cyl, ironMat } from './downtown-kit.js';
+import { exhaustFan } from './roof-kit.js';
 import { createStreetLantern } from './downtown-kit.js';
 
 // Pinewood Cinema: art-deco filmtheater.
@@ -207,6 +208,7 @@ export function createCinemaBuilding__build() {
   g.add(back);
   wallLamp(g, 3.4, 3.35, -zf - 0.02, Math.PI);
   mergedBoxes(g, unitMat, [[1.6, 0.9, 1.0, 3.4, h + 0.65, -zf + 2.2], [1.6, 0.9, 1.0, -3.4, h + 0.65, -zf + 2.2]], 0.025);
+  exhaustFan(g, 0, h + 0.2, -zf + 2.2, true); // afzuiging van de zaal tussen de airco-kasten
 
   // Glazen deuren onder de luifel
   [-2.4, 0, 2.4].forEach((dx) => {

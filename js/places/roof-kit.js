@@ -11,6 +11,17 @@
 //   mansard alleen een schoorsteen (en soms een schotel) op het platte bovenstuk
 //   gable   puntgevel: een schoorsteen die achter uit de nok steekt
 //   terrace dakterras (vlonder, plantenbakken, parasol) voorin, airco achterin (PINEWOOD BOOKS)
+// Buiten Downtown (zelfde functie, eigen soorten per functie):
+//   market  supermarkt: rij grote airco-units over het midden, koelinstallatie achterin, afzuigkappen, dakluik
+//   mallside strook naast de lichtstraat van de mall: kleine airco-units en een pijpje
+//   shop    winkeltje: kleine airco, pijpjes; kitchen: true ook een ronde afzuigkap van de keuken (diner, bakkerij)
+//   office  kantoorvleugel: grote airco-units met kanaal, dakluik;   radio  schotel en sprietantennes (sheriff)
+//   cells   cellenvleugel: airco, ontluchting, dakluik;               garage afzuigventilator (sally port)
+//   school  oude school: schoorsteen van de stookkelder, airco, pijpjes, dakluik;   gym  grote afzuigkappen, airco
+//   kitchen keuken van een fastfoodzaak: grote afzuigkap met kanaal, luchttoevoerkast, airco (Pine Burger)
+//   kiosk   kleine airco en een pijpje (Pine Coffee)
+//   motel   ontluchting van de badkamers per paar kamers, een paar schotels;   laundry  drogerafvoer en boilerpijp
+// frontGap (standaard 1,5 m) houdt de voorkant vrij; een rand die tegen een ander pand ligt kan 0,3 krijgen.
 // Elk pand een eigen indeling door het vaste getal seed (roofSeed); voorin blijft 1,5 m vrij (achter de borstwering
 // valt het van de stoep weg, de volgcamera ziet het wel). Alles omlijnd naar maat (box/cyl uit downtown-kit).
 // =========================================================
@@ -126,17 +137,46 @@ function parasol(g, x, y, z) {
   cyl(g, 0.05, 1.3, 0.45, 10, parasolMat, x, y + 2.25, z);
 }
 
+// ronde afzuigkap ("paddenstoel") op een opstand: keuken, gymzaal, garage
+export function exhaustFan(g, x, y, z, big = false) {
+  const k = big ? 1.4 : 1;
+  box(g, 0.9 * k, 0.3, 0.9 * k, aircoMat, x, y + 0.15, z);
+  cyl(g, 0.22 * k, 0.22 * k, 0.3, 10, pipeMat, x, y + 0.45, z);
+  cyl(g, 0.18 * k, 0.55 * k, 0.32 * k, 12, aircoMat, x, y + 0.6 + 0.16 * k, z);
+  return [1.1 * k, 1.1 * k];
+}
+// koelinstallatie van een supermarkt: een lang laag blok met ventilatoren erop
+function condenser(g, x, y, z, L) {
+  box(g, L, 1.0, 1.7, aircoMat, x, y + 0.5, z);
+  const n = Math.max(2, Math.floor(L / 1.6));
+  for (let k = 0; k < n; k++) cyl(g, 0.55, 0.55, 0.06, 12, fanMat, x - L / 2 + (L * (k + 0.5)) / n, y + 1.03, z);
+  return [L, 1.7];
+}
+// luchttoevoerkast van een keuken: kast met een schuine kap ervoor
+function makeUpAir(g, x, y, z) {
+  box(g, 1.6, 1.1, 1.2, aircoMat, x, y + 0.55, z);
+  const hood = box(g, 0.5, 0.7, 1.1, ductMat, x + 1.0, y + 0.75, z);
+  hood.rotation.z = -0.35;
+  return [2.4, 1.3];
+}
+// hoge pijp met kap (boiler, droger)
+function flue(g, x, y, z) {
+  cyl(g, 0.14, 0.14, 1.4, 8, pipeMat, x, y + 0.7, z);
+  cyl(g, 0.26, 0.26, 0.12, 8, pipeMat, x, y + 1.46, z);
+  return [0.5, 0.5];
+}
+
 // ---------- plaatsen zonder overlap ----------
-export function dressRoof(g, { x0, x1, z0, z1, y, kind, seed = 1, wallHex = 0x9a4a33 }) {
+export function dressRoof(g, { x0, x1, z0, z1, y, kind, seed = 1, wallHex = 0x9a4a33, frontGap = 1.5, kitchen = false }) {
   const R = rng(seed);
   const taken = [];
-  const free = (cx, cz, w, d) => cx - w / 2 >= x0 && cx + w / 2 <= x1 && cz + d / 2 <= z0 - 1.5 && cz - d / 2 >= z1
+  const free = (cx, cz, w, d) => cx - w / 2 >= x0 && cx + w / 2 <= x1 && cz + d / 2 <= z0 - frontGap && cz - d / 2 >= z1
     && taken.every((t) => Math.abs(cx - t[0]) > (w + t[2]) / 2 + 0.35 || Math.abs(cz - t[1]) > (d + t[3]) / 2 + 0.35);
   // probeer een plek; achterin vaker dan voorin (back = 0..1 hoe ver naar achteren de zoekstrook begint)
   const place = (w, d, build, back = 0.35) => {
     for (let k = 0; k < 24; k++) {
       const cx = x0 + w / 2 + R() * Math.max(0, x1 - x0 - w);
-      const zb = z0 - 1.5 - (z0 - 1.5 - z1) * back;
+      const zb = z0 - frontGap - (z0 - frontGap - z1) * back;
       const cz = z1 + d / 2 + R() * Math.max(0, zb - z1 - d);
       if (free(cx, cz, w, d)) {
         build(cx, cz);
@@ -149,6 +189,112 @@ export function dressRoof(g, { x0, x1, z0, z1, y, kind, seed = 1, wallHex = 0x9a
   const W = x1 - x0;
   const chimHex = wallHex;
 
+  // vaste plek (als hij vrij is)
+  const put = (cx, cz, w, d, build) => {
+    if (!free(cx, cz, w, d)) return false;
+    build(cx, cz);
+    taken.push([cx, cz, w, d]);
+    return true;
+  };
+  const xm = (x0 + x1) / 2;
+  const zm = (z0 - frontGap + z1) / 2;
+  if (kind === 'market') {
+    // rij grote airco-units over het midden, koelinstallatie langs de achterrand
+    const n = Math.max(2, Math.min(5, Math.floor((W - 2) / 3.4)));
+    for (let k = 0; k < n; k++) put(x0 + (W * (k + 0.5)) / n, zm + 1.2, 2.0, 1.5, (cx, cz) => airco(g, cx, y, cz, true));
+    const L = Math.min(8, W * 0.45);
+    put(xm + (R() - 0.5) * (W - L - 2) * 0.6, z1 + 1.3, L, 1.7, (cx, cz) => condenser(g, cx, y, cz, L));
+    for (let k = 0; k < 2; k++) place(1.1, 1.1, (cx, cz) => exhaustFan(g, cx, y, cz));
+    place(1.1, 1.1, (cx, cz) => hatch(g, cx, y, cz));
+    for (let k = 0; k < 2; k++) place(0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+    return;
+  }
+  if (kind === 'mallside') {
+    const D = z0 - frontGap - z1;
+    [0.3, 0.7].forEach((t) => put(xm, z1 + D * t, 1.0, 1.3, (cx, cz) => { const m = new THREE.Group(); airco(m, 0, 0, 0, false); m.rotation.y = Math.PI / 2; m.position.set(cx, y, cz); g.add(m); }));
+    place(0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+    return;
+  }
+  if (kind === 'shop') {
+    place(1.3, 1.0, (cx, cz) => airco(g, cx, y, cz, false));
+    if (kitchen) {
+      put(xm + (R() - 0.5) * (W - 1.4) * 0.5, z1 + 0.9, 1.1, 1.1, (cx, cz) => exhaustFan(g, cx, y, cz));
+      place(0.5, 0.5, (cx, cz) => flue(g, cx, y, cz));
+    }
+    for (let k = 0; k < 2; k++) place(0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+    return;
+  }
+  if (kind === 'office') {
+    for (let k = 0; k < (W > 7 ? 3 : 2); k++) place(2.0, 1.5, (cx, cz) => airco(g, cx, y, cz, true));
+    place(Math.min(3, W * 0.4), 0.5, (cx, cz) => duct(g, cx, y, cz, Math.min(3, W * 0.4), true));
+    place(1.1, 1.1, (cx, cz) => hatch(g, cx, y, cz));
+    place(0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+    return;
+  }
+  if (kind === 'radio') {
+    place(0.9, 0.9, (cx, cz) => dish(g, cx, y, cz));
+    for (let k = 0; k < 2; k++) place(0.8, 0.4, (cx, cz) => antenna(g, cx, y, cz));
+    place(1.3, 1.0, (cx, cz) => airco(g, cx, y, cz, false));
+    return;
+  }
+  if (kind === 'cells') {
+    place(2.0, 1.5, (cx, cz) => airco(g, cx, y, cz, true));
+    for (let k = 0; k < 3; k++) place(0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+    place(1.1, 1.1, (cx, cz) => hatch(g, cx, y, cz));
+    return;
+  }
+  if (kind === 'garage') {
+    put(xm, zm, 1.1, 1.1, (cx, cz) => exhaustFan(g, cx, y, cz));
+    place(0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+    return;
+  }
+  if (kind === 'school') {
+    // de schoorsteen van de oude stookkelder midden achterin, airco-units verspreid
+    put(xm + 2.5, z1 + 0.6, 0.9, 0.75, (cx, cz) => chimney(g, cx, y, cz, chimHex, 2.4));
+    for (let k = 0; k < 3; k++) place(1.3, 1.0, (cx, cz) => airco(g, cx, y, cz, false));
+    for (let k = 0; k < 3; k++) place(0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+    place(1.1, 1.1, (cx, cz) => hatch(g, cx, y, cz));
+    return;
+  }
+  if (kind === 'gym') {
+    const D = z0 - frontGap - z1;
+    [0.3, 0.7].forEach((t) => put(xm, z1 + D * t, 1.6, 1.6, (cx, cz) => exhaustFan(g, cx, y, cz, true)));
+    place(2.0, 1.5, (cx, cz) => airco(g, cx, y, cz, true));
+    return;
+  }
+  if (kind === 'kitchen') {
+    // grote afzuigkap boven de grill met een kanaal ernaartoe, luchttoevoer en airco
+    put(x0 + 1.0, z1 + 1.0, 1.6, 1.6, (cx, cz) => exhaustFan(g, cx, y, cz, true));
+    put(x0 + 1.0, z1 + 2.9, 0.5, 1.4, (cx, cz) => duct(g, cx, y, cz, 1.4, false));
+    put(x1 - 1.3, z1 + 1.0, 2.4, 1.3, (cx, cz) => makeUpAir(g, cx - 0.4, y, cz));
+    place(1.3, 1.0, (cx, cz) => airco(g, cx, y, cz, false));
+    place(0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+    return;
+  }
+  if (kind === 'kiosk') {
+    put(xm + (R() - 0.5) * 1.5, z1 + 1.0, 1.3, 1.0, (cx, cz) => airco(g, cx, y, cz, false));
+    place(0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+    return;
+  }
+  if (kind === 'motel') {
+    // ontluchting van de badkamers (achterin, per ~2 kamers) en een paar schotels
+    const alongX = W >= z0 - z1;
+    const L = alongX ? W : z0 - z1;
+    const n = Math.max(2, Math.round(L / 6.5));
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      if (alongX) put(x0 + W * t, z1 + 1.0, 0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+      else put(x0 + 1.0, z1 + (z0 - z1) * t, 0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+    }
+    for (let k = 0; k < 2; k++) place(0.9, 0.9, (cx, cz) => dish(g, cx, y, cz));
+    return;
+  }
+  if (kind === 'laundry') {
+    put(xm - 1.2, z1 + 1.2, 0.5, 0.5, (cx, cz) => flue(g, cx, y, cz));
+    for (let k = 0; k < 3; k++) put(xm + 0.6 + k * 0.8, z1 + 1.0, 0.4, 0.4, (cx, cz) => vent(g, cx, y, cz));
+    place(1.3, 1.0, (cx, cz) => airco(g, cx, y, cz, false));
+    return;
+  }
   if (kind === 'gable') {
     // puntgevel: de schoorsteen steekt achter uit de nok (y = nokhoogte, de voet loopt het dak in)
     if (R() < 0.8) chimney(g, (x0 + x1) / 2, y, z1 + 1.0, chimHex, 0.9, 1.0);

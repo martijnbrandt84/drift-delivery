@@ -12,6 +12,7 @@ import { createDeciduousTreeFast, createShrubFast } from '../world/props.js';
 import { tagMap } from '../core/map-tags.js';
 import { fitText, signCanvas, signTexture } from '../core/sign-text.js';
 import { logoSignTexture } from '../core/logos.js';
+import { dressRoof, roofSeed } from './roof-kit.js';
 import { declareScale } from '../core/scale.js';
 // Tekst op borden: altijd net vóór het bord tekenen (geen flikkeren/wegvallen op afstand)
 // Borden: echte sRGB-kleuren en geen filmische tonemapping, zodat rood rood blijft en tekst scherp is
@@ -607,6 +608,8 @@ export function createBurgerRestaurant__build() {
     rail.position.set((DX0 + KX0) / 2, DH + 0.54, zfr - 0.3);
     g.add(rail);
   }
+  // op de keuken: afzuigkap van de grill, luchttoevoer en airco (het stalen dak van eetzaal en terras blijft leeg)
+  dressRoof(g, { x0: KX0 + 0.3, x1: KX1 - 0.3, z0: zf - 0.3, z1: -zf + 0.3, y: KH + 0.3, kind: 'kitchen', seed: roofSeed('pine burger') });
   return g;
 }
 
@@ -693,6 +696,8 @@ export function createCoffeeKiosk__build({ facade = 'burnt' } = {}) {
     nightLampHalos.push(pool);
   });
   g.userData.roofPosts = [[x1 - 0.35, z0 + 0.3], [x1 - 0.35, z1 - 0.3]];
+  // kleine airco en een pijpje boven de kiosk (het overstek blijft leeg)
+  dressRoof(g, { x0: -xr + 0.3, x1: xr - 0.3, z0: zf - 0.3, z1: -zf + 0.3, y: h + 1.31, kind: 'kiosk', seed: roofSeed('pine coffee', facade) });
   return g;
 }
 

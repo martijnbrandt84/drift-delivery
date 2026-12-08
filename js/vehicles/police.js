@@ -9,6 +9,7 @@ import { hardColliders, markLastPlanted, registerDestructible } from '../physics
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
 import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, PARK_AISLE, markBay, createSmashableStreetLampAt } from '../places/town.js';
 import { box, texturedBlock, windowUnit } from '../places/downtown-kit.js';
+import { dressRoof, roofSeed } from '../places/roof-kit.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { tagMap } from '../core/map-tags.js';
 import { buildPoliceCruiserMesh, parkedCars, setVehicleLights } from './vehicles.js';
@@ -199,6 +200,11 @@ function buildStation() {
       station.add(top);
     });
   }
+  // daken: kantoorvleugel links en rechts van het paviljoen (rechts de radio), cellenvleugel, sally port
+  dressRoof(station, { x0: OX - OW / 2 + 0.4, x1: PX - PW / 2 - 0.4, z0: OZ + OD / 2 - 0.2, z1: OZ - OD / 2 + 0.4, y: Y0 + 7.94, kind: 'office', seed: roofSeed('sheriff') });
+  dressRoof(station, { x0: PX + PW / 2 + 0.4, x1: OX + OW / 2 - 0.4, z0: OZ + OD / 2 - 0.2, z1: OZ - OD / 2 + 0.4, y: Y0 + 7.94, kind: 'radio', seed: roofSeed('sheriff', 'radio') });
+  dressRoof(station, { x0: CX - CW / 2 + 0.4, x1: CX + CW / 2 - 0.4, z0: CZ + CD / 2 - 0.2, z1: CZ - CD / 2 + 0.4, y: Y0 + CH + 0.44, kind: 'cells', seed: roofSeed('cells') });
+  dressRoof(station, { x0: SX - SW / 2 + 0.4, x1: SX + SW / 2 - 0.4, z0: SZ + SD / 2 - 0.2, z1: SZ - SD / 2 + 0.4, y: Y0 + SH + 0.44, kind: 'garage', seed: roofSeed('sally') });
   const sz = SZ + SD / 2;
   box(station, 4.6, 3.85, 0.12, makeToonMat(0x6d655d), SX, Y0 + 1.9, sz + 0.02, 0.015);
   box(station, 4.2, 3.6, 0.1, makeToonMat(0xa7adb3), SX, Y0 + 1.8, sz + 0.08, 0.015);

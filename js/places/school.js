@@ -4,6 +4,7 @@ import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible } from '../physics/demolition.js';
 import { houseWindows, warmWindowMat, PARK_BAY_W, PARK_BAY_D, PARK_AISLE, markBay, createBenchAt } from './town.js';
 import { box, texturedBlock, windowUnit } from './downtown-kit.js';
+import { dressRoof, roofSeed } from './roof-kit.js';
 import { createShrubFast } from '../world/props.js';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { tagMap } from '../core/map-tags.js';
@@ -94,6 +95,7 @@ function buildSchool() {
   texturedBlock(school, 'brick', BRICK, BW + 0.4, 0.7, BD + 0.4, 0, Y0 + 8.0, BZ, ['front', 'left', 'right', 'back']); // borstwering
   box(school, BW + 0.8, 0.25, BD + 0.8, limeMat, 0, Y0 + 8.7 + 0.125, BZ);
   box(school, BW - 0.2, 0.2, BD - 0.2, roofMat, 0, Y0 + 8.3, BZ, 0.01);               // plat dak binnen de borstwering
+  dressRoof(school, { x0: -BW / 2 + 0.6, x1: BW / 2 - 0.6, z0: front - 0.4, z1: BZ - BD / 2 + 0.5, y: Y0 + 8.4, kind: 'school', seed: roofSeed('school') });
   // ramen: per vleugel vier, op beide lagen (2,0 x 1,9 m) met stenen dorpels
   const winOpts = { frame: 0xf7ead9, sill: false, cross: true };
   const sillGeos = [];
@@ -167,6 +169,7 @@ function buildSchool() {
   const GZ0 = -31, GZ1 = -15, GW = 16;
   texturedBlock(school, 'brick', BRICK, GW, 8.0, GZ1 - GZ0, 0, 0, (GZ0 + GZ1) / 2, ['left', 'right', 'back']);
   box(school, GW + 0.5, 0.4, GZ1 - GZ0 + 0.5, limeMat, 0, 8.2, (GZ0 + GZ1) / 2);
+  dressRoof(school, { x0: -GW / 2 + 0.5, x1: GW / 2 - 0.5, z0: GZ1 - 0.4, z1: GZ0 + 0.5, y: 8.4, kind: 'gym', frontGap: 0.3, seed: roofSeed('gym') });
   const gymWins = new THREE.Group();
   school.add(gymWins);
   [-1, 1].forEach((sd) => {
