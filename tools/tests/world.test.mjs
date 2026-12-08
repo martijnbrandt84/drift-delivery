@@ -52,4 +52,14 @@ check(fake === 0, `onder bruggen over water geldt de echte bodem (${bridgeWater}
 // geen geparkeerde auto's op de rijbaan
 const onRoad = V.parkedCars.filter((p) => R.getClosestNetworkRoad(p.root.position.x, p.root.position.z).marginDist < 0.6);
 check(onRoad.length === 0, `geen geparkeerde auto's op de rijbaan${onRoad.length ? ': ' + onRoad.map((p) => p.name).join(', ') : ''}`);
+// brandkranen bij de grotere publieke plekken: elke plek heeft er een, in de berm (niet op het asfalt of de inrit)
+{
+  const SH = await mod('site-hydrants');
+  const WL = await mod('water-lots');
+  const RD = await mod('roads');
+  const sites = SH.HYDRANT_SITES.filter((t) => WL.ruralLots.some((l) => l.type === t && !l.noDriveway));
+  const missing = sites.filter((t) => !SH.siteHydrants.some((p) => p.type === t));
+  const onRoad = SH.siteHydrants.filter((p) => RD.getClosestNetworkRoad(p.x, p.z).marginDist < 1.2);
+  check(missing.length === 0 && onRoad.length === 0, `${SH.siteHydrants.length} brandkranen bij ${sites.length} publieke plekken, allemaal in de berm${missing.length ? ' (ontbreekt: ' + missing.join(', ') + ')' : ''}`);
+}
 done();

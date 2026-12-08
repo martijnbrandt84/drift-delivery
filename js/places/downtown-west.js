@@ -15,6 +15,7 @@ import { houseWindows, warmWindowMat } from './town-kit.js';
 import { getShopSignTexture } from './town-center.js';
 import { shopFront } from './downtown-shops.js';
 import { CREAM, box, cyl, texturedBlock, door, cornice, archWindow, roofGreyMat, copperMat, ironMat, backFacade } from './downtown-kit.js';
+import { dressRoof, roofSeed } from './roof-kit.js';
 
 const SIGN_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 const darkStoneMat = makeToonMat(0x8d8379);
@@ -96,6 +97,7 @@ export function buildMillLofts({ w = 18, d = 7, sides = [] }) {
       box(g, 2.6, 0.14, 1.1, steelMat, ex, 3.15, 0.55, 0.01);
       sign(g, 'MILL LOFTS', cx, H - 0.55, 0.03, Math.min(p.w - 1.2, 6.5), 0.7, '#5a2a1a', '#f7ead9');
     }
+    dressRoof(g, { x0: cx - p.w / 2 + 0.4, x1: cx + p.w / 2 - 0.4, z0: -0.5, z1: -d + 0.4, y: H + 0.45, kind: 'old', seed: roofSeed('lofts', w, d, i), wallHex: brick });
     x0 += p.w;
   });
   // zijgevels van de uiteinden: loftramen

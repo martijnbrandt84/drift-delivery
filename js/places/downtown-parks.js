@@ -4,7 +4,7 @@
 //   in het midden en bankjes.
 // - Lake Park (aan het meer, tegenover het plein): op de as het zebrapad, een pad naar de pier met roeiboten;
 //   de kerstboom op een rond pleintje naast de as; de muziekkapel (koperen koepel, ontwerp B) aan de westkant,
-//   de ijskiosk van Piney's (ontwerp A) aan de oostkant; langs de oever het wandelpad rond het meer (lake-trail.js,
+//   de ijskiosk van Piney's (ontwerp A) aan de oostkant; langs de oever het wandelpad van het park (lake-trail.js,
 //   O1) met lantaarns, bankjes naar het water en bomen, gespiegeld rond de as. Geen plankier met leuning meer.
 // - Elm Green (tussen Elm Street en de valleiweg): een laan met twee rijen bomen en een wandelpad, bankjes,
 //   twee bloemperken met een lantaarn als poort bij Lake Avenue, en een bronzen eland op het breedste stuk.
@@ -415,7 +415,7 @@ function buildLakePark() {
   // eerdere spullen in het park weghalen (bomen, rotsen); de kerstboom en de rest staan hieronder
   for (let x = -44; x <= 44; x += 6) for (let z = 44; z <= zr; z += 6) clearSpot(x, z, 4.5);
   const zs0 = shoreZ(0);
-  // --- het wandelpad rond het meer (lake-trail.js) loopt hier langs de oever; lantaarns aan de landkant (elke ~14 m),
+  // --- het wandelpad (lake-trail.js, alleen in het park) loopt hier langs de oever; lantaarns aan de landkant (elke ~14 m),
   //     alleen in het park ---
   const parkTrail = LAKE_TRAIL.filter(([x, z]) => x > -46 && x < 46 && z > 40).sort((a, b) => a[0] - b[0]);
   const outward = (x, z) => { const l = Math.hypot(x, z); return [x / l, z / l]; };

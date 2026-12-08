@@ -17,6 +17,7 @@ import { getShopSignTexture } from './town-center.js';
 import { logoSignTexture } from '../core/logos.js';
 import { CREAM, box, cyl, texturedBlock, facadePlane, windowUnit, cornice, glassShopMat, backFacade } from './downtown-kit.js';
 import { STEEL, BRONZE, shopFront, flatAwning } from './downtown-shops.js';
+import { dressRoof, roofSeed } from './roof-kit.js';
 
 const SIGN_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 const W = BUILDING_KINDS.work;
@@ -129,6 +130,7 @@ export function buildHotelMain({ w = 10, d = 7, sides = [], signSide = 'r' }) {
       g.add(b);
     });
   }
+  dressRoof(g, { x0: -w / 2 + 0.4, x1: w / 2 - 0.4, z0: -0.6, z1: -d + 0.4, y: H + 0.5, kind: 'hotel', seed: roofSeed('hotel', w, d), wallHex: BRICK });
   g.userData.height = H + 0.5;
   g.userData.look = { h: +H.toFixed(1), wall: BRICK, top: 'cornice', floors };
   g.userData.addBack = () => backFacade(g, { w, d, rows: [1.6, ...ys.slice(1).map((y) => y + W.sill + WIN_H / 2)] });
@@ -171,6 +173,7 @@ export function buildHotelWing({ w = 5.5, d = 7, sides = [] }) {
   });
   cornice(g, w, H + 0.35, 0.0, CREAM, { depth: 0.45, h: 0.35, consoles: true });
   box(g, w, 0.35, d, makeToonMat(BRICK), 0, H + 0.175, -d / 2);
+  dressRoof(g, { x0: -w / 2 + 0.4, x1: w / 2 - 0.4, z0: -0.5, z1: -d + 0.4, y: H + 0.35, kind: 'old', seed: roofSeed('hotelwing', w, d), wallHex: BRICK });
   g.userData.height = H + 0.35;
   g.userData.look = { h: +H.toFixed(1), wall: BRICK, top: 'cornice', floors };
   g.userData.addBack = () => backFacade(g, { w, d, rows: [1.6, ...ys.slice(1).map((y) => y + W.sill + WIN_H / 2)] });
@@ -230,6 +233,7 @@ export function buildCedarPine({ w = 9, d = 9, sides = [] }) {
     box(g, 0.9, 0.5, 0.9, potMat, x, ty + 0.25, -2.4, 0.008);
     cyl(g, 0.45, 0.4, 0.6, 7, leafMat, x, ty + 0.8, -2.4, 0.01);
   });
+  dressRoof(g, { x0: -w / 2 + 0.5, x1: w / 2 - 0.5, z0: -SB + 1.0, z1: -d + 0.2, y: ty + th + 0.245, kind: 'new', seed: roofSeed('cedarpine', w, d), wallHex: DARK_BRICK });
   g.userData.height = H + 0.3;
   g.userData.look = { h: +H2.toFixed(1), wall: DARK_BRICK, top: 'new', floors };
   g.userData.addBack = () => backFacade(g, { w, d, rows: [1.6, yc] });
@@ -335,6 +339,7 @@ export function buildLakesideBank({ w = 10, d = 10, sides = [], cafe = null }) {
       }
     }
   });
+  dressRoof(g, { x0: -w / 2 + 0.5, x1: w / 2 - 0.5, z0: -0.7, z1: -d + 0.5, y: H + 0.9, kind: 'bank', seed: roofSeed('bank', w, d), wallHex: LIGHT_STONE });
   g.userData.height = H + 1.05;
   g.userData.look = { h: +H.toFixed(1), wall: LIGHT_STONE, top: 'cornice', floors: 2, material: 'stone' };
   g.userData.addBack = () => backFacade(g, { w, d, rows: [1.8, ground + 0.9 + WIN_H / 2] });

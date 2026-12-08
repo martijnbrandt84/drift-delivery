@@ -81,10 +81,11 @@ export function createRoadSign(x, z, baseY, yaw, lines, kind) {
   pendingRoadSigns.push({ x, z, yaw, lines, kind });
 }
 
-export function placeRoadSigns() {
+// Vrij-controle voor iets dat los in het landschap wordt neergezet (wegwijzers, brandkranen): een index van alles wat
+// boven de grond uitsteekt (geen terrein, water of wegdek; wild bos telt niet, dat wordt eromheen weggehaald).
+// hits(x, y, z): staat dit punt in iets? onRoadOrDriveway(x, z, gap, pad): ligt het op of te dicht bij een weg of oprit?
+export function buildObstacleIndex() {
   scene.updateMatrixWorld(true);
-  // obstakels: alles wat boven de grond uitsteekt en niet te groot is (geen terrein, water of wegdek);
-  // wild bos telt niet mee, dat wordt rond de borden toch weggehaald
   const wild = new Set(destructibles.filter((d) => (d.kind === 'tree' || d.kind === 'shrub') && !d.planted && d.mesh).map((d) => d.mesh));
   const obstacles = [];
   const visit = (o, skip) => {
@@ -103,34 +104,47 @@ export function placeRoadSigns() {
   };
   visit(scene, false);
   const tmp = new THREE.Vector3();
+  return {
+    near(x, z, reach) { return obstacles.filter((ob) => Math.hypot(ob.c.x - x, ob.c.z - z) < ob.r + reach); },
+    hits(x, y, z, list = obstacles) {
+      for (const ob of list) {
+        tmp.set(x, y, z).applyMatrix4(ob.inv);
+        if (ob.o.geometry.boundingBox.containsPoint(tmp)) return true;
+      }
+      return false;
+    },
+    onRoadOrDriveway(x, z, gap, pad) {
+      if (getClosestNetworkRoad(x, z).marginDist < gap) return true;
+      for (const dw of driveways) {
+        const l2 = (dw.x2 - dw.x1) ** 2 + (dw.z2 - dw.z1) ** 2;
+        if (l2 <= 0) continue;
+        const t = THREE.MathUtils.clamp(((x - dw.x1) * (dw.x2 - dw.x1) + (z - dw.z1) * (dw.z2 - dw.z1)) / l2, 0, 1);
+        if (Math.hypot(x - (dw.x1 + t * (dw.x2 - dw.x1)), z - (dw.z1 + t * (dw.z2 - dw.z1))) < dw.halfWidth + pad) return true;
+      }
+      return false;
+    }
+  };
+}
+
+export function placeRoadSigns() {
+  const idx = buildObstacleIndex();
   const blockedAt = (x, z, yaw, groundY) => {
     // punten over het bord (breed, met palen) en een strookje ervoor en erachter, op drie hoogtes
     const ax = Math.cos(yaw);
     const az = -Math.sin(yaw);
-    const near = obstacles.filter((ob) => Math.hypot(ob.c.x - x, ob.c.z - z) < ob.r + 2);
+    const near = idx.near(x, z, 2);
     for (let i = -4; i <= 4; i++) {
       for (const d of [-0.35, 0, 0.35]) {
         for (const h of [0.4, 1.2, 2.2]) {
           const px = x + ax * (i / 4) * (ROAD_SIGN_W / 2 + 0.15) + Math.sin(yaw) * d;
           const pz = z + az * (i / 4) * (ROAD_SIGN_W / 2 + 0.15) + Math.cos(yaw) * d;
-          for (const ob of near) {
-            tmp.set(px, groundY + h, pz).applyMatrix4(ob.inv);
-            if (ob.o.geometry.boundingBox.containsPoint(tmp)) return true;
-          }
+          if (idx.hits(px, groundY + h, pz, near)) return true;
         }
       }
     }
     // geen oprit en geen (andere) weg onder het bord
     for (let i = -1; i <= 1; i++) {
-      const px = x + ax * i * (ROAD_SIGN_W / 2);
-      const pz = z + az * i * (ROAD_SIGN_W / 2);
-      if (getClosestNetworkRoad(px, pz).marginDist < ROAD_SIGN_GAP - 0.1) return true;
-      for (const dw of driveways) {
-        const l2 = (dw.x2 - dw.x1) ** 2 + (dw.z2 - dw.z1) ** 2;
-        if (l2 <= 0) continue;
-        const t = THREE.MathUtils.clamp(((px - dw.x1) * (dw.x2 - dw.x1) + (pz - dw.z1) * (dw.z2 - dw.z1)) / l2, 0, 1);
-        if (Math.hypot(px - (dw.x1 + t * (dw.x2 - dw.x1)), pz - (dw.z1 + t * (dw.z2 - dw.z1))) < dw.halfWidth + 0.8) return true;
-      }
+      if (idx.onRoadOrDriveway(x + ax * i * (ROAD_SIGN_W / 2), z + az * i * (ROAD_SIGN_W / 2), ROAD_SIGN_GAP - 0.1, 0.8)) return true;
     }
     return false;
   };

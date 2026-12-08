@@ -178,13 +178,14 @@ function placeStreetFurniture(poly, { hydrants = true, skip = [], kind = null } 
     for (let k = 1; k < n; k++) lamp(p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n);
   });
   if (hydrants) {
-    // twee tegenover elkaar liggende hoeken, 2,2 m van de lantaarn langs de stoep
+    // twee tegenover elkaar liggende hoeken, 3,4 m van de lantaarn langs de stoep (buiten de 3 m vrije ruimte om een
+    // lantaarn; op 2,2 m werden ze altijd overgeslagen)
     [0, 2].forEach((i) => {
       const p = lampRing[i % lampRing.length];
       const q = lampRing[(i + 1) % lampRing.length];
       const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      const x = p[0] + ((q[0] - p[0]) / L) * 2.2;
-      const z = p[1] + ((q[1] - p[1]) / L) * 2.2;
+      const x = p[0] + ((q[0] - p[0]) / L) * 3.4;
+      const z = p[1] + ((q[1] - p[1]) / L) * 3.4;
       if (!blocked(x, z)) { createHydrant(x, z); streetTaken.push([x, z]); }
     });
     // een prullenbak naast de andere hoeklantaarn

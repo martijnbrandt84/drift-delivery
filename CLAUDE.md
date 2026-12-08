@@ -123,6 +123,11 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   (zelfde kop, hogere paal); ook op pleinen het enkele model (de dubbele kop oogde anders, afgewezen). Geen krullen, manden,
   banieren, eikels of hangende kappen (afgewezen). Eigen lampen alleen waar de plek een eigen karakter heeft: kermis,
   lodge (houten palen), Lobster Shack (paallantaarntjes), villa en bruggen (pijlerlantaarns), wandlampjes aan gebouwen.
+- **Brandkranen** (rood, het model `createHydrant`): alleen waar een waterleiding ligt. In Downtown twee per blok op
+  tegenover elkaar liggende hoeken (3,4 m van de hoeklantaarn); daarbuiten één bij de inrit van de grotere publieke
+  plekken (mall twee, school, Sheriff's Office, bioscoop, motel, Pine Burger, tuincentrum, vliegveld, lodge), in de berm
+  op ~2 m van het asfalt (`places/site-hydrants.js`). Niet langs landwegen, bij boerderijen, woonhuizen, de zagerij of
+  de Lobster Shack. Omver te rijden. Bewaakt door de Downtown- en de wereldtest.
 - **Licht komt uit de bron**: lichtbundels beginnen met de breedte van de lamp of lantaarn, nooit in een punt.
 - **Stenen boogbruggen**: klassiek: stenen gevel tussen dek en boog, een ring van lichte losse boogstenen met
   sluitsteen die het dek raakt, een paar losse stenen in de gevel, donker gewelf eronder. Geen egaal massief
@@ -477,6 +482,13 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 - **Hotelgarage**: open roldeur met de helling omlaag, asfalt over de stoep en de berm tot de meerweg (trechter
   4,4 -> 6,8 m).
 - **Bestrating in de parken volgt de helling** (kerstboom, elandbeeld): geen verhoogde schijf of plateau.
+- **Daken** (gekozen C, rijk aangekleed; `places/roof-kit.js`, `dressRoof`): op elk plat dak staat wat er in het echt
+  staat, per soort pand: oude baksteen een schoorsteen achterin, airco-kasten, ontluchtingspijpjes, een dakluik en soms een
+  kanaal of antenne; houten panden zonnepanelen of een schotel; nieuwe panden en kantoren airco met kanaal en
+  zonnepanelen; het hotel een liftopbouw met drie grote airco-kasten; de bank grote airco-kasten; rijtjeshuizen
+  schoorstenen op de scheidsmuren (puntgevel en mansarde alleen een schoorsteen); PINEWOOD BOOKS een dakterras met
+  plantenbakken en een parasol. Voorin 1,5 m vrij; elk pand een eigen indeling (vast getal per pand). Niet op The
+  Knitting Mill (de watertoren blijft het herkenningspunt) en niet op het stadhuis.
 - **Geen dode achterkanten**: een pand waarvan je de achterkant ziet (geen buurpand erachter) krijgt ramen per
   verdieping, een achterdeur met lampje en vuilnisbakken (`backFacade`); rug aan rug blijft dicht.
 - **Lantaarns** (het eilandmodel, zie Stijl): op elke hoek van elk blok en
@@ -489,10 +501,10 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   met het trapje naar het middenpad en een recht pad ernaartoe (geen bankjes ervoor); geen lantaarns op de pier; het
   ijskiosk landwaarts van het pad met de tafeltjes ertussen. **De oever** (gekozen O1, ronde 6; de Lakewalk, een
   plankier met leuning op de waterlijn, is weg: hij zette een hek voor het meer): gras tot het water met de zandrand,
-  riet en waterlelies, en **één grindpad (2,4 m) rond het hele meer** (`places/lake-trail.js`) op ~6,5 m van het
-  water, tussen het water en de meerweg; het volgt het land en gaat met een houten voetbruggetje (leuning, palen in
-  het water) over de rivier in het noorden en in het westen. Bankjes aan de waterkant van het pad met het gezicht
-  naar het meer; lantaarns (het eilandmodel) alleen in Lake Park, aan de landkant; daarbuiten een donker natuurpad. **Elm park**: het pad blijft overal ~4 m van de stoepen en uit de
+  riet en waterlelies, en **één grindpad (2,4 m) alleen in Lake Park** (`places/lake-trail.js`, ronde 7; een pad rond
+  het hele meer met voetbruggetjes is afgewezen) op ~6,5 m van het water, tussen het water en de meerweg; het volgt het
+  land en houdt aan beide einden van het park op met een rond eind in het gras (niet aansluiten op de weg: afgewezen). Bankjes aan de waterkant van het pad met
+  het gezicht naar het meer, lantaarns (het eilandmodel) aan de landkant. Buiten het park een natuurlijke oever zonder pad. **Elm park**: het pad blijft overal ~4 m van de stoepen en uit de
   aanloop naar de valleiweg (geen hobbels), twee bankjes langs het rechte stuk aan de buitenkant van de bocht,
   evenwijdig aan het pad en ernaar toe gedraaid, bloemperken aan weerszijden van de ingang.
 - **Maten**: de maatstaf van het eiland (zie Schaal; werken: begane grond 4,0 m, verdieping 3,4 m, deur 2,5 m;

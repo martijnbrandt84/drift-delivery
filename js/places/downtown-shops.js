@@ -14,6 +14,7 @@ import { houseWindows } from './town-kit.js';
 import { getShopSignTexture } from './town-center.js';
 import { logoSignTexture } from '../core/logos.js';
 import { CREAM, box, facadePlane, windowUnit, archWindow, cornice, glassShopMat, backFacade } from './downtown-kit.js';
+import { dressRoof, roofSeed } from './roof-kit.js';
 
 const SIGN_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 const ol = (w, h, d) => outlineFor(Math.cbrt(Math.max(w, 0.02) * Math.max(h, 0.02) * Math.max(d, 0.02)));
@@ -311,6 +312,9 @@ export function buildStreetShop({
     bladeSign(g, corner && cs < 0 ? w / 2 - e : -w / 2 + e, blade.logo ? 4.85 : 5.2, 0.0, blade.text, blade.bg, blade.fg, blade.logo || null);
   }
 
+  // ---- dak: airco, pijpjes, dakluik, schoorsteen, zonnepanelen (roof-kit.js); PINEWOOD BOOKS een dakterras ----
+  const roofKind = label === 'PINEWOOD BOOKS' ? 'terrace' : isNew ? 'new' : (wk === 'brick' || wk === 'stone') ? 'old' : 'wood';
+  dressRoof(g, { x0: -w / 2 + 0.4, x1: w / 2 - 0.4, z0: -0.5, z1: -d + 0.4, y: H, kind: roofKind, seed: roofSeed('shop', label, w, d, brick, top, wall), wallHex });
   g.userData.height = H + extra;
   g.userData.look = { h: +(H + extra).toFixed(1), wall: wallHex, top: isNew ? 'new' : top, mat: kind, floors, material: wk, corner: corner ? corner.type : null };
   g.userData.addBack = () => backFacade(g, { w, d, rows: [1.6, ...ys.slice(1).map((y) => y + W.sill + WIN_H / 2)] });

@@ -14,6 +14,7 @@ import { declareScale, BUILDING_KINDS } from '../core/scale.js';
 import { getShopSignTexture } from './town-center.js';
 import { CREAM, box, texturedBlock, facadePlane, windowUnit, door, cornice, creamMat, stoneBaseMat, ironMat, roofGreyMat, backFacade } from './downtown-kit.js';
 import { STEEL, BRONZE } from './downtown-shops.js';
+import { dressRoof, roofSeed } from './roof-kit.js';
 
 const ol = (w, h, d) => outlineFor(Math.cbrt(Math.max(w, 0.02) * Math.max(h, 0.02) * Math.max(d, 0.02)));
 const HOME = BUILDING_KINDS.home;
@@ -167,6 +168,14 @@ export function buildRowHouse({ w, d, brick = 0xa8432f, wall = 'brick', entry = 
     extra = rise + 0.15;
   }
 
+  // ---- dak (roof-kit.js): schoorstenen, schotel, zonnepanelen; bij een puntgevel of mansarde alleen een schoorsteen ----
+  const rs = roofSeed('home', w, d, brick, top, entry, front, wall);
+  if (top === 'gable') dressRoof(g, { x0: -w / 2, x1: w / 2, z0: 0, z1: -d, y: H + extra, kind: 'gable', seed: rs, wallHex: brick });
+  else if (top === 'mansard') {
+    const tw = 0.4 * (w + 0.1) - 0.1;
+    const td = 0.4 * (d + 0.1) - 0.1;
+    dressRoof(g, { x0: -tw, x1: tw, z0: -d / 2 + td + 1.5, z1: -d / 2 - td, y: H + 2.05, kind: 'mansard', seed: rs, wallHex: brick });
+  } else dressRoof(g, { x0: -w / 2 + 0.3, x1: w / 2 - 0.3, z0: -0.4, z1: -d + 0.3, y: H + (top === 'parapet' ? 0.7 : 0.45), kind: 'home', seed: rs, wallHex: brick });
   g.userData.height = H + extra;
   g.userData.look = { h: +H.toFixed(1), wall: brick, top, entry, front, material: wall };
   g.userData.addBack = () => backFacade(g, { w, d, doorY: 0, rows: [winY(base, 0), winY(base, 1)] });
@@ -248,6 +257,7 @@ export function buildElmCourt({ w = 11, d = 9, sides = [] }) {
   box(g, w - 0.3, 0.05, 0.05, bronzeMat, 0, ty + 1.0, -0.25, 0.004);
   for (let k = 0; k <= 12; k++) box(g, 0.03, 1.0, 0.03, bronzeMat, -w / 2 + 0.15 + ((w - 0.3) * k) / 12, ty + 0.5, -0.25, 0.003);
   [-w / 2 + 0.9, w / 2 - 0.9].forEach((x) => box(g, 0.8, 0.5, 0.8, makeToonMat(0x4a4038), x, ty + 0.25, -1.2, 0.008));
+  dressRoof(g, { x0: -w / 2 + 0.5, x1: w / 2 - 0.5, z0: -SB + 1.0, z1: -d + 0.2, y: ty + th + 0.245, kind: 'new', seed: roofSeed('elmcourt', w, d), wallHex: BRICK });
   g.userData.height = H + 0.3;
   g.userData.look = { h: +H.toFixed(1), wall: BRICK, top: 'new', entry: 'lobby', front: 'balcony' };
   g.userData.addBack = () => backFacade(g, { w, d, doorY: 0, rows: [winY(base, 0), winY(base, 1), winY(base, 2)] });

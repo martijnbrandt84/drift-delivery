@@ -50,6 +50,7 @@ import { airfieldLights, flight, planeObject, planeAltitude } from './vehicles/f
 import { game, carState, threat } from './player/state.js';
 import { purgeObstructingWildProps } from './world/clearing.js';
 import { placeRoadSigns } from './world/scenery.js';
+import { placeSiteHydrants } from './places/site-hydrants.js';
 import { teleportToTown } from './player/respawn.js';
 import { initControls, updateSwitchPrompt, updateHonkRings } from './player/controls.js';
 import { updatePlayerDriving } from './player/driving.js';
@@ -69,6 +70,7 @@ import { studioParam, runStudio } from './core/studio.js'; // index.html?studio=
 
 // ---------- opstart (na het opbouwen van de wereld) ----------
 placeRoadSigns(); // wegwijzers op vaste afstand van de weg, vrij van hekken en gebouwen
+placeSiteHydrants(); // brandkranen bij de inrit van de grotere publieke plekken (na de wegwijzers)
 purgeObstructingWildProps();
 game.playerVeh = buildWoodyWagonMesh();
 scene.add(game.playerVeh.root);

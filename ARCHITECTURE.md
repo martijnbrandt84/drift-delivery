@@ -256,12 +256,24 @@ hartlijn van het hoofdpad en buigt dan af; de oprit van `water-lots.js` stopt bi
 weg). Voorin volgt `farmTarget` de hoogte van de dichtstbijzijnde weg op die plek (`getClosestNetworkRoad`), niet één
 vaste weghoogte. Een bewust dicht bosje in open land: `plantForestPatch({ ..., minCharacter })`.
 
-**Het wandelpad rond het meer** (`places/lake-trail.js`): de route wordt bij het laden per graad bepaald langs een
-straal vanuit het midden van het meer (0, 0): de laatste waterlijn vóór de meerweg plus `OFF`, nooit dichter dan
-3,5 m bij de weg; waar een rivier tot aan de weg loopt, ligt het pad rechtlijnig tussen de oevers en wordt het een
-voetbruggetje (`footBridge`, berijdbaar via `walkways`). Het grindpad volgt het land ook schuin op een helling
-(`trailRibbon`); wilde bomen, struiken en keien op het pad ruimt `clearing.js` op via `clearPaths`. `LAKE_TRAIL` en
-`TRAIL_W` gebruikt `downtown-parks.js` voor de lantaarns, bankjes en prullenbakken in Lake Park.
+**Losse dingen vrij neerzetten** (`buildObstacleIndex` in `world/scenery.js`): een index van alles wat boven de grond
+uitsteekt, met `hits(x, y, z)` (staat het punt in iets?) en `onRoadOrDriveway(x, z, gap, pad)`. Gebruikt door
+`placeRoadSigns` (wegwijzers) en `placeSiteHydrants` (`places/site-hydrants.js`, brandkranen naast de inrit van de
+publieke plekken); beide draaien vanuit main.js nadat de wereld is opgebouwd.
+
+**Daken in Downtown** (`places/roof-kit.js`): `dressRoof(g, { x0, x1, z0, z1, y, kind, seed, wallHex })` zet
+dakvoorwerpen in het vrije dakvlak van een pand (lokale coördinaten, gevel naar +z, z1 < z0), zonder overlap en met
+1,5 m vrij aan de voorkant; `kind` is old, wood, new, hotel, bank, home, mansard, gable of terrace. `roofSeed(...)` maakt
+uit de kenmerken van een pand een vast getal, zodat een dak bij elke run gelijk is. Aangeroepen aan het eind van
+`buildStreetShop`, `buildRowHouse`, `buildElmCourt`, `buildHotelMain`/`Wing`, `buildCedarPine`, `buildLakesideBank` en
+`buildMillLofts`. Een nieuw pandtype in Downtown roept hem ook aan.
+
+**Het wandelpad in Lake Park** (`places/lake-trail.js`): de lijn langs de oever wordt bij het laden per graad bepaald
+langs een straal vanuit het midden van het meer (0, 0): de laatste waterlijn vóór de meerweg plus `OFF`, nooit dichter
+dan 3,5 m bij de weg (`LAKE_TRAIL`, de hele ronde). Alleen het stuk in Lake Park (`inLakePark`) wordt gebouwd
+(`PARK_TRAIL`): aan beide einden een rond eind in het gras (`trailCap`), om de ~0,8 m een punt zodat het grindpad
+(`trailRibbon`) ook over een bolling de grond volgt. Wilde bomen, struiken en keien op het pad ruimt `clearing.js` op
+via `clearPaths`. `LAKE_TRAIL` en `TRAIL_W` gebruikt `downtown-parks.js` voor de lantaarns, bankjes en prullenbakken.
 
 **Een achtbaan** (`places/coaster.js`): `buildWoodenCoaster(groep, toWorld, { pts, lift, station })` met een gesloten
 lus van controlepunten `[x, z, hoogte]` in de lokale coördinaten van het perceel; baan, vakwerk en dwarsliggers

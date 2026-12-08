@@ -161,4 +161,15 @@ for (const b of TP.TOWN_BLOCKS) {
 const lampSunk = lamps.filter((l) => T.getTerrainCoverHeight(l.origPos.x, l.origPos.z) > l.origPos.y + 0.05).length;
 check(grassThrough === 0 && lampSunk === 0, `geen gras door de stoep (punten ${grassThrough}), lantaarns niet in de grond (${lampSunk})`);
 
+// brandkranen: twee per blok (op tegenover elkaar liggende hoeken); eerder werden ze allemaal overgeslagen
+{
+  const hy = D.destructibles.filter((d) => d.label === 'Fire hydrant');
+  const blocks = TP.TOWN_BLOCKS.filter((b) => b.kind !== 'plaza' && b.kind !== 'walk');
+  const short = blocks.filter((b) => {
+    const xs = b.poly.map((p) => p[0]);
+    const zs = b.poly.map((p) => p[1]);
+    return hy.filter((d) => d.mesh.position.x > Math.min(...xs) - 1 && d.mesh.position.x < Math.max(...xs) + 1 && d.mesh.position.z > Math.min(...zs) - 1 && d.mesh.position.z < Math.max(...zs) + 1).length < 2;
+  });
+  check(short.length === 0, `${hy.length} brandkranen, elk blok minstens twee${short.length ? ' (te weinig: ' + short.map((b) => b.id).join(', ') + ')' : ''}`);
+}
 done();
