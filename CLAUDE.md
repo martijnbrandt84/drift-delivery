@@ -523,10 +523,12 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 - **Gekozen C** (ronde 7A; `world/street-furniture.js`). **Verkeerslichten** op vier kruisingen in Downtown: Main
   Street met Oak en Maple Street (Main Street heeft er maar twee; de bocht bij Cedar is geen kruising) en Elm Street
   met Lake Avenue en Cedar Street (waar het verkeer van de valleiweg binnenkomt). **Twee masten per kruising** op
-  schuin tegenover elkaar liggende hoeken (zwart staal, 7 m, de kleur van de lantaarns), elk met twee armen op 6,4 m:
-  een korte over de eigen rijstrook en een lange over de hele dwarsstraat; **één licht per aanrijrichting** boven de
-  rijstrook (twee lichten per rijstrook en een mast per richting was te veel voor smalle straten met één rijstrook).
-  Op elke arm een groen straatnaambord en op de mast voetgangerslichten (oranje hand, wit poppetje); een witte
+  schuin tegenover elkaar liggende hoeken (zwart staal, 7 m, de kleur van de lantaarns), **op de hoek zelf** (de plek
+  van de hoeklantaarn: de mast draagt de lantaarnkop van het eiland op een korte beugel, zodat er één paal op de hoek
+  staat), elk met twee rechte armen even hoog (6,4 m), zonder schoorstang: een korte over de eigen rijstrook en een
+  lange over de hele dwarsstraat; **één licht per aanrijrichting** boven de rijstrook (twee lichten per rijstrook en
+  een mast per richting was te veel voor smalle straten met één rijstrook; masten die langs de stoep opschoven naast
+  de lantaarn oogden gek). Onder elke arm een groen straatnaambord en op de mast voetgangerslichten (oranje hand, wit poppetje); een witte
   stopstreep op het asfalt (geen zebrapaden erbij: die blijven op de as van het plein). Vaste cyclus: 11 s groen,
   3 s oranje, 1,5 s alles rood, dan de andere richting; alle kruisingen lopen in de pas. Twee auto's rijden door
   Downtown en wachten voor rood; de speler mag erdoor.
@@ -587,9 +589,27 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 
 ## Bos en landschap
 
+- **Eilandvorm** (plan A, december 2026; `world/coast-data.js`): een getekende, natuurlijke kustlijn met kapen en
+  baaien (westkaap, noordoostkaap), zuidelijk land met een inham, een eilandje en twee rotsjes. De kust wordt
+  getekend (lijnen in `coast-data.js`), niet uit een formule. Rivieren lopen door tot in zee: ze buigen pas in de
+  laatste ~80 m naar de dichtstbijzijnde zee en waaieren alleen over de laatste ~70 m uit (niet langs de kust; een
+  brede strook ondiep water langs de westkaap was te breed). **Strand of klif**: waar de kust bij de uitbreiding
+  hetzelfde bleef zoals het was (North Beach, de strandwachttorens); langs nieuwe kust rots op smalle kaappunten en
+  strand langs rechte stukken, in baaien en in de inham. **Willow Pond** (~76 x 42 m, ovaal met een golvende rand)
+  ligt in het zuidelijke land tussen Hospital Drive en South Shore Drive. **Nieuwe wegen** (`coastRoads` in
+  `world/roads.js`): South Shore Drive (vanaf de kruising met de Prairie Road langs de zuidkust terug naar de
+  kustweg), de South Link doorgetrokken tot een T op South Shore Drive bij de inham, Hospital Drive (doodlopend met
+  een ronde keerlus van 12 m), Cape Road over de westkaap (doodlopend, keerlus van 9 m bij het uitzichtpunt) en de
+  Cape Loop over de noordoostkaap (het oude stuk kustweg blijft), waar Fox Lake Road op uitkomt. Een keerlus is een
+  ronde asfaltplaat zonder markering; er staat niets op (geen boom, paal of bord). Wegen, kavels en losse
+  dingen liggen altijd op het land (kusttest). Het nieuwe land wordt in stappen ingevuld: wegen, dan terrein, bos en
+  Willow Pond, dan per gebouw een eigen pitch.
+
 - **Bos natuurlijk en per gebied verschillend**: het noordwesten (berg, Timber Trail, zagerij) dicht bos, oost en
   zuid open boerenland/kust, rond het dorp open, rond het tuincentrum mag het dicht. Dichtheid per gebied in
-  `FOREST_CHARACTER` (`world/island-scenery.js`); plant met `plantForestPatch`, nooit rijen of ringen langs
+  `FOREST_CHARACTER` (`world/island-scenery.js`); op het nieuwe land: de noordoostkaap dicht bos, de westkaap wat
+  minder, het zuiden open boerenland met groepjes bomen, het strand en Willow Pond vrij (`collectNewLandForest`).
+  Plant met `plantForestPatch`, nooit rijen of ringen langs
   perceelgrenzen; bosrand langs een perceel grillig met `edgeWobble`. Heggen altijd via `createHedgeRun`
   (plat te rijden).
 - **Bomen**: zuinig met driehoeken vanwege de aantallen. Herfstkleuren behouden. (De boomvernieuwing staat op

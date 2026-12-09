@@ -14,7 +14,14 @@ import { check, done } from '../headless.mjs';
 // boerderij: de koeien lopen met eigen vast toeval (places/farm.js, cowRand); in dit beeld staan er nu meer dicht
 // bij de camera (~470 tekenopdrachten alleen voor de poten: elke poot ~7 delen met lijn). Kandidaat voor een eigen
 // optimalisatieronde (koeienpoten samenvoegen); tot dan 3100.
-const MAX = { Downtown: 1170, 'bos (berg)': 430, mall: 1240, 'kustweg (motel)': 350, boerderij: 3100 };
+// Sinds de uitbreiding (december 2026) telt de grens alleen de vaste wereld: dieren en voertuigen staan op een
+// willekeurige plek en schoven bij elke wijziging (een kudde net wel of niet in beeld; tot ~800 tekenopdrachten bij
+// de mall). Ze staan apart in de meting ("dieren, voertuigen en deeltjes"; ook stof en rook uit core/effects.js en
+// de koeien van Sunny Acres, herkend aan hun poten). Gemeten na de wegen en het bos van de uitbreiding: Downtown 653,
+// bos 195, mall 582, kustweg 243, boerderij 1465 (zonder koeien). Paaltjes, losse bomen en struiken staan op een vaste
+// maar 'willekeurige' plek die verschuift als er elders iets aan de wereld verandert (~±10 bij het motel); grens
+// ~5-8% erboven.
+const MAX = { Downtown: 690, 'bos (berg)': 210, mall: 615, 'kustweg (motel)': 260, boerderij: 1580 };
 const MAX_SHADOW = 60;
 
 const dir = path.dirname(fileURLToPath(import.meta.url));

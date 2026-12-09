@@ -186,3 +186,73 @@ export const TOWN_JUNCTIONS = [
   { x: STREET_X.maple, z: STREET_Z.elm, kind: 't' },
   { x: STREET_X.cedar, z: STREET_Z.elm, kind: 't' }
 ];
+
+// ---------------------------------------------------------
+// VERKEERSLICHTEN: kruisingen en de plek van de masten (world/street-furniture.js bouwt ze; Downtown zet op die
+// hoeken geen eigen lantaarn, want de mast draagt de lamp)
+// ---------------------------------------------------------
+// Main Street loopt van Oak tot de bocht bij Cedar: twee echte kruisingen; de andere twee liggen aan Elm Street, waar
+// het verkeer van de valleiweg het dorp in komt. Alle kruisingen lopen in de pas (offset 0).
+export const SIGNAL_JUNCTIONS = [
+  { id: 'main_oak', x: STREET_X.oak, z: STREET_Z.main, offset: 0 },
+  { id: 'main_maple', x: STREET_X.maple, z: STREET_Z.main, offset: 0 },
+  { id: 'elm_lake', x: STREET_X.lake, z: STREET_Z.elm, offset: 0 },
+  { id: 'elm_cedar', x: STREET_X.cedar, z: STREET_Z.elm, offset: 0 }
+];
+// de mast staat op de plek van de hoeklantaarn: 0,7 m van beide stoepranden
+export const SIGNAL_CORNER_IN = 0.7;
+
+// aanrijrichtingen per kruispunt uit het stratenplan: een arm waar een straat > 5 m voorbij het kruispunt doorloopt
+const zOfEnd = (v) => (v === 'lake' ? N_EDGE - 20 : v === 'valley' ? 200 : v);
+export function signalApproaches(j) {
+  const out = [];
+  for (const st of TOWN_STREETS) {
+    if (st.axis === 'z' && Math.abs(st.x - j.x) < 0.5) {
+      const z0 = Math.min(zOfEnd(st.from), zOfEnd(st.to));
+      const z1 = Math.max(zOfEnd(st.from), zOfEnd(st.to));
+      if (z0 < j.z - 5 && z1 >= j.z) out.push({ fx: 0, fz: 1, axis: 'z', hw: st.hw, street: st });
+      if (z1 > j.z + 5 && z0 <= j.z) out.push({ fx: 0, fz: -1, axis: 'z', hw: st.hw, street: st });
+    }
+    if (st.axis === 'x' && Math.abs(st.z - j.z) < 0.5) {
+      if (st.from < j.x - 5 && st.to >= j.x) out.push({ fx: 1, fz: 0, axis: 'x', hw: st.hw, street: st });
+      if (st.to > j.x + 5 && st.from <= j.x) out.push({ fx: -1, fz: 0, axis: 'x', hw: st.hw, street: st });
+    }
+  }
+  out.forEach((a) => {
+    const cross = TOWN_STREETS.find((s) => s.axis !== a.axis && (s.axis === 'z' ? Math.abs(s.x - j.x) < 0.5 : Math.abs(s.z - j.z) < 0.5));
+    a.crossName = cross ? cross.name : '';
+    a.crossHw = cross ? cross.hw : STREET_HW;
+  });
+  return out;
+}
+
+// Welke richtingen delen een mast? a krijgt de mast op de hoek voorbij het kruispunt rechts; b is de richting die naar
+// rechts van a rijdt (voor b is dezelfde hoek de verre linkerhoek). Zoveel mogelijk paren: twee masten per kruising.
+export function pairSignalApproaches(list) {
+  const isB = (a, b) => Math.abs(b.fx - -a.fz) < 0.01 && Math.abs(b.fz - a.fx) < 0.01;
+  let best = null;
+  const search = (left, acc) => {
+    if (!left.length) { if (!best || acc.length < best.length) best = acc.slice(); return; }
+    const [a, ...rest] = left;
+    for (const b of rest) if (isB(a, b)) search(rest.filter((q) => q !== b), [...acc, [a, b]]);
+    for (const b of rest) if (isB(b, a)) search(rest.filter((q) => q !== b), [...acc, [b, a]]);
+    search(rest, [...acc, [a, null]]);
+  };
+  search(list, []);
+  return best || [];
+}
+
+// Alle masten: { j, a, b, x, z, along } (along = afstand langs a van het midden van het kruispunt tot de mast)
+let mastSpots = null;
+export function signalMastSpots() {
+  if (mastSpots) return mastSpots;
+  mastSpots = [];
+  for (const j of SIGNAL_JUNCTIONS) {
+    for (const [a, b] of pairSignalApproaches(signalApproaches(j))) {
+      const along = a.crossHw + SIGNAL_CORNER_IN;
+      const side = a.hw + SIGNAL_CORNER_IN;
+      mastSpots.push({ j, a, b, along, x: j.x + a.fx * along - a.fz * side, z: j.z + a.fz * along + a.fx * side });
+    }
+  }
+  return mastSpots;
+}

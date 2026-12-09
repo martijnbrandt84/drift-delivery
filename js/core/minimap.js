@@ -1,6 +1,6 @@
 import { allRoadNetworks, TOWN_BOUNDS, WORLD_LIMIT, WATER_LEVEL, riverCurves } from '../world/roads.js';
 import { SANDBAR_ISLAND, ruralLots } from '../world/water-lots.js';
-import { LOOKOUT_HILL, MOOSE_LAKE, FOX_LAKE } from '../world/landscape.js';
+import { LOOKOUT_HILL, MOOSE_LAKE, FOX_LAKE, WORLD_CENTER } from '../world/landscape.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { minimapCanvas, fullmapCanvas, fullmapOverlayEl, minimapCardEl } from './dom.js';
 import { destructibles } from '../physics/demolition.js';
@@ -12,12 +12,15 @@ import * as THREE from 'three';
 // =========================================================
 // MINIMAP: wegennet/meer/landmarks 1x gebakken naar een offscreen canvas, elk frame alleen uitgeknipt (goedkoop!)
 // =========================================================
+// de gebakken kaart beslaat de hele wereld: een vierkant rond WORLD_CENTER (landscape.js), ~1,5 px per meter
 const MAP_WORLD_HALF = WORLD_LIMIT + 20;
-const BAKE_PX = 1320;
+const MAP_X0 = WORLD_CENTER.x - MAP_WORLD_HALF;
+const MAP_Z0 = WORLD_CENTER.z - MAP_WORLD_HALF;
+const BAKE_PX = 1590;
 const SCALE = BAKE_PX / (MAP_WORLD_HALF * 2);
 
 function worldToBake(x, z) {
-  return { px: (x + MAP_WORLD_HALF) * SCALE, py: (z + MAP_WORLD_HALF) * SCALE };
+  return { px: (x - MAP_X0) * SCALE, py: (z - MAP_Z0) * SCALE };
 }
 
 const bakeCanvas = document.createElement('canvas');
@@ -48,7 +51,7 @@ function heightToMapColor(h) {
 
 function bakeStaticMap() {
   // Terrein (oceaan, fjord, meren, rivieren, bergen) uit het echte hoogteraster
-  const GRID = 440;
+  const GRID = 530;
   const terrainCanvas = document.createElement('canvas');
   terrainCanvas.width = GRID;
   terrainCanvas.height = GRID;
@@ -56,8 +59,8 @@ function bakeStaticMap() {
   const img = tctx.createImageData(GRID, GRID);
   for (let gy = 0; gy < GRID; gy++) {
     for (let gx = 0; gx < GRID; gx++) {
-      const x = -MAP_WORLD_HALF + ((gx + 0.5) / GRID) * MAP_WORLD_HALF * 2;
-      const z = -MAP_WORLD_HALF + ((gy + 0.5) / GRID) * MAP_WORLD_HALF * 2;
+      const x = MAP_X0 + ((gx + 0.5) / GRID) * MAP_WORLD_HALF * 2;
+      const z = MAP_Z0 + ((gy + 0.5) / GRID) * MAP_WORLD_HALF * 2;
       const [r, g, b] = heightToMapColor(getTerrainHeight(x, z));
       const o = (gy * GRID + gx) * 4;
       img.data[o] = r;
@@ -213,12 +216,12 @@ function bakeContours() {
   if (contoursBaked) return;
   contoursBaked = true;
   const cctx = contourCanvas.getContext('2d');
-  const GRID = 440;
+  const GRID = 530;
   const H = new Float32Array(GRID * GRID);
   for (let gy = 0; gy < GRID; gy++) {
     for (let gx = 0; gx < GRID; gx++) {
-      const x = -MAP_WORLD_HALF + ((gx + 0.5) / GRID) * MAP_WORLD_HALF * 2;
-      const z = -MAP_WORLD_HALF + ((gy + 0.5) / GRID) * MAP_WORLD_HALF * 2;
+      const x = MAP_X0 + ((gx + 0.5) / GRID) * MAP_WORLD_HALF * 2;
+      const z = MAP_Z0 + ((gy + 0.5) / GRID) * MAP_WORLD_HALF * 2;
       H[gy * GRID + gx] = getTerrainHeight(x, z);
     }
   }

@@ -14,6 +14,7 @@ import { updateLogPiles } from '../physics/log-piles.js';
 import { bumpVehicle, parkedCars } from '../vehicles/vehicles.js';
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
 import { WATER_LEVEL, WORLD_LIMIT } from '../world/roads.js';
+import { WORLD_CENTER } from '../world/landscape.js';
 import { carState, game, keys } from './state.js';
 import { addCrimeHeat } from './wanted.js';
 import { playerImpact } from './impact-feel.js';
@@ -95,8 +96,8 @@ export function updatePlayerDriving(dt, elapsed) {
   carState.vx = newFx * fwdSpeed + newRx * sideSpeed;
   carState.vz = newFz * fwdSpeed + newRz * sideSpeed;
 
-  let nextX = THREE.MathUtils.clamp(game.playerVeh.root.position.x + carState.vx * dt, -WORLD_LIMIT, WORLD_LIMIT);
-  let nextZ = THREE.MathUtils.clamp(game.playerVeh.root.position.z + carState.vz * dt, -WORLD_LIMIT, WORLD_LIMIT);
+  let nextX = THREE.MathUtils.clamp(game.playerVeh.root.position.x + carState.vx * dt, WORLD_CENTER.x - WORLD_LIMIT, WORLD_CENTER.x + WORLD_LIMIT);
+  let nextZ = THREE.MathUtils.clamp(game.playerVeh.root.position.z + carState.vz * dt, WORLD_CENTER.z - WORLD_LIMIT, WORLD_CENTER.z + WORLD_LIMIT);
 
   handleDestructibleImpacts(nextX, nextZ, game.playerVeh.radius, carState.vx, carState.vz, vStats.mass, true);
   // stapels boomstammen: met vaart overhoop, langzaam massief, losse stammen wegduwen

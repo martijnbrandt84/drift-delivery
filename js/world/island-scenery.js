@@ -5,7 +5,7 @@ import {
 } from './roads.js';
 import { ruralLots } from './water-lots.js';
 import {
-  ISLAND_CENTER, getIslandPolar, getCoastRadius, getCliffiness, MOOSE_LAKE, FOX_LAKE, LOOKOUT_HILL
+  ISLAND_CENTER, getIslandPolar, getCoastRadius, getCoastDist, getCliffinessAt, oldCoastRadius, WILLOW_POND, lakeDist, MOOSE_LAKE, FOX_LAKE, LOOKOUT_HILL
 } from './landscape.js';
 import { hardColliders, destructibles, registerInstancedDestructible, registerDestructible, markLastPlanted } from '../physics/demolition.js';
 import { houseWindows, warmWindowMat, createParkTree } from '../places/town.js';
@@ -115,9 +115,11 @@ function collectForestSpots() {
     const z = ISLAND_CENTER.z + Math.sin(ang) * rr;
 
     const pol = getIslandPolar(x, z);
-    // Alleen buiten de oude kern (daar staan al de losse bomen uit props.js)
+    // Alleen buiten de oude kern (daar staan al de losse bomen uit props.js); het nieuwe land krijgt zijn eigen bos
+    // (collectNewLandForest)
     if (pol.r < 150) continue;
-    if (pol.r > getCoastRadius(pol.theta) - 10) continue;
+    if (pol.r > oldCoastRadius(pol.theta) + 4) continue;
+    if (getCoastDist(x, z) < 10) continue;
 
     const dens = forestDensity(x, z);
     if (dens < -0.25) continue;
@@ -173,8 +175,53 @@ function buildInstancedSet(baked, list, material, castShadow, tintColors = null)
   return { main, outline };
 }
 
+// Bos op het nieuwe land (uitbreiding, plan A): de dichtheid volgt het karakter van het gebied (FOREST_CHARACTER:
+// dicht op de noordoostkaap, wat minder op de westkaap, open boerenland in het zuiden), in natuurlijke groepen
+// (ruis), niet op het strand, niet aan de weg en niet in of vlak bij Willow Pond.
+function collectNewLandForest(existing) {
+  const spots = [];
+  const placed = new Map();
+  const cellKey = (x, z) => `${Math.floor(x / 6)},${Math.floor(z / 6)}`;
+  existing.forEach((t) => { const k = cellKey(t.x, t.z); if (!placed.has(k)) placed.set(k, []); placed.get(k).push(t); });
+  const tooClose = (x, z, minD) => {
+    const cx = Math.floor(x / 6);
+    const cz = Math.floor(z / 6);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      for (const p of placed.get(`${cx + dx},${cz + dz}`) || []) if (Math.hypot(x - p.x, z - p.z) < minD) return true;
+      for (const p of existingTreeGrid.get(`${cx + dx},${cz + dz}`) || []) if (Math.hypot(x - p.x, z - p.z) < minD) return true;
+    }
+    return false;
+  };
+  for (let attempt = 0; attempt < 40000 && spots.length < 1400; attempt++) {
+    const x = -480 + Math.random() * 860;
+    const z = -370 + Math.random() * 970;
+    const pol = getIslandPolar(x, z);
+    if (pol.r <= oldCoastRadius(pol.theta) + 4) continue; // het oude eiland: zie collectForestSpots
+    if (getCoastDist(x, z) < 14) continue;
+    const character = forestCharacter(x, z);
+    // groepen: ruis op ~40 m; hoe hoger het karakter, hoe meer van het land bos is
+    const clump = valueNoise(x * 0.025, z * 0.025, 11) * 0.7 + valueNoise(x * 0.07, z * 0.07, 23) * 0.3;
+    if (clump > character * 0.8) continue;
+    const y = getTerrainHeight(x, z);
+    if (y < 0.75) continue;
+    if (getLocalSlope(x, z) > 0.75) continue;
+    if (getClosestNetworkRoad(x, z).marginDist < 4.0) continue;
+    if (getDistToRivers(x, z) < 4.0) continue;
+    if (lakeDist(WILLOW_POND, x, z) < WILLOW_POND.r + 8) continue;
+    if (isInsideSpecialLot(x, z) || isNearAnyDriveway(x, z, 3)) continue;
+    if (tooClose(x, z, character > 0.7 ? 3.2 : 4.6)) continue;
+    const k = cellKey(x, z);
+    if (!placed.has(k)) placed.set(k, []);
+    placed.get(k).push({ x, z });
+    const isPine = Math.random() < (character > 0.7 ? 0.72 : 0.5);
+    spots.push({ x, y, z, scale: 0.8 + Math.random() * 0.75, rot: Math.random() * Math.PI * 2, isPine });
+  }
+  return spots;
+}
+
 function buildOuterForest() {
-  const spots = collectForestSpots();
+  const old = collectForestSpots();
+  const spots = old.concat(collectNewLandForest(old));
   renderForestSpots(spots);
   return spots.length;
 }
@@ -188,7 +235,7 @@ export function renderForestSpots(spots, planted = false) {
       if (r < 0.3) { t.w = 0.8; t.h = 1.22; } else if (r < 0.5) { t.w = 1.15; t.h = 0.88; }
     } else if (r < 0.35) { t.w = 1.12; t.h = 0.92; }
     const pol = getIslandPolar(t.x, t.z);
-    const toCoast = getCoastRadius(pol.theta) - pol.r;
+    const toCoast = getCoastDist(t.x, t.z);
     if (t.isPine && toCoast < 55) {
       // Windscheve dennen aan de kust: hellen landinwaarts, iets breder en lager
       const lean = THREE.MathUtils.lerp(0.2, 0.06, toCoast / 55);
@@ -273,7 +320,16 @@ const FOREST_CHARACTER = [
   [40, 250, 0.7],     // vliegveld en het zuiden
   [-60, 300, 0.6],    // zuidelijk strand
   [-190, 175, 1.05],  // bos rond het tuincentrum en Pinewood Farm
-  [-300, 60, 0.8]     // westkust
+  [-300, 60, 0.8],    // westkust
+  // nieuw land (uitbreiding): de noordoostkaap dicht bos, de westkaap wat minder, het zuiden open boerenland
+  [285, -125, 1.0],
+  [245, -170, 1.0],
+  [-410, 20, 0.75],
+  [-360, 75, 0.75],
+  [90, 430, 0.5],
+  [0, 475, 0.35],
+  [-75, 450, 0.4],
+  [20, 545, 0.3]
 ];
 export function forestCharacter(x, z) {
   let wSum = 0;
@@ -421,13 +477,13 @@ function buildMountainBoulders() {
     const x = ISLAND_CENTER.x + Math.cos(ang) * rr;
     const z = ISLAND_CENTER.z + Math.sin(ang) * rr;
     const pol = getIslandPolar(x, z);
-    const inland = getCoastRadius(pol.theta) - pol.r;
+    const inland = getCoastDist(x, z);
     if (inland < 2) continue;
     const y = getTerrainHeight(x, z);
     if (y < 0.6) continue;
     const slope = getLocalSlope(x, z);
     // Rotsblokken op de kliffen langs de kust en op steile bosheuvels
-    const rocky = (inland < 30 && getCliffiness(pol.theta) > 0.5) || slope > 0.45;
+    const rocky = (inland < 30 && getCliffinessAt(x, z) > 0.5) || slope > 0.45;
     if (!rocky) continue;
     const { marginDist } = getClosestNetworkRoad(x, z);
     if (marginDist < 5.5 || getDistToRivers(x, z) < 4) continue;
@@ -729,11 +785,11 @@ function buildBeachTowers() {
   const usedThetas = [];
   for (let k = 0; k < 360 && placed < 5; k++) {
     const theta = -Math.PI + (k / 360) * Math.PI * 2 + 0.31;
-    if (getCliffiness(theta) > 0.12) continue;
     if (usedThetas.some((t) => Math.abs(t - theta) < 0.6)) continue;
     const r = getCoastRadius(theta) - 5;
     const x = ISLAND_CENTER.x + Math.cos(theta) * r;
     const z = ISLAND_CENTER.z + Math.sin(theta) * r;
+    if (getCliffinessAt(x, z) > 0.12) continue;
     const y = getTerrainHeight(x, z);
     if (y < 0.05 || y > 0.9) continue;
     if (getDistToRivers(x, z) < 12) continue;

@@ -34,8 +34,7 @@ export async function measureRiver({ all = false, rivers = [0, 1, 2, 3] } = {}) 
       const road = R.getClosestNetworkRoad(p.x, p.z);
       const bridge = !!(road && road.sample?.onBridge && road.marginDist < p.hw + 6);
       // de monding in zee of het meer en de samenvloeiing lopen natuurlijk uit en tellen niet mee
-      const pol = L.getIslandPolar(p.x, p.z);
-      const nearSea = L.getCoastRadius(pol.theta) - pol.r < 40;
+      const nearSea = L.getCoastDist(p.x, p.z) < 40;
       let nearOther = false; // dicht bij een andere rivier (samenvloeiing)
       R.riverCurves.forEach((o, oi) => {
         if (oi !== idx && o.sampled.some((q) => Math.hypot(q.x - p.x, q.z - p.z) - q.hw < 22)) nearOther = true;

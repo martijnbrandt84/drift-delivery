@@ -20,13 +20,13 @@
 import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, markMutable } from '../core/scene-setup.js';
 import { allRoadNetworks, getClosestNetworkRoad, getDistToRivers, WATER_LEVEL, ringSamples } from './roads.js';
-import { TOWN_STREETS, TOWN_BOUNDS, TOWN_PARK_ZONES, TOWN_ELEV, PAVE_Y, STREET_X, STREET_Z, STREET_HW, N_EDGE } from './town-plan.js';
+import { TOWN_STREETS, TOWN_BOUNDS, TOWN_PARK_ZONES, TOWN_ELEV, PAVE_Y, STREET_HW, SIGNAL_JUNCTIONS, signalApproaches, signalMastSpots } from './town-plan.js';
 import { getTerrainHeight } from './terrain.js';
-import { getIslandPolar, getCoastRadius } from './landscape.js';
+import { getCoastDist } from './landscape.js';
 import { ruralLots, getLotFlatBoxDist } from './water-lots.js';
 import { hardColliders, registerDestructible, destructibles } from '../physics/demolition.js';
 import { buildObstacleIndex, ROAD_SIGN_GAP } from './scenery.js';
-import { clearPaths, streetLampGlow } from '../places/town-kit.js';
+import { clearPaths, streetLampGlow, addLampHead, LAMP_HEAD_H } from '../places/town-kit.js';
 import { signCanvas, signTexture, fitText, fitLines } from '../core/sign-text.js';
 import { logoSignTexture } from '../core/logos.js';
 import { tileOutlines, TILE } from '../core/merge-static.js';
@@ -51,15 +51,7 @@ export const SIGNAL = {
   walk: 6                                            // voetgangers lopen de eerste 6 s van groen, daarna knipperende hand
 };
 export const SIGNAL_CYCLE = 2 * (SIGNAL.green + SIGNAL.yellow + SIGNAL.allRed);
-// De vier kruisingen met lichten (Main Street loopt van Oak tot de bocht bij Cedar: twee echte kruisingen; de andere
-// twee liggen aan Elm Street, waar het verkeer van de valleiweg het dorp in komt)
-export const SIGNAL_JUNCTIONS = [
-  { id: 'main_oak', x: STREET_X.oak, z: STREET_Z.main, offset: 0 },
-  { id: 'main_maple', x: STREET_X.maple, z: STREET_Z.main, offset: 0 },
-  { id: 'elm_lake', x: STREET_X.lake, z: STREET_Z.elm, offset: 0 },
-  { id: 'elm_cedar', x: STREET_X.cedar, z: STREET_Z.elm, offset: 0 }
-];
-// Alle kruisingen lopen in de pas (een groene golf zoals in een klein stadje); zo delen ze één set lampmaterialen.
+export { SIGNAL_JUNCTIONS };
 // stopstreep: zo ver voor het midden van het kruispunt (rand van de dwarsstraat + 2,4 m voor de oversteek)
 export const STOP_LINE_D = STREET_HW + 2.4;
 
@@ -82,31 +74,6 @@ function walkState(j, axis, t) {
   return 'hand';
 }
 export let signalClock = 0;
-
-// aanrijrichtingen per kruispunt uit het stratenplan: een arm waar een straat > 5 m voorbij het kruispunt doorloopt
-const zOf = (v) => (v === 'lake' ? N_EDGE - 20 : v === 'valley' ? 200 : v);
-function approachesOf(j) {
-  const out = [];
-  for (const st of TOWN_STREETS) {
-    if (st.axis === 'z' && Math.abs(st.x - j.x) < 0.5) {
-      const z0 = Math.min(zOf(st.from), zOf(st.to));
-      const z1 = Math.max(zOf(st.from), zOf(st.to));
-      if (z0 < j.z - 5 && z1 >= j.z) out.push({ fx: 0, fz: 1, axis: 'z', hw: st.hw, street: st }); // van het noorden
-      if (z1 > j.z + 5 && z0 <= j.z) out.push({ fx: 0, fz: -1, axis: 'z', hw: st.hw, street: st }); // van het zuiden
-    }
-    if (st.axis === 'x' && Math.abs(st.z - j.z) < 0.5) {
-      if (st.from < j.x - 5 && st.to >= j.x) out.push({ fx: 1, fz: 0, axis: 'x', hw: st.hw, street: st });
-      if (st.to > j.x + 5 && st.from <= j.x) out.push({ fx: -1, fz: 0, axis: 'x', hw: st.hw, street: st });
-    }
-  }
-  // naam van de dwarsstraat (voor het bord op de arm)
-  out.forEach((a) => {
-    const cross = TOWN_STREETS.find((s) => s.axis !== a.axis && (s.axis === 'z' ? Math.abs(s.x - j.x) < 0.5 : Math.abs(s.z - j.z) < 0.5));
-    a.crossName = cross ? cross.name : '';
-    a.crossHw = cross ? cross.hw : STREET_HW;
-  });
-  return out;
-}
 
 // Moet een voertuig op (x, z), rijrichting (fx, fz), stoppen voor een licht? Geeft de afstand (m) van de neus tot de
 // stopstreep, of Infinity. halfLen: halve lengte van het voertuig; speed: om bij oranje te beslissen (kan het nog
@@ -220,11 +187,6 @@ function signalArm(len, d, mats, axis, bladeName, flipHead = false) {
   const arm = createOutlinedMesh(new THREE.CylinderGeometry(0.055, 0.085, len, 8).rotateZ(Math.PI / 2), ironMat, 0.014, true);
   arm.position.set(-len / 2, SIGNAL.armY, 0);
   g.add(arm);
-  // schoor van de mast naar de arm
-  const tie = createOutlinedMesh(new THREE.CylinderGeometry(0.025, 0.025, 2.6, 6), ironMat, 0.01, false);
-  tie.position.set(-1.1, SIGNAL.armY + 0.4, 0);
-  tie.rotation.z = Math.atan2(2.2, -0.8);
-  g.add(tie);
   const head = signalHead(mats, axis);
   head.position.set(-d, SIGNAL.armY - 0.08 - SIGNAL.headH / 2, 0);
   if (flipHead) head.rotation.y = Math.PI;
@@ -234,11 +196,11 @@ function signalArm(len, d, mats, axis, bladeName, flipHead = false) {
     const bm = bladeTex.get(bladeName);
     const bx = -Math.min(1.75, Math.max(1.4, d - 1.6));
     const blade = createOutlinedMesh(new THREE.BoxGeometry(2.2, 0.46, 0.04), bladeBoxMat, 0.012, false);
-    blade.position.set(bx, SIGNAL.armY + 0.42, 0);
+    blade.position.set(bx, BLADE_Y, 0);
     g.add(blade);
     [1, -1].forEach((sd) => {
       const face = new THREE.Mesh(bladeFaceGeo, bm);
-      face.position.set(bx, SIGNAL.armY + 0.42, sd * 0.024);
+      face.position.set(bx, BLADE_Y, sd * 0.024);
       if (sd < 0) face.rotation.y = Math.PI;
       g.add(face);
     });
@@ -246,6 +208,7 @@ function signalArm(len, d, mats, axis, bladeName, flipHead = false) {
   return g;
 }
 const bladeBoxMat = makeToonMat(0x1f6b3a);
+const BLADE_Y = SIGNAL.armY - 0.36; // het straatnaambord hangt onder de arm
 const bladeFaceGeo = new THREE.PlaneGeometry(2.16, 0.42);
 
 // Mast op de hoek voorbij het kruispunt rechts van aanrijrichting a. Arm 1 hangt één licht boven de rijstrook van a.
@@ -272,10 +235,22 @@ function buildSignalMast(a, b, along, mats) {
     const d2 = along + b.hw / 2;
     // de arm wijst naar lokaal +z; het licht draait om en kijkt naar lokaal -x (de bestuurder van b komt van die kant)
     const arm2 = signalArm(d2 + 0.6, d2, mats, b.axis, b.crossName, true);
-    arm2.rotation.y = Math.PI / 2;
-    arm2.position.y = 0.25; // net boven arm 1, zodat de armen niet door elkaar lopen
+    arm2.rotation.y = Math.PI / 2; // even hoog als arm 1
     g.add(arm2);
   }
+  // de straatlamp van de hoek zit aan de mast: de lantaarnkop van het eiland op een korte beugel naar de stoephoek
+  // (schuin van beide straten af), op de hoogte van de gewone lantaarns
+  const lampY = 4.3 - LAMP_HEAD_H;
+  const lx = 0.55;
+  const lz = -0.55;
+  const bracket = createOutlinedMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 6).rotateZ(Math.PI / 2), ironMat, 0.01, false);
+  bracket.rotation.y = Math.atan2(-lz, lx);
+  bracket.position.set(lx / 2, lampY - 0.05, lz / 2);
+  g.add(bracket);
+  const lamp = new THREE.Group();
+  addLampHead(lamp, 0, lampY);
+  lamp.position.set(lx, 0, lz);
+  g.add(lamp);
   // voetgangerslichten op de mast: naar de overkant van de eigen straat en naar de overkant van de dwarsstraat
   const other = a.axis === 'x' ? 'z' : 'x';
   [[-Math.PI / 2, other], [0, a.axis]].forEach(([ry, ax]) => {
@@ -296,27 +271,6 @@ function buildSignalMast(a, b, along, mats) {
 }
 const pedIconGeo = new THREE.PlaneGeometry(0.26, 0.26);
 
-// staat er iets los (lantaarn, brandkraan, bankje, boom in een rooster) binnen r van (x, z)?
-function looseNear(x, z, r) {
-  return destructibles.some((d) => d.kind !== 'tree' && d.kind !== 'shrub' && (d.x - x) ** 2 + (d.z - z) ** 2 < (r + (d.r || 0.3) * 0.5) ** 2) ||
-    hardColliders.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < (r * 0.6 + c.r) ** 2);
-}
-// Welke aanrijrichtingen delen een mast? a krijgt de mast; b is de richting rechts van a (de hoek is voor b de
-// verre linkerhoek). Zoveel mogelijk paren; wat overblijft (een T-kruising) krijgt een mast met één arm.
-function pairApproaches(list) {
-  const isB = (a, b) => Math.abs(b.fx - -a.fz) < 0.01 && Math.abs(b.fz - a.fx) < 0.01;
-  let best = [];
-  const search = (left, acc) => {
-    if (!left.length) { if (!best.length || acc.length < best.length) best = acc.slice(); return; }
-    const [a, ...rest] = left;
-    for (const b of rest) if (isB(a, b)) search(rest.filter((q) => q !== b), [...acc, [a, b]]);
-    for (const b of rest) if (isB(b, a)) search(rest.filter((q) => q !== b), [...acc, [b, a]]);
-    search(rest, [...acc, [a, null]]);
-  };
-  search(list, []);
-  return best;
-}
-
 function buildSignals(idx) {
   handTex = iconTexture('hand');
   walkTex = iconTexture('walk');
@@ -333,32 +287,21 @@ function buildSignals(idx) {
   }
   signalMats = mats;
   for (const j of SIGNAL_JUNCTIONS) {
-    j.approaches = approachesOf(j);
+    j.approaches = signalApproaches(j);
     j.masts = [];
     j.heads = 0;
-    for (const [a, b] of pairApproaches(j.approaches)) {
-      // hoekpunt van de stoep voorbij het kruispunt, rechts van a; 0,9 m van de stoeprand; opschuiven langs de stoep
-      const rx = -a.fz;
-      const rz = a.fx;
-      let px = 0;
-      let pz = 0;
-      let along = 0;
-      for (let k = 0; k <= 10; k++) {
-        along = a.crossHw + 0.9 + k * 0.6;
-        px = j.x + a.fx * along + rx * (a.hw + 0.9);
-        pz = j.z + a.fz * along + rz * (a.hw + 0.9);
-        const near = idx.near(px, pz, 1);
-        const busy = [0.4, 1.5, 3].some((h) => [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]].some(([ox, oz]) => idx.hits(px + ox, PAVE_Y + h, pz + oz, near))) ||
-          looseNear(px, pz, 1.4);
-        if (!busy) break;
-      }
-      const g = buildSignalMast(a, b, along, mats);
-      g.position.set(px, PAVE_Y, pz);
-      scene.add(g);
-      hardColliders.push({ x: px, z: pz, r: 0.3 });
-      j.masts.push({ x: px, z: pz, axis: a.axis, fx: a.fx, fz: a.fz, arms: b ? 2 : 1 });
-      j.heads += b ? 2 : 1;
-    }
+  }
+  // de masten staan op de plek van de hoeklantaarns (die zet Downtown daar niet neer; de mast draagt de lamp)
+  for (const m of signalMastSpots()) {
+    const { j, a, b } = m;
+    const g = buildSignalMast(a, b, m.along, mats);
+    g.position.set(m.x, PAVE_Y, m.z);
+    scene.add(g);
+    hardColliders.push({ x: m.x, z: m.z, r: 0.3, fixed: true });
+    j.masts.push({ x: m.x, z: m.z, axis: a.axis, fx: a.fx, fz: a.fz, arms: b ? 2 : 1 });
+    j.heads += b ? 2 : 1;
+  }
+  for (const j of SIGNAL_JUNCTIONS) {
     // stopstreep over de eigen rijstrook, per aanrijrichting
     for (const a of j.approaches) {
       const rx = -a.fz;
@@ -607,7 +550,7 @@ function regTexture(type, value) {
       tri(30);
       x.fill();
       x.fillStyle = '#c8202a';
-      fitText(x, 'YIELD', 128, 118, 128, 44, { role: 'sub' });
+      fitText(x, 'YIELD', 128, 114, 164, 76, { role: 'sub', weight: 800 });
     }
   } else {
     // in de verhouding van het bord (0,61 x 0,76 m); SPEED LIMIT op de kleinste leesbare maat (0,1 m), het getal groot
@@ -679,7 +622,7 @@ function placeRegSign(idx, type, value, s, fx, fz, back, roadId) {
     const z = s.z - fz * (back + d) + rz * dist;
     if (inTownZone(x, z) && value !== 25) continue;
     const rs = getClosestNetworkRoad(x, z);
-    if (rs.marginDist < ROAD_SIGN_GAP - 0.2) continue;
+    if (rs.marginDist < ROAD_SIGN_GAP - 0.2 || rs.marginDist > ROAD_SIGN_GAP + 1.8) continue; // in een bocht niet van de weg af
     if (idx.onRoadOrDriveway(x, z, ROAD_SIGN_GAP - 0.2, 0.6)) continue;
     const y = getTerrainHeight(x, z);
     if (y < WATER_LEVEL + 0.3) continue;
@@ -843,8 +786,7 @@ function buildBillboards(idx) {
         const x = s.x + rx * off;
         const z = s.z + rz * off;
         if (inTownZone(x, z) || ruralLots.some((l) => getLotFlatBoxDist(x, z, l) < 35 || Math.hypot(l.x - x, l.z - z) < 45)) continue;
-        const pol = getIslandPolar(x, z);
-        if (getCoastRadius(pol.theta) - pol.r < 32 || getDistToRivers(x, z) < 12) continue; // niet op het strand of aan het water
+        if (getCoastDist(x, z) < 32 || getDistToRivers(x, z) < 12) continue; // niet op het strand of aan het water
         const y = getTerrainHeight(x, z);
         // dwars op de weg, ~30 graden naar het naderende verkeer en iets naar de weg gedraaid
         const faceYaw = Math.atan2(-fx * Math.cos(0.5) - rx * Math.sin(0.5), -fz * Math.cos(0.5) - rz * Math.sin(0.5));

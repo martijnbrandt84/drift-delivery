@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getCoastDist } from './landscape.js';
 import {
   scene, makeToonMat, registerSeasonalMat, createMergedToonProp, instantiateBakedProp,
   pineSnowCapObjects, deciduousFoliageObjects
@@ -245,6 +246,7 @@ while (placedTrees < 360 && attempts < 5400) {
   if (!isInDenseGrove(tx, tz) && groveDensity < -0.22 && Math.random() < 0.72) continue;
 
   const ty = getTerrainHeight(tx, tz);
+  if (getCoastDist(tx, tz) < 4) continue; // niet op de klif- of strandrand
   if (ty < 0.65 || ty > 16.0) continue;
   if (getLocalSlope(tx, tz) > 0.55) continue;
 
@@ -287,6 +289,7 @@ while (placedShrubs < 240 && shrubTries < 3600) {
   if (isInsideTownFootprint(sx, sz, 2.5) || isNearAnyRuralLot(sx, sz, 10) || isNearAnyDriveway(sx, sz, 1.8)) continue;
 
   const sy = getTerrainHeight(sx, sz);
+  if (getCoastDist(sx, sz) < 4) continue; // niet op de klif- of strandrand
   if (sy < 0.45 || sy > 13.5) continue;
   if (getLocalSlope(sx, sz) > 0.5) continue;
   const { marginDist } = getClosestNetworkRoad(sx, sz);

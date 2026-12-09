@@ -4,7 +4,7 @@ import {
 } from '../core/scene-setup.js';
 import { WATER_LEVEL, getClosestNetworkRoad, getDistToRivers } from './roads.js';
 import { ruralLots } from './water-lots.js';
-import { ISLAND_CENTER, getIslandPolar, getCoastRadius, MOOSE_LAKE, FOX_LAKE } from './landscape.js';
+import { ISLAND_CENTER, getIslandPolar, getCoastRadius, getCoastDist, MOOSE_LAKE, FOX_LAKE } from './landscape.js';
 import { destructibles, registerInstancedDestructible } from '../physics/demolition.js';
 import { getTerrainHeight, getLocalSlope } from './terrain.js';
 import { isInsideTownFootprint, isNearAnyDriveway, isInsideAnyLotArea, bakedPineTrunk, pineNeedleParts, bakedPineSnow } from './props.js';
@@ -69,8 +69,7 @@ function forestDensity(x, z) {
 }
 
 function landOk(x, z, roadMargin = 4) {
-  const pol = getIslandPolar(x, z);
-  if (pol.r > getCoastRadius(pol.theta) - 8) return false;
+  if (getCoastDist(x, z) < 8) return false;
   if (getClosestNetworkRoad(x, z).marginDist < roadMargin) return false;
   if (isInsideTownFootprint(x, z, 6) || lotBlocked(x, z) || isNearAnyDriveway(x, z, 3)) return false;
   return true;
@@ -373,8 +372,7 @@ for (let a = 0; a < 40000 && (ferns.length < 900 || logs.length < 60 || deads.le
 // Riet en lisdodden langs meren en rivieren (niet aan zee)
 for (let a = 0; a < 40000 && reeds.length < 650; a++) {
   const p = randomIslandPoint(0);
-  const pol = getIslandPolar(p.x, p.z);
-  if (pol.r > getCoastRadius(pol.theta) - 30) continue;
+  if (getCoastDist(p.x, p.z) < 30) continue;
   const y = getTerrainHeight(p.x, p.z);
   if (y < WATER_LEVEL - 0.25 || y > WATER_LEVEL + 0.5) continue;
   if (getClosestNetworkRoad(p.x, p.z).marginDist < 3) continue;

@@ -275,6 +275,7 @@ export function createHedgeRun({ toWorld, yaw, x0, z0, x1, z1, height, thick, ma
 // ---------------------------------------------------------
 const lampIronMat = makeToonMat(0x22262a);
 const lampGlassGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.54, 12);
+export function addLampHead(g, x, y) { lampHead(g, x, y); }
 function lampHead(g, x, y) {
   // y = onderkant van de kop
   const collar = createOutlinedMesh(new THREE.CylinderGeometry(0.16, 0.13, 0.08, 10), lampIronMat, 0.012, false);

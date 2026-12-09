@@ -7,7 +7,7 @@ import {
 import {
   MAIN_HALF_WIDTH, lakeSamples, valleySamples, streetSampleSets, INTERSECTIONS,
   isInsideIntersection, allRoadNetworks, LAKE_BRIDGES, lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU,
-  valleyCurve, VALLEY_BRIDGES, getValleyBaseElev, getValleyBridgeAtU, outerRoadDefs, getClosestNetworkRoad, WATER_LEVEL
+  valleyCurve, VALLEY_BRIDGES, getValleyBaseElev, getValleyBridgeAtU, outerRoadDefs, getClosestNetworkRoad, WATER_LEVEL, ROAD_PADS
 } from './roads.js';
 import { driveways } from './water-lots.js';
 import { hardColliders, registerDestructible } from '../physics/demolition.js';
@@ -315,7 +315,17 @@ function buildCompleteRoadSystem() {
   renderRoadSampleRuns(lakeSamples, true, MAIN_HALF_WIDTH, true);
   renderRoadSampleRuns(valleySamples, false, MAIN_HALF_WIDTH, true);
   streetSampleSets.forEach((st) => renderRoadSampleRuns(st.samples, false, st.def.halfWidth, true));
-  outerRoadDefs.forEach((def) => renderRoadSampleRuns(def.samples, def.isClosed, MAIN_HALF_WIDTH, true));
+  outerRoadDefs.forEach((def) => {
+    // doodlopend met keerlus: het weglint houdt op in de lus (de asfaltplaat neemt het over, zonder randen erdoorheen)
+    const pad = ROAD_PADS.find((p) => p.id === def.id);
+    let S = def.samples;
+    if (pad) {
+      let n = S.length;
+      while (n > 2 && Math.hypot(S[n - 1].x - pad.x, S[n - 1].z - pad.z) < pad.r - 1.5) n--;
+      S = S.slice(0, n);
+    }
+    renderRoadSampleRuns(S, def.isClosed, MAIN_HALF_WIDTH, true);
+  });
 
   INTERSECTIONS.forEach((inter, ii) => {
     if (inter.town) return; // kruispunten in het dorp: de straten overlappen elkaar (geen ronde asfaltschijf)

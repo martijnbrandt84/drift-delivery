@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeToonMat, createOutlinedMesh, christmasGroup, addOutline } from '../core/scene-setup.js';
 import { WATER_LEVEL } from '../world/roads.js';
 import { ruralLots } from '../world/water-lots.js';
-import { ISLAND_CENTER, getIslandPolar, getCoastRadius } from '../world/landscape.js';
+import { ISLAND_CENTER, getIslandPolar, getCoastRadius, getCoastDist } from '../world/landscape.js';
 import { destructibles, registerDestructible } from '../physics/demolition.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { iceState } from '../world/drive-surface.js';
@@ -34,7 +34,7 @@ const iceMask = new Uint8Array(ICE_N * ICE_N);
 function cellIsIce(x, z) {
   const pol = getIslandPolar(x, z);
   // De open oceaan bevriest niet; alles binnen de kustlijn wel (meren, rivieren, fjord)
-  if (getCoastRadius(pol.theta) - pol.r < 4) return false;
+  if (getCoastDist(x, z) < 4) return false;
   return getTerrainHeight(x, z) < WATER_LEVEL - 0.04;
 }
 

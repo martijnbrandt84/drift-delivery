@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { TOWN_ELEV, TOWN_BOUNDS, TOWN_STREETS, TOWN_JUNCTIONS, STREET_X, STREET_Z } from './town-plan.js';
 import {
-  ISLAND_CENTER, getNaturalGroundBase, getIslandPolar, getCoastRadius
+  ISLAND_CENTER, getNaturalGroundBase, getIslandPolar, getCoastRadius, getCoastDist
 } from './landscape.js';
 
 // =========================================================
 // WEGENNET & SUPERSNELLE O(1) SPATIAL GRID LOOKUP!
 // =========================================================
-export const WORLD_LIMIT = 420;
+// rijgrens: halve maat van het vierkant rond WORLD_CENTER (landscape.js) waar je binnen blijft (20 m binnen het terrein)
+export const WORLD_LIMIT = 510;
 export const MAIN_HALF_WIDTH = 4.8;
 export const STREET_HALF_WIDTH = 4.1;
 export { TOWN_ELEV, TOWN_BOUNDS };
@@ -181,19 +182,28 @@ function createRiverFromBridgeSample(centerS, halfWidth, flowsIntoLake = true, b
         new THREE.Vector3(centerS.x + outX * 85 + sideX * 12, 0, centerS.z + outZ * 85 + sideZ * 12)
       ];
 
-  // Doortrekken naar zee: in de laatste stroomrichting verder meanderen tot voorbij de kustlijn
-  for (let k = 0; k < 8; k++) {
+  // Doortrekken naar zee: in de laatste stroomrichting verder meanderen tot net voorbij de kustlijn, bijgestuurd naar
+  // de dichtstbijzijnde zee (de richting waarin de afstand tot de kust daalt), zodat de rivier in een baai niet langs
+  // de kust blijft lopen
+  for (let k = 0; k < 12; k++) {
     const last = pts[pts.length - 1];
-    const pol = getIslandPolar(last.x, last.z);
-    if (pol.r > getCoastRadius(pol.theta) + 30) break;
+    if (getCoastDist(last.x, last.z) < -20) break;
     const prev = pts[pts.length - 2];
     const dir = new THREE.Vector3(last.x - prev.x, 0, last.z - prev.z).normalize();
-    // Zachte bijsturing richting open zee zodat de rivier niet langs de kust blijft lopen
+    const gx = getCoastDist(last.x - 2, last.z) - getCoastDist(last.x + 2, last.z);
+    const gz = getCoastDist(last.x, last.z - 2) - getCoastDist(last.x, last.z + 2);
+    const seaward = new THREE.Vector3(gx, 0, gz).normalize();
+    // ver van de kust zoals altijd (zacht weg van het eilandmidden, zodat de loop en de bruggen onderweg niet
+    // verschuiven); binnen ~80 m van de kust naar de dichtstbijzijnde zee
     const radial = new THREE.Vector3(last.x - ISLAND_CENTER.x, 0, last.z - ISLAND_CENTER.z).normalize();
-    dir.lerp(radial, 0.35).normalize();
+    const near = THREE.MathUtils.smoothstep(80 - getCoastDist(last.x, last.z), 0, 40);
+    dir.lerp(radial.lerp(seaward, near), THREE.MathUtils.lerp(0.35, 0.75, near)).normalize();
     const wiggle = (k % 2 === 0 ? 1 : -1) * 9 * bendSign;
-    pts.push(new THREE.Vector3(last.x + dir.x * 55 - dir.z * wiggle, 0, last.z + dir.z * 55 + dir.x * wiggle));
+    const step = getCoastDist(last.x, last.z) < 40 ? 30 : 55;
+    pts.push(new THREE.Vector3(last.x + dir.x * step - dir.z * wiggle * (step / 55), 0, last.z + dir.z * step + dir.x * wiggle * (step / 55)));
   }
+  // de vaste ontwerppunten kunnen al ver op zee liggen: niet verder dan ~20 m de zee in
+  while (pts.length > 4 && getCoastDist(pts[pts.length - 2].x, pts[pts.length - 2].z) < -20) pts.pop();
 
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
   const count = Math.max(70, Math.round(curve.getLength() / 3.2));
@@ -257,6 +267,9 @@ function naturalizeRiver(riv, seed, { shift = 2.5, keepNear = [], eastLimit = nu
   const s = [0];
   for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
   const total = s[n - 1];
+  // waar de rivier de zee in gaat (langs de rivier gemeten); de monding waaiert alleen over de laatste ~70 m daarvoor uit
+  let sEntry = total;
+  for (let i = 0; i < n; i++) if (getCoastDist(pts[i].x, pts[i].z) < 0) { sEntry = s[i]; break; }
   const moved = pts.map((p, i) => {
     const a = pts[Math.max(0, i - 2)];
     const b = pts[Math.min(n - 1, i + 2)];
@@ -274,8 +287,7 @@ function naturalizeRiver(riv, seed, { shift = 2.5, keepNear = [], eastLimit = nu
     }
     const wv = 1 + 0.10 * Math.sin((2 * Math.PI * s[i]) / 150 + seed * 1.7) + 0.05 * Math.sin((2 * Math.PI * s[i]) / 61 + seed * 3.1);
     // monding als een trompet: de laatste ~70 m voor de kust eerst geleidelijk, op het strand sterk uitwaaierend
-    const pol = getIslandPolar(p.x, p.z);
-    const mf = THREE.MathUtils.smoothstep(70 - (getCoastRadius(pol.theta) - pol.r), 0, 80);
+    const mf = THREE.MathUtils.smoothstep(70 - (sEntry - s[i]), 0, 80);
     const mouth = estuary * mf * mf;
     return { x, z, hw: p.hw * wv * (1 + mouth) };
   });
@@ -286,7 +298,7 @@ function naturalizeRiver(riv, seed, { shift = 2.5, keepNear = [], eastLimit = nu
   const fixed = [lakeBridge0Sample, lakeBridge1Sample, valleyBridgeSample, valleyCreekSample];
   const townEdge = (z) => (z > 76 && z < 152 ? -72 : null); // langs het dorp niet dichter bij de stad
   // de zuidelijke rivier heeft al een brede monding (widenTo); de Bear River en Meadow Brook waaieren bij zee uit
-  const estuary = [0, 1.8, 1.4, 0];
+  const estuary = [0, 1.1, 1.4, 0];
   riverCurves.forEach((riv, i) => naturalizeRiver(riv, 0.9 + i * 1.37, { keepNear: fixed, eastLimit: townEdge, estuary: estuary[i] }));
 }
 
@@ -729,8 +741,7 @@ function buildRoadProfile(curve, closed, opts = {}) {
     let realWater = false;
     for (let k = 0; k < len && !realWater; k++) {
       const p = pts[wrap(a + k)];
-      const pol = getIslandPolar(p.x, p.z);
-      if (pol.r > getCoastRadius(pol.theta) - 30 || getDistToRivers(p.x, p.z) < 2) realWater = true;
+      if (getCoastDist(p.x, p.z) < 30 || getDistToRivers(p.x, p.z) < 2) realWater = true;
     }
     if (!realWater) return; // landinwaartse laagte: wordt land, de weg loopt er gewoon overheen
     const uCenter = ((a + (len - 1) * 0.5) / N) % 1;
@@ -861,7 +872,12 @@ const RING_JUNCTION_POINTS = {
   east: [228, -89],
   prairie: [152, 270],
   trailWest: [-257, -45],
-  trailNorth: [-64, -276]
+  trailNorth: [-64, -276],
+  // uitbreiding van het eiland (plan A): South Shore Drive, Cape Road en de lus over de noordoostkaap
+  shoreWest: [-113, 309],
+  cape: [-292, 77],
+  neCapeA: [169, -156],
+  neCapeB: [269, -38]
 };
 export const RING_JUNCTIONS = {};
 Object.entries(RING_JUNCTION_POINTS).forEach(([key, [x, z]]) => {
@@ -906,13 +922,15 @@ function ringEndpoint(ringJ, fromInside = true) {
 }
 
 function makeLinkRoad(id, a, b, midPoints, smoothM = 40, teePoints = []) {
-  // a en b: { x, z, y, outX, outZ } met out = richting waarin de nieuwe weg vertrekt
+  // a en b: { x, z, y, outX, outZ } met out = richting waarin de nieuwe weg vertrekt; b = { x, z, dead: true } is een
+  // doodlopend eind (geen aansluiting, de hoogte volgt het land)
   const wps = [
     new THREE.Vector3(a.x - a.outX * 1.2, 0, a.z - a.outZ * 1.2),
     new THREE.Vector3(a.x + a.outX * 16, 0, a.z + a.outZ * 16),
     ...midPoints.map((p) => new THREE.Vector3(p[0], 0, p[1])),
-    new THREE.Vector3(b.x + b.outX * 16, 0, b.z + b.outZ * 16),
-    new THREE.Vector3(b.x - b.outX * 1.2, 0, b.z - b.outZ * 1.2)
+    ...(b.dead
+      ? [new THREE.Vector3(b.x, 0, b.z)]
+      : [new THREE.Vector3(b.x + b.outX * 16, 0, b.z + b.outZ * 16), new THREE.Vector3(b.x - b.outX * 1.2, 0, b.z - b.outZ * 1.2)])
   ];
   const curve = new THREE.CatmullRomCurve3(wps, false, 'centripetal', 0.5);
   const teeFlats = teePoints.map(([tx, tz]) => ({ u: closestUOnCurve(curve, tx, tz, false), flatM: 6, blendM: 30 }));
@@ -922,7 +940,8 @@ function makeLinkRoad(id, a, b, midPoints, smoothM = 40, teePoints = []) {
     minY: 1.8,
     flats: [
       { u: 0, y: a.y, flatM: 6, blendM: 34 },
-      { u: 1, y: b.y, flatM: 6, blendM: 34 },
+      // doodlopend: vlak over de keerlus (de hoogte van het land daar)
+      b.dead ? { u: 1, flatM: b.padR + 2, blendM: b.padR + 36 } : { u: 1, y: b.y, flatM: 6, blendM: 34 },
       ...teeFlats
     ]
   });
@@ -989,17 +1008,60 @@ export const branchRoads = [
   )
 ];
 
+// =========================================================
+// WEGEN VAN DE UITBREIDING (plan A)
+// - South Shore Drive: vanaf de Prairie Road (kruising met de kustweg) langs de zuidkust naar de kustweg in het westen
+// - South Link: doorgetrokken over de kustweg tot een T op South Shore Drive bij de inham
+// - Hospital Drive: doodlopend vanaf South Shore Drive, met een keerlus aan het eind
+// - Cape Road: doodlopend over de westkaap naar een uitkijkpunt
+// - Cape Loop: over de noordoostkaap (de kustweg buigt hier om, het oude stuk blijft); Fox Lake Road loopt door tot
+//   de lus
+// =========================================================
+const deadEnd = (x, z, padR) => ({ x, z, dead: true, padR });
+const southShore = makeLinkRoad(
+  'south_shore_drive',
+  ringEndpoint(RING_JUNCTIONS.prairie, false),
+  ringEndpoint(RING_JUNCTIONS.shoreWest, false),
+  [[169, 304], [149, 348], [133, 392], [123, 436], [104, 479], [63, 496], [21, 514], [-22, 521], [-57, 491], [-86, 455], [-100, 412], [-107, 364]],
+  36,
+  [[133, 392], [-100, 410]]
+);
+const neCape = makeLinkRoad(
+  'cape_loop',
+  ringEndpoint(RING_JUNCTIONS.neCapeA, false),
+  ringEndpoint(RING_JUNCTIONS.neCapeB, false),
+  [[204, -167], [238, -176], [273, -175], [292, -145], [300, -110], [297, -75]],
+  34,
+  [[299, -100]]
+);
+export const coastRoads = [
+  southShore,
+  makeLinkRoad('south_link_ext', ringEndpoint(RING_JUNCTIONS.south, false), teeJunction(southShore, 0, 80, 315), [[94, 341], [104, 370]], 30),
+  makeLinkRoad('hospital_drive', teeJunction(southShore, 1, 5, 395), deadEnd(5, 395, 12), [[-77, 404], [-51, 401], [-22, 398]], 30),
+  makeLinkRoad('cape_road', ringEndpoint(RING_JUNCTIONS.cape, false), deadEnd(-432, -20, 9), [[-322, 74], [-353, 72], [-382, 62], [-408, 45], [-424, 19]], 30),
+  neCape,
+  makeLinkRoad('fox_lake_ext', ringEndpoint(RING_JUNCTIONS.east, false), teeJunction(neCape, 0, 228, -89), [[252, -98], [277, -101]], 26)
+];
+// Keerlus aan een doodlopend eind: een ronde asfaltplaat (straal r) waar je omkeert
+export const ROAD_PADS = [];
+
 export const outerRoadDefs = [
   { id: 'coast_hwy', curve: ringCurve, elevFn: getRingBaseElev, bridgeFn: getRingBridgeAtU, bridges: RING_BRIDGES, isClosed: true },
   ...connectorRoads.map((c) => ({ ...c, isClosed: false })),
   { ...timberTrail, isClosed: false },
-  ...branchRoads.map((c) => ({ ...c, isClosed: false }))
+  ...branchRoads.map((c) => ({ ...c, isClosed: false })),
+  ...coastRoads.map((c) => ({ ...c, isClosed: false }))
 ];
 outerRoadDefs.forEach((def) => {
   const count = Math.max(80, Math.round(def.curve.getLength() / 0.85));
   def.samples = sampleRoadCurve(def.id, def.curve, count, def.isClosed, MAIN_HALF_WIDTH, def.elevFn, def.bridgeFn);
 });
 export const ringSamples = outerRoadDefs[0].samples;
+coastRoads.filter((c) => c.ringJ.dead).forEach((c) => {
+  const def = outerRoadDefs.find((d) => d.id === c.id);
+  const e = def.samples[def.samples.length - 1];
+  ROAD_PADS.push({ x: e.x, z: e.z, y: e.y, r: c.ringJ.padR, id: c.id });
+});
 
 export const allRoadNetworks = [
   { id: 'lake_loop', samples: lakeSamples, halfWidth: MAIN_HALF_WIDTH, isClosed: true },
@@ -1035,6 +1097,25 @@ allRoadNetworks.forEach((net) => {
       }
     }
   });
+});
+
+// keerlussen tellen mee als weg (een punt met de straal van de lus als halve breedte): er komt niets op te staan, het
+// land eronder ligt vlak en je rijdt erop over asfalt
+ROAD_PADS.forEach((pad) => {
+  const def = outerRoadDefs.find((d) => d.id === pad.id);
+  const e = def.samples[def.samples.length - 1];
+  const s = { ...e, x: pad.x, z: pad.z, y: pad.y, halfWidth: pad.r, pad: true };
+  const globalIdx = allFlatRoadSamples.length;
+  allFlatRoadSamples.push(s);
+  const cx = Math.floor(s.x / ROAD_HASH_CELL);
+  const cz = Math.floor(s.z / ROAD_HASH_CELL);
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -2; dz <= 2; dz++) {
+      const key = roadHashKey(cx + dx, cz + dz);
+      if (!roadSpatialMap.has(key)) roadSpatialMap.set(key, []);
+      roadSpatialMap.get(key).push(globalIdx);
+    }
+  }
 });
 
 export function getClosestNetworkRoad(x, z) {
@@ -1097,8 +1178,18 @@ export const INTERSECTIONS = [
   ...branchRoads.flatMap((c) => [
     { x: c.host.x, z: c.host.z, y: c.host.y, r: 7.8 },
     { x: c.ringJ.x, z: c.ringJ.z, y: c.ringJ.y, r: 7.8 }
-  ])
+  ]),
+  ...coastRoads.flatMap((c) => [
+    { x: c.host.x, z: c.host.z, y: c.host.y, r: 7.8 },
+    ...(c.ringJ.dead ? [] : [{ x: c.ringJ.x, z: c.ringJ.z, y: c.ringJ.y, r: 7.8 }])
+  ]),
+  // keerlussen (asfaltplaat met de straal van de lus; r / 0,78 omdat road-meshes de plaat op 0,78 x r tekent)
+  ...ROAD_PADS.map((p) => ({ x: p.x, z: p.z, y: p.y, r: p.r / 0.78, pad: true }))
 ];
+// een kustwegaansluiting met wegen aan beide kanten (kruising) maar één keer
+for (let i = INTERSECTIONS.length - 1; i > 0; i--) {
+  if (INTERSECTIONS.slice(0, i).some((o) => Math.hypot(o.x - INTERSECTIONS[i].x, o.z - INTERSECTIONS[i].z) < 1)) INTERSECTIONS.splice(i, 1);
+}
 
 export function isInsideIntersection(x, z, extraR = 0) {
   for (const inter of INTERSECTIONS) {

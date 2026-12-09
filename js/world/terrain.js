@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { scene, toonGradient } from '../core/scene-setup.js';
-import { TOWN_ELEV, WATER_LEVEL, getClosestNetworkRoad, getRiverEdge } from './roads.js';
+import { TOWN_ELEV, WATER_LEVEL, getClosestNetworkRoad, getRiverEdge, ROAD_PADS } from './roads.js';
 import { TOWN_PLATEAU, townGroundIsLow } from './town-plan.js';
 import { getLakeShoreRadius, SANDBAR_ISLAND, getDistToRivers, ruralLots, driveways } from './water-lots.js';
-import { getNaturalGroundBase, OCEAN_FLOOR, ISLAND_CENTER, getIslandPolar, getCoastRadius, MOOSE_LAKE, FOX_LAKE } from './landscape.js';
+import { getNaturalGroundBase, OCEAN_FLOOR, ISLAND_CENTER, getIslandPolar, getCoastRadius, getCoastDist, MOOSE_LAKE, FOX_LAKE, WILLOW_POND, lakeDist, WORLD_CENTER, WORLD_HALF } from './landscape.js';
 import { markDynamic } from '../core/static.js';
 
 function getOrientedBoxDist(x, z, lot, minLX, maxLX, minLZ, maxLZ) {
@@ -59,30 +59,33 @@ ruralLots.filter((l) => l.type === 'farm').forEach((lot) => {
   });
 });
 
-// Waar de zee echt begint, per richting vanuit het eilandcentrum: de plek waar het natuurlijke land onder het
-// waterpeil zakt (t.o.v. de kustlijn; in een baai ligt die binnen de kustlijn). Gebruikt voor ronde rivier-mondingen.
-const SHORE_BINS = 1440;
-let shoreTable = null;
-export function getShoreOffset(theta) {
-  if (!shoreTable) {
-    shoreTable = new Float32Array(SHORE_BINS);
-    for (let i = 0; i < SHORE_BINS; i++) {
-      const th = -Math.PI + ((i + 0.5) / SHORE_BINS) * Math.PI * 2;
-      const cR = getCoastRadius(th);
-      let off = -4.5;
-      // van ver landinwaarts naar buiten: de eerste plek waar het land onder water zakt
-      for (let c = 60; c >= -30; c -= 0.5) {
-        const r = cR - c;
-        if (getNaturalGroundBase(ISLAND_CENTER.x + Math.cos(th) * r, ISLAND_CENTER.z + Math.sin(th) * r) < WATER_LEVEL) { off = c; break; }
-      }
-      shoreTable[i] = off;
-    }
+// Waar de zee echt begint bij (x, z), gemeten vanaf de kustlijn (0 = op de lijn, negatief = verder op zee; de getekende
+// kust ligt vlak bij de waterlijn, dus hooguit 15 m landinwaarts zoeken, anders telt een laag rivierdal mee): langs de
+// loodlijn op de kust (de richting waarin getCoastDist het snelst daalt) de eerste plek waar het natuurlijke land onder
+// het waterpeil zakt. Per vak van 8 m bewaard. Gebruikt voor ronde riviermondingen (ook in een baai).
+const shoreCache = new Map();
+export function getShoreOffsetAt(x, z) {
+  const kx = Math.round(x / 8);
+  const kz = Math.round(z / 8);
+  const key = kx * 100000 + kz;
+  const hit = shoreCache.get(key);
+  if (hit !== undefined) return hit;
+  const cx = kx * 8;
+  const cz = kz * 8;
+  const d = getCoastDist(cx, cz);
+  let nx = getCoastDist(cx + 1, cz) - getCoastDist(cx - 1, cz);
+  let nz = getCoastDist(cx, cz + 1) - getCoastDist(cx, cz - 1);
+  const l = Math.hypot(nx, nz) || 1;
+  nx /= l;
+  nz /= l; // naar het land
+  const qx = cx - nx * d;
+  const qz = cz - nz * d; // het kustpunt
+  let off = -4.5;
+  for (let c = 15; c >= -30; c -= 0.5) {
+    if (getNaturalGroundBase(qx + nx * c, qz + nz * c) < WATER_LEVEL) { off = c; break; }
   }
-  const f = ((theta + Math.PI) / (Math.PI * 2)) * SHORE_BINS - 0.5;
-  const i0 = ((Math.floor(f) % SHORE_BINS) + SHORE_BINS) % SHORE_BINS;
-  const i1 = (i0 + 1) % SHORE_BINS;
-  const k = f - Math.floor(f);
-  return shoreTable[i0] * (1 - k) + shoreTable[i1] * k;
+  shoreCache.set(key, off);
+  return off;
 }
 
 function getRawTerrainHeight(x, z) {
@@ -227,6 +230,12 @@ function getRawTerrainHeight(x, z) {
     h = Math.min(h, rs.y - 0.75 + Math.max(0, marginDist - 3.5) * 0.8);
   }
 
+  // Keerlus aan een doodlopende weg: het land ligt vlak onder de asfaltplaat en loopt daarbuiten uit
+  for (const pad of ROAD_PADS) {
+    const d = Math.hypot(x - pad.x, z - pad.z);
+    if (d < pad.r + 14) h = THREE.MathUtils.lerp(pad.y - 0.24, h, THREE.MathUtils.smoothstep(d, pad.r + 0.5, pad.r + 14));
+  }
+
   // Downtown: onder de blokken (stoep en kavels) en in een strook achter de rand komt het land nooit boven de
   // bestrating, ook niet waar een hogere weg (de valleiweg) het terrein optrekt. Onder een straat op dorpshoogte
   // blijft het terrein zoals het is; onder een hoger liggende weg gaat het in de strook mee omlaag (de keermuur loopt
@@ -282,12 +291,12 @@ function getRawTerrainHeight(x, z) {
     const BANK_W = 7;
     // waar ander water begint (de zee bij de monding, de Bear River bij de samenvloeiing) loopt het profiel uit
     const pol = getIslandPolar(x, z);
-    const seaDist = getCoastRadius(pol.theta) - pol.r;
+    const seaDist = getCoastDist(x, z);
     // bij de monding gaan de rivieroever en de echte waterlijn van de zee (getShoreOffset) in een ronde boog in
     // elkaar over (zachte minimum van beide afstanden, straal MOUTH_R, groter bij een bredere rivier) in plaats van
     // een scherpe hoek
     const MOUTH_R = Math.min(40, 6 + edge.hw * 1.3);
-    const cs = seaDist - getShoreOffset(pol.theta);
+    const cs = seaDist - getShoreOffsetAt(x, z);
     const mk = THREE.MathUtils.clamp(0.5 + (0.5 * (cs - edge.d)) / MOUTH_R, 0, 1);
     const d = THREE.MathUtils.lerp(cs, edge.d, mk) - MOUTH_R * mk * (1 - mk);
     riverWetDist = Math.min(riverWetDist, d);
@@ -330,14 +339,14 @@ function getRawTerrainHeight(x, z) {
   // ~0,8 m erboven over ~9 m. Zo valt de waterlijn op een echte helling en loopt hij glad, in plaats van
   // trapjes langs het terreinraster op een vrijwel vlakke rand.
   if (h < 0.8) {
-    const pol = getIslandPolar(x, z);
-    const awayFromSea = pol.r < getCoastRadius(pol.theta) - 10;
+    const awayFromSea = getCoastDist(x, z) > 10;
     if (awayFromSea) {
       const wetDist = Math.min(
         riverWetDist,
         rLake - shoreR,
         Math.hypot(x - MOOSE_LAKE.x, z - MOOSE_LAKE.z) - MOOSE_LAKE.r,
-        Math.hypot(x - FOX_LAKE.x, z - FOX_LAKE.z) - FOX_LAKE.r
+        Math.hypot(x - FOX_LAKE.x, z - FOX_LAKE.z) - FOX_LAKE.r,
+        lakeDist(WILLOW_POND, x, z) - WILLOW_POND.r
       );
       if (wetDist > 0) {
         const floor = THREE.MathUtils.lerp(WATER_LEVEL - 0.7, 0.8, THREE.MathUtils.smoothstep(wetDist, -1.0, 9.0));
@@ -358,10 +367,14 @@ function getRawTerrainHeight(x, z) {
 // =========================================================
 // GEBAKKEN TERREIN + O(1) DRIVESURFACE GRID VOOR 60FPS!
 // =========================================================
-export const TERRAIN_SIZE = 880;
-const TERRAIN_SEGMENTS = 410;
+// het terrein beslaat de hele wereld (WORLD_CENTER, WORLD_HALF in landscape.js); ~2,15 m per vak, zoals altijd
+export const TERRAIN_SIZE = WORLD_HALF * 2;
+const TERRAIN_SEGMENTS = Math.round(TERRAIN_SIZE / (880 / 410));
+const TERRAIN_X0 = WORLD_CENTER.x - WORLD_HALF; // westrand
+const TERRAIN_Z0 = WORLD_CENTER.z - WORLD_HALF; // noordrand
 const groundGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
 groundGeo.rotateX(-Math.PI / 2);
+groundGeo.translate(WORLD_CENTER.x, 0, WORLD_CENTER.z);
 
 const gPos = groundGeo.attributes.position;
 const stride = TERRAIN_SEGMENTS + 1;
@@ -478,9 +491,8 @@ function getFord() {
 }
 
 export function getTerrainHeight(x, z) {
-  const half = TERRAIN_SIZE * 0.5;
-  const gx = THREE.MathUtils.clamp(((x + half) / TERRAIN_SIZE) * TERRAIN_SEGMENTS, 0, TERRAIN_SEGMENTS - 0.001);
-  const gz = THREE.MathUtils.clamp(((z + half) / TERRAIN_SIZE) * TERRAIN_SEGMENTS, 0, TERRAIN_SEGMENTS - 0.001);
+  const gx = THREE.MathUtils.clamp(((x - TERRAIN_X0) / TERRAIN_SIZE) * TERRAIN_SEGMENTS, 0, TERRAIN_SEGMENTS - 0.001);
+  const gz = THREE.MathUtils.clamp(((z - TERRAIN_Z0) / TERRAIN_SIZE) * TERRAIN_SEGMENTS, 0, TERRAIN_SEGMENTS - 0.001);
 
   const ix = Math.floor(gx);
   const iz = Math.floor(gz);
@@ -501,9 +513,8 @@ export function getTerrainHeight(x, z) {
 // het hoogste van de twee mogelijke driehoeken van het rastervak (getTerrainHeight interpoleert bilineair en kan op
 // een bolling net onder het getekende vlak uitkomen). Samen met punten om de meter blijft zo'n laag altijd zichtbaar.
 export function getTerrainCoverHeight(x, z) {
-  const half = TERRAIN_SIZE * 0.5;
-  const gx = THREE.MathUtils.clamp(((x + half) / TERRAIN_SIZE) * TERRAIN_SEGMENTS, 0, TERRAIN_SEGMENTS - 0.001);
-  const gz = THREE.MathUtils.clamp(((z + half) / TERRAIN_SIZE) * TERRAIN_SEGMENTS, 0, TERRAIN_SEGMENTS - 0.001);
+  const gx = THREE.MathUtils.clamp(((x - TERRAIN_X0) / TERRAIN_SIZE) * TERRAIN_SEGMENTS, 0, TERRAIN_SEGMENTS - 0.001);
+  const gz = THREE.MathUtils.clamp(((z - TERRAIN_Z0) / TERRAIN_SIZE) * TERRAIN_SEGMENTS, 0, TERRAIN_SEGMENTS - 0.001);
   const ix = Math.floor(gx);
   const iz = Math.floor(gz);
   const fx = gx - ix;

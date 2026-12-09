@@ -8,7 +8,7 @@ import { getTerrainHeight } from '../world/terrain.js';
 import { iceState } from '../world/drive-surface.js';
 import { getLakeShoreRadius } from '../world/water-lots.js';
 import { isInsideTownFootprint } from '../world/props.js';
-import { MOOSE_LAKE, ISLAND_CENTER, getIslandPolar, getCoastRadius } from '../world/landscape.js';
+import { MOOSE_LAKE, ISLAND_CENTER, getIslandPolar, getCoastRadius, getCoastDist } from '../world/landscape.js';
 import { hardColliders, destructibles } from '../physics/demolition.js';
 import { sound } from '../core/audio.js';
 import { ANIMAL_MASS, KNOCK_STYLE, startKnock, updateKnock, shoveKnocked } from './animal-knock.js';
@@ -1394,9 +1394,7 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     const cz = e.cz + Math.sin(e.driftAng * 0.7) * 60;
     const x = cx + Math.cos(e.ang) * e.radius;
     const z = cz + Math.sin(e.ang) * e.radius;
-    const pol = getIslandPolar(x, z);
-    const coastR = getCoastRadius(pol.theta);
-    const ground = pol.r < coastR ? Math.max(getTerrainHeight(x, z), WATER_LEVEL) : WATER_LEVEL;
+    const ground = getCoastDist(x, z) > 0 ? Math.max(getTerrainHeight(x, z), WATER_LEVEL) : WATER_LEVEL;
     const y = Math.max(ground + 30, e.alt + Math.sin(elapsed * 0.3 + i) * 6);
     e.root.position.set(x, y, z);
     // Richting = raaklijn aan de cirkel, met een schuine bocht

@@ -15,7 +15,7 @@ import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat } from '../
 import { hardColliders, registerDestructible, markLastPlanted } from '../physics/demolition.js';
 import { createDeciduousTreeFast } from '../world/props.js';
 import { tagMap } from '../core/map-tags.js';
-import { TOWN_ELEV, PAVE_Y, WALK, TOWN_BLOCKS, STREET_X, STREET_Z, TOWN_STREETS, N_EDGE, cinemaEdgeX } from '../world/town-plan.js';
+import { TOWN_ELEV, PAVE_Y, WALK, TOWN_BLOCKS, STREET_X, STREET_Z, TOWN_STREETS, N_EDGE, cinemaEdgeX, signalMastSpots } from '../world/town-plan.js';
 import { lakeSamples, getClosestNetworkRoad } from '../world/roads.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { TOWN_WALL_STRIP } from '../world/town-plan.js';
@@ -166,6 +166,8 @@ function placeStreetFurniture(poly, { hydrants = true, skip = [], kind = null } 
   const blocked = (x, z) => skip.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r) || furnitureSpots.some(([fx, fz, fr]) => Math.hypot(x - fx, z - fz) < (fr ?? 3));
   const lamp = (x, z) => {
     if (blocked(x, z)) return;
+    // op een hoek met een verkeerslicht draagt de mast de lamp (world/street-furniture.js)
+    if (signalMastSpots().some((m) => Math.hypot(m.x - x, m.z - z) < 1.5)) { furnitureSpots.push([x, z]); return; }
     createStreetLantern(x, z);
     furnitureSpots.push([x, z]);
   };

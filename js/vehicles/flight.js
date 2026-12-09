@@ -1,3 +1,4 @@
+import { WORLD_CENTER, WORLD_HALF } from '../world/landscape.js';
 import * as THREE from 'three';
 import { scene, makeToonMat, registerSeasonalMat, markMutable, createOutlinedMesh, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import { WATER_LEVEL } from '../world/roads.js';
@@ -1028,9 +1029,9 @@ export function updateFlight(dt, elapsed) {
   flight.x += fx * flight.speed * dt;
   flight.z += fz * flight.speed * dt;
   // Binnen de wereld blijven: zachtjes terugsturen
-  const r = Math.hypot(flight.x, flight.z - 30);
-  if (r > 520) {
-    const back = Math.atan2(-flight.x, 30 - flight.z);
+  const r = Math.hypot(flight.x - WORLD_CENTER.x, flight.z - WORLD_CENTER.z);
+  if (r > WORLD_HALF + 10) {
+    const back = Math.atan2(WORLD_CENTER.x - flight.x, WORLD_CENTER.z - flight.z);
     let diff = back - flight.heading;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;

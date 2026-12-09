@@ -260,12 +260,39 @@ bij overstappen).
   `quality.skyK` (binnen 85% van de kijkafstand). Kost 3 tekenopdrachten. In de studio: `&weather=0..3&hour=0..24`
   en `&aurora=1`; de studio zet de lucht per beeld rond de camera (`placeSky` in `world/ambience.js`). Bewaakt door
   `tests/sky.test.mjs`.
+- **Wereldgrens (`WORLD_CENTER`, `WORLD_HALF` in `world/landscape.js`).** De wereld is een vierkant van 1060 m rond
+  (0, 110): het terrein (`terrain.js`, ~2,15 m per vak), de rijgrens (`WORLD_LIMIT` in `roads.js`, 20 m binnen het
+  terrein) en de gebakken kaart (`minimap.js`) volgen het. Het midden ligt zuidelijker dan het eiland
+  (`ISLAND_CENTER`) omdat het nieuwe land van de uitbreiding naar het zuiden loopt. Nooit meer uitgaan van een
+  wereld rond 0.
+- **Kust (`world/coast-data.js`, `getCoastDist` in `world/landscape.js`).** De kustlijn is getekend: gesloten lijnen
+  (hoofdeiland eerst, dan de eilandjes) in wereldcoordinaten. Bij het laden wordt er een afstandsveld van 2 m van
+  gemaakt (scanlijn voor binnen/buiten, exacte afstand tot de lijnstukken in een band van 6 m, verder het
+  dichtstbijzijnde kustpunt doorgegeven over het raster). `getCoastDist(x, z)` is de afstand tot de kust: positief op
+  het land, negatief op zee; gebruik die voor elke vraag "hoe ver van zee" (nooit meer `getCoastRadius(theta) - r`).
+  `getCoastRadius(theta)` blijft alleen voor wat langs de buitenkust loopt (orka's, helmgras, uitkijkplekken): het
+  verste punt van het hoofdeiland langs de straal vanuit `ISLAND_CENTER`. Rivieren groeien vanzelf door tot 30 m op
+  zee (in de laatste ~80 m bijgestuurd naar de dichtstbijzijnde zee, verbreding over de laatste ~70 m langs de
+  rivier gemeten); `getShoreOffsetAt(x, z)` (terrain.js) zoekt de echte waterlijn langs de loodlijn op de kust.
+  Wegen van de uitbreiding: `coastRoads` (roads.js, via `makeLinkRoad`; een eind `{ x, z, dead: true, padR }` is
+  doodlopend). Een doodlopend eind krijgt een keerlus in `ROAD_PADS`: een asfaltplaat in `INTERSECTIONS` (`pad: true`),
+  het weglint houdt op in de lus (road-meshes.js), en de lus telt in `getClosestNetworkRoad` als wegpunt met de straal
+  als halve breedte, zodat bomen, palen en borden er vanzelf vanaf blijven en het land eronder vlak ligt. Een
+  kustwegaansluiting met aan beide kanten een weg (kruising) staat één keer in `INTERSECTIONS`.
+  Bos: het oude eiland (binnen de oude ronde kust, `oldCoastRadius`) houdt `collectForestSpots`; het nieuwe land krijgt
+  `collectNewLandForest`, met de dichtheid uit `forestCharacter` en groepen uit ruis. De tekenlimiet
+  (`tests/draw-calls.test.mjs`) telt koeien (alles met `userData.legs`) bij de bewegende dingen.
+  Strand of klif: `getCliffinessAt(x, z)` (oude kust per richting, nieuwe kust naar de vorm: het aandeel land in een
+  vierkant van ~120 m). Meren: `INLAND_LAKES` met `lakeDist` (rond, of ovaal met golvende rand zoals Willow Pond);
+  een nieuw meer ook in de lijst van bekend water in `getRawTerrainHeight` zetten, anders tilt het terrein het op.
+  Bewaakt door `tests/coast.test.mjs`.
 - **Straatbeeld (`world/street-furniture.js`).** Opgebouwd door `buildStreetFurniture()` in `main.js`, na de wegwijzers
   en brandkranen (zodat de vrij-controle `buildObstacleIndex` alles ziet) en vóór `purgeObstructingWildProps` (palen en
   borden zetten een `clearPaths`-cirkel, zodat er geen wilde boom in staat). Verkeerslichten: `SIGNAL_JUNCTIONS` (vier
-  kruisingen in Downtown); de aanrijrichtingen volgen uit `TOWN_STREETS`. `pairApproaches` deelt ze in paren: richting
-  a krijgt een mast op de hoek voorbij het kruispunt rechts (schuift langs de stoep op als er een lantaarn of
-  brandkraan staat) met een korte arm, en de richting die naar rechts van a rijdt krijgt aan dezelfde mast een lange
+  kruisingen in Downtown); de aanrijrichtingen volgen uit `TOWN_STREETS`. De indeling staat in `world/town-plan.js` (`SIGNAL_JUNCTIONS`, `signalApproaches`,
+  `pairSignalApproaches`, `signalMastSpots`), zodat Downtown (`placeStreetFurniture`) op een mastplek geen eigen
+  lantaarn zet: de mast draagt de lantaarnkop (`addLampHead` uit `town-kit.js`). `pairSignalApproaches` deelt ze in paren: richting
+  a krijgt een mast op de hoek voorbij het kruispunt rechts (0,7 m van beide stoepranden) met een korte arm, en de richting die naar rechts van a rijdt krijgt aan dezelfde mast een lange
   arm over de dwarsstraat; zo twee masten per kruising, één licht per richting. Alle kruisingen lopen in de pas en
   delen één set lampmaterialen (`markMutable`, zodat ze na het samenvoegen van kleur blijven wisselen).
   `signalState(j, as, t)` geeft de fase; `updateStreetFurniture(dt)` in de gameloop zet de klok en de kleuren.
@@ -278,7 +305,9 @@ bij overstappen).
   aansluiting) aan het eind van elke landweg die op een andere weg uitkomt, SPEED LIMIT 25 bij de ingangen van
   Downtown, 45 na elke aansluiting en om de ~500 m op de lange wegen. Reclameborden: de meest open plekken langs de
   kustweg (weinig bomen, niets tussen bord en weg, niet aan het strand of bij een andere weg). Bewaakt door
-  `tests/street-furniture.test.mjs` (ook: het verkeer rijdt niet door rood en stopt wel).
+  `tests/street-furniture.test.mjs` (ook: het verkeer rijdt niet door rood en stopt wel). Masten staan als vaste
+  botsrand met `fixed: true` (de downtown-test laat alleen zulke vaste dingen op de stoep toe). De camera-meting
+  (`audits/camera-occlusion.mjs`) telt rijdend verkeer niet mee als iets wat de auto verstopt.
 - **Botsingen voelen (`player/impact-feel.js`).** Elke botsing van de speler (gebouw, boom, geparkeerde auto,
   verkeer, politie, houtstapel) roept `playerImpact(snelheid, dx, dz)` aan. Vanaf 3 m/s: de camera schudt even
   (niet bij `prefers-reduced-motion`), de telefoon trilt kort (`navigator.vibrate`, hooguit eens per 0,3 s); vanaf
@@ -401,6 +430,7 @@ Eenmalig `npm install` in `tools/` (three 0.160.0). Daarna in `tools/`:
 | `npm run audit` | kosten per bestand, lijndikte, ontbrekende lijnen |
 | `node audits/frame-time.mjs` | rekentijd per beeld |
 | `node audits/draw-calls.mjs` | tekenopdrachten per beeld vanaf een paar plekken |
+| `node audits/island-map.mjs uit.ppm` | kaartje van het hele eiland uit de terreinhoogtes en wegen (geen 3D-render) |
 | `node audits/movers.mjs` | welke objecten bewegen (bij het zoeken naar `markDynamic`-plekken) |
 | `node audits/sign-text.mjs [--alles]` | tekst op borden: past, uitgerekt, letterhoogte, iets ervoor |
 | `node audits/proportions.mjs` | deur, raam en verdieping per gebouw (maatstaf, zie CLAUDE.md "Schaal") |

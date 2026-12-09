@@ -94,10 +94,11 @@ let cornersWithout = 0;
 for (const b of TP.TOWN_BLOCKS) {
   if (b.kind === 'walk') continue; // stoep langs het park: lantaarns alleen langs de straatkant
   b.poly.forEach(([x, z]) => {
-    if (!lamps.some((l) => Math.hypot(l.x - x, l.z - z) < 2.0)) cornersWithout++;
+    // een hoek met een verkeerslicht: de mast draagt de lamp
+    if (!lamps.some((l) => Math.hypot(l.x - x, l.z - z) < 2.0) && !TP.signalMastSpots().some((m) => Math.hypot(m.x - x, m.z - z) < 2.0)) cornersWithout++;
   });
 }
-check(lamps.length >= 36 && !lampOnRoad && !lampClose && cornersWithout <= 2, `lantaarns: ${lamps.length}, op asfalt ${lampOnRoad}, te dicht ${lampClose}, hoeken zonder ${cornersWithout}`);
+check(lamps.length >= 28 && !lampOnRoad && !lampClose && cornersWithout <= 2, `lantaarns: ${lamps.length}, op asfalt ${lampOnRoad}, te dicht ${lampClose}, hoeken zonder ${cornersWithout}`);
 
 // 6. variatieregel in de gevelrijen: buren verschillen in kleur en kop
 let same = 0;

@@ -29,9 +29,11 @@ const M = 30; // marge rond het dorp voor wat in de weg kan staan
 
 // ---- wat kan in de weg staan: alle objecten in en rond het dorp, per hoofdobject (gebouw, boom, lantaarn) ----
 const blockers = [];
+// rijdend verkeer telt niet mee: het gaat om panden en straatmeubels, en waar een auto staat is toeval
+const traffic = new Set((await mod('vehicles')).trafficVehicles.map((tv) => tv.veh.root));
 S.scene.updateMatrixWorld(true);
 S.scene.children.forEach((o) => {
-  if (!o.visible) return;
+  if (!o.visible || traffic.has(o)) return;
   const box = new THREE.Box3().setFromObject(o);
   if (box.isEmpty()) return;
   const size = box.getSize(new THREE.Vector3());
