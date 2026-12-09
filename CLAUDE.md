@@ -518,6 +518,39 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   wonen: verdieping 3,0 m, deur 2,2 m). Panden niet verkleinen om ze lager te maken: minder lagen. Lantaarns 4,3 m.
   Meten: `tools/audits/proportions.mjs` (deur, raam en verdieping per gebouw), `tools/audits/camera-occlusion.mjs`.
 
+## Straatbeeld
+
+- **Gekozen C** (ronde 7A; `world/street-furniture.js`). **Verkeerslichten** op vier kruisingen in Downtown: Main
+  Street met Oak en Maple Street (Main Street heeft er maar twee; de bocht bij Cedar is geen kruising) en Elm Street
+  met Lake Avenue en Cedar Street (waar het verkeer van de valleiweg binnenkomt). **Twee masten per kruising** op
+  schuin tegenover elkaar liggende hoeken (zwart staal, 7 m, de kleur van de lantaarns), elk met twee armen op 6,4 m:
+  een korte over de eigen rijstrook en een lange over de hele dwarsstraat; **één licht per aanrijrichting** boven de
+  rijstrook (twee lichten per rijstrook en een mast per richting was te veel voor smalle straten met één rijstrook).
+  Op elke arm een groen straatnaambord en op de mast voetgangerslichten (oranje hand, wit poppetje); een witte
+  stopstreep op het asfalt (geen zebrapaden erbij: die blijven op de as van het plein). Vaste cyclus: 11 s groen,
+  3 s oranje, 1,5 s alles rood, dan de andere richting; alle kruisingen lopen in de pas. Twee auto's rijden door
+  Downtown en wachten voor rood; de speler mag erdoor.
+- **Elektriciteitspalen**: houten palen (10,5 m) met dwarsarm (2,4 m), drie isolatoren en drie doorhangende draden
+  langs alle landwegen, aan één kant van de weg, om de ~40 m (korter in bochten), hier en daar een transformator.
+  **Niet in Downtown** of Lake Park (kabels onder de grond), niet op bruggen, in het water, op kavels of opritten.
+  Vast (een grote paal); de draden vallen niet om.
+- **Verkeersborden** op ware grootte (STOP 0,76 m, onderkant 2,1 m) op een gegalvaniseerd paaltje, 1,5 m van het
+  asfalt: STOP waar een landweg buiten het dorp op een andere weg uitkomt (YIELD bij een schuine aansluiting),
+  SPEED LIMIT 25 bij de vier ingangen van Downtown en 45 op de landwegen. Omver te rijden.
+- **Reclameborden** (7,3 x 3,7 m, onderkant 3,5 m) op een stalen paal met een loopbrug en drie lampen, langs de
+  kustweg in open land, schuin naar het naderende verkeer: Pine Burger en Moose Lake Lodge (het logo met de naam).
+  Omver te rijden. Geen parkeermeters (geen parkeerstroken) en geen stoom uit putten (hoort bij een grote stad).
+
+## Lucht
+
+- **Wolken getekend zoals in een tekenfilm** (ronde 6, voorbeeld van de eigenaar): platte, effen vlekken met een
+  scherpe, bobbelige ronde rand, zonder lijn, half doorzichtig, in twee tinten (licht met een donkerdere onderrand),
+  verspreid over de lucht en kleiner naar de horizon. Afgewezen: bolle wolken met een inktlijn, en zachte wazige
+  vlakken. Kleur per tijd: overdag wit, bij zonsondergang roze-paars, 's nachts lavendel op diep blauw. Per weer:
+  zonnig een flink aantal vlekken, regen veel en donkergrijs, sneeuw veel en licht, mist geen.
+- Zon, maan en sterren gaan achter de wolken langs. Aan de horizon blijft de lucht de mistkleur (perzik overdag),
+  naar boven een eigen tint. Zelden (een op de zes heldere nachten) noorderlicht: zachte groene gordijnen.
+
 ## Dieren
 
 - **Aantallen naar voorkomen**: eekhoorn 24, eend 12, hert 12, kalkoen 12 (3 groepjes van 4), meeuwen ~44 in
@@ -585,7 +618,11 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   volgende vak, de stoep, een haag, een gebouw of de rand van de verharding (bewaakt door
   `tools/tests/parking.test.mjs`). Eerst gold overal 7,3 m; dat was te streng (kostte vakken en ruimte).
 - Elk voertuig heeft werkende ruitenwissers (bij regen en sneeuw), koplampbundels vanuit de koplampen, en een
-  achteruitsnelheid van hooguit 40% van zijn topsnelheid.
+  achteruitsnelheid van hooguit 40% van zijn topsnelheid. Het verkeer geeft richting aan vóór elke afslag (oranje
+  knipperlichten voor en achter, aan de goede kant).
+- **Botsingen voel je** (ronde 4): de camera schudt kort, de telefoon trilt, en bij een harde klap komt er een kleine
+  deuk in je auto op de plek van de klap (hooguit 16 cm). Geen stripeffecten (sterretjes, BAM); wie minder beweging
+  wil (`prefers-reduced-motion`) krijgt geen schudden.
 - Lading past in de laadbak (een ladder mag achter uitsteken).
 - **Minigames** zijn herkenbaar aan een zwevende lichtgroene 3D-pijl boven het voertuig waarin je overstapt, die rustig op en neer
   beweegt ("hier staat iets", niet draaien; `vehicles/minigame-markers.js`): de raceauto bij het motel, de tractor op Pinewood Farm, de bezorgscooter bij

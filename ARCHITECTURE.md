@@ -178,8 +178,43 @@ bij overstappen).
   - Dieren ver weg (buiten het bereik van hun eigen lus) slapen: hun lus zet `root.matrixWorldAutoUpdate` uit.
   - `tools/tests/static.test.mjs` faalt als iets beweegt terwijl het vaststaat.
 - **Samenvoegen (`core/merge-static.js`).** Elk zichtbaar mesh is een tekenopdracht. Na het vastzetten worden
-  alle vaste meshes per vak van 48 m samengevoegd tot één mesh per materiaal (lijnen delen één materiaal en
-  worden zo per vak één object); van ~10.000 naar ~3.000 tekenopdrachten per beeld.
+  alle vaste meshes per vak van 96 m (`TILE`) samengevoegd tot één mesh per materiaal (lijnen delen één materiaal
+  en worden zo per vak één object). Vormen groter dan 36 m (terrein, zee) blijven los. Het vak was eerst 48 m; 96 m
+  scheelt in Downtown ~15% tekenopdrachten tegen ~40% meer driehoeken in de vakken (er wordt grover weggelaten wat
+  buiten beeld valt); op een telefoon wegen tekenopdrachten zwaarder. Raak je een samengevoegd voorwerp, dan gaat
+  alleen zijn eigen stuk opnieuw naar de videokaart (`addUpdateRange` in `core/static.js`).
+  - **Kleur per hoekpunt**: toon- en basic-materialen zonder textuur die alleen in kleur verschillen, delen per vak
+    één mesh. De kleur gaat in de hoekpunten en het gedeelde materiaal is wit met `vertexColors`. Een materiaal
+    waarvan de kleur tijdens het spel verandert, meld je aan met `markMutable` (`scene-setup.js`; seizoen, nacht,
+    knipperlampjes); dat houdt zijn eigen materiaal. `tests/merge.test.mjs` faalt als een ingebakken kleur toch
+    verandert. Met de ramen in de shader en de kronen als laag: van ~2.150 naar ~1.050 samengevoegde meshes.
+  - **Lijnen ver weg**: de lijnen (BackSide) van een vak verder dan `OUTLINE_FAR` (250 m) worden niet getekend
+    (`updateTileOutlines` in de gameloop, via de cameralaag). Een lijn van 5 cm is daar minder dan 0,2 pixel.
+- **Kleine onderdelen alleen van dichtbij (`core/detail-lod.js`).** Ogen, pupillen, tenen en lampjes van dieren en
+  verkeer worden niet getekend zodra ze kleiner zijn dan ~1 pixel (afstand > 1150 x straal). Dat gaat via de
+  cameralaag (`layers` kanaal 0), niet via `visible`, want de spelcode zet zelf poten en vleugels aan en uit. Aanroepen
+  in de lus van het dier of voertuig: `updateDetailLod(root, afstand)`. Meetscripts tellen de cameralaag mee.
+  **Schermgrootte**: de getallen gaan uit van een beeld van 560 px hoog; `screenK()` schaalt alle afstanden mee met
+  de echte hoogte van het venster (op 1080 px liggen de grenzen ~2x zo ver), ook `OUTLINE_FAR` en de stammen. Zonder
+  dat verdwenen lijnen op een groot scherm al bij ~0,5 px: net zichtbaar minder inkt op middellange afstand.
+  **Lampen** (`userData.lodKeep`: koplampen, achterlichten, lichtbundels) blijven 's nachts altijd aan, ook ver weg
+  en in de vervangvorm: in het donker zie je ze als lichtpuntje. Overdag de gewone regel (`lodState.night`).
+  **Lijnen** (omlijning, `userData.olT` = dikte, gezet door `createOutlinedMesh` en `addOutline`) gaan al eerder uit:
+  zodra ze smaller zijn dan een kwart pixel (afstand > 2300 x dikte, `LINE_K`). Geparkeerde auto's lopen om de 10
+  beelden mee (main.js), stapels stammen via `showLines` in `updateLogPiles`. Dat scheelde ~20% tekenopdrachten.
+  **Verkeer in de verte** (`updateVehicleLod`): verder dan `PROXY_FAR` (250 m) wordt een rijdende auto als één vorm
+  getekend (zelfde vormen, kleur per hoekpunt, één toonmateriaal; zonder lijnen en zonder wat daar al onder een
+  pixel is; de wielen draaien niet). Seizoensdelen blijven los. Dichtbij weer de echte auto
+  (`tests/merge.test.mjs`).
+- **Lijnen van instanced groen ver weg**: dezelfde regel als de vakken (`OUTLINE_FAR`), per groep vanaf de
+  dichtstbijzijnde rand; ze staan in `tileOutlines`.
+- **Tekenopdrachten meten en bewaken.** `node audits/draw-sources.mjs` geeft per vaste plek (Downtown, bos, mall,
+  kustweg, boerderij) het aantal tekenopdrachten en de grootste bronnen (bestand:regel). Het toeval ligt vast, dus
+  elke run geeft hetzelfde. `tests/draw-calls.test.mjs` bewaakt per plek een maximum. Ronde 1 (december 2026):
+  Downtown 2.958 -> 1.084, mall 2.757 -> 1.150, boerderij 8.537 -> 2.595 (gemeten met een beeld van 720 px hoog;
+  de camera kijkt bij de boerderij over het halve eiland). Doel: zo zuinig mogelijk met behoud van stijl (de 1.000
+  was een richtgetal). De grootste posten zijn nu de vakken (één mesh per vak per materiaalsoort), de instanced
+  vegetatie en losse dieren en auto's.
   - Niet samengevoegd: wat beweegt of verandert (`markDynamic`, ook als alleen de zichtbaarheid verandert), de
     seizoens- en nachtlijsten (ramen, lampen, sneeuw, kerst), doorzichtige materialen en hele grote vlakken.
   - Omver te rijden objecten en geparkeerde auto's worden wél samengevoegd: `thaw` haalt ze er weer uit (eigen
@@ -196,6 +231,65 @@ bij overstappen).
   nacht), vraag dan `{ unique: true }`; dubbelzijdig meteen met `{ side: THREE.DoubleSide }`. Seizoensmaterialen
   (`registerSeasonalMat`) zijn altijd eigen exemplaren. De merge-test controleert dat geen gedeeld materiaal
   verandert.
+- **Lichter beeld op trage toestellen (`core/quality.js`).** De gameloop geeft de echte beeldtijd door aan
+  `updateQuality`. Alleen tijdens het rijden of vliegen, niet in de eerste 4 s na het laden en zonder uitschieters
+  (> 200 ms, de traagste 10% per seconde). Drie seconden achter elkaar gemiddeld > 28 ms: één stap omlaag in
+  `QUALITY_LEVELS` (pixelverhouding 1,5 / 1,3 / 1,0 / 0,8, kijkafstand 1500 / 1000 / 750 / 550 m, schaduw pas in de
+  laatste stap uit). Nooit terug omhoog in dezelfde sessie, behalve als een stap niet helpt (het beeld daarna niet
+  minstens 10% sneller): dan gaat die stap terug en stopt het automatisch lichter maken. Zo levert een telefoon in
+  energiebesparing (vast op 30 beelden per seconde) geen mist en schaduw in voor niets. De mist loopt mee (`quality.minFog`, gebruikt in
+  `updateEnvironment`): aan de rand van het beeld is minder dan 1% zicht over, dus geen harde rand. Zon, maan en sterren
+  komen dichterbij (`quality.skyK`, in `world/ambience.js`). Vast zetten: `index.html?quality=0..3`; in de studio
+  `--extra=quality=3`; meten: `node audits/draw-calls.mjs --quality=3`. Bewaakt door `tests/quality.test.mjs`.
+- **Avondramen in de shader (`core/window-lights.js`).** Elk raam met `warmWindowMat` krijgt een nummer (attribuut
+  `winId`, veelvoud van 1/4096; in de shader afgerond, anders geeft de hash strepen). De shader kiest per raam aan
+  (~70%), uit (donker glas) of tv (blauwig, rustig flakkerend), elk raam in een eigen ritme van 9-23 s. Daardoor
+  hoeven de ramen geen los mesh meer te zijn en worden ze per vak samengevoegd (`material.userData.keepAttributes`
+  in `merge-static.js`). Ramen met een ander materiaal (winkelglas) gaan nog als los mesh aan/uit. Studio: `&night=1`.
+- **Lagen in het samenvoegen**: lijsten die als geheel aan/uit gaan (de kronen van de loofbomen in de winter) gaan als
+  `layers` mee in `mergeStaticWorld`; ze worden apart per vak samengevoegd en het samengevoegde mesh komt in dezelfde
+  lijst. Een boom die je omrijdt krijgt zijn kroon gewoon terug (thaw). Bewaakt door `tests/merge.test.mjs`.
+- **Lucht (`world/sky.js`).** Een koepel met een shader (kleurverloop: aan de horizon precies `scene.background`, dus
+  naadloos met de mist; naar boven `skyState.zen`; gloed rond de zon bij zonsondergang), een wolkenkoepel (straal 640 m,
+  midden op ooghoogte, doorzichtig, `renderOrder` na zon, maan en sterren zodat die erachter langs gaan) en het
+  noorderlicht (additief vlak in een boog door het noorden). De wolken zijn ruis in de shader: een vlak boven het
+  eiland (`d.xz / (d.y + 0.65)`), twee lagen ruis met een beetje vervorming (bobbelige, ronde randen), een harde rand
+  via `fwidth`, en een tweede tint (dezelfde vlek iets naar boven geschoven) voor de donkere onderrand. Hoeveel
+  wolken en welke kleuren komen uit `skyState` (`core/ui-controls.js`, per weer `SKY_DAY`, `SKY_DUSK`, `SKY_NIGHT`,
+  vloeiend mee zoals de andere kleuren). Maan en sterren staan op ~810-910 m, de zon op 700 m; alles schaalt met
+  `quality.skyK` (binnen 85% van de kijkafstand). Kost 3 tekenopdrachten. In de studio: `&weather=0..3&hour=0..24`
+  en `&aurora=1`; de studio zet de lucht per beeld rond de camera (`placeSky` in `world/ambience.js`). Bewaakt door
+  `tests/sky.test.mjs`.
+- **Straatbeeld (`world/street-furniture.js`).** Opgebouwd door `buildStreetFurniture()` in `main.js`, na de wegwijzers
+  en brandkranen (zodat de vrij-controle `buildObstacleIndex` alles ziet) en vóór `purgeObstructingWildProps` (palen en
+  borden zetten een `clearPaths`-cirkel, zodat er geen wilde boom in staat). Verkeerslichten: `SIGNAL_JUNCTIONS` (vier
+  kruisingen in Downtown); de aanrijrichtingen volgen uit `TOWN_STREETS`. `pairApproaches` deelt ze in paren: richting
+  a krijgt een mast op de hoek voorbij het kruispunt rechts (schuift langs de stoep op als er een lantaarn of
+  brandkraan staat) met een korte arm, en de richting die naar rechts van a rijdt krijgt aan dezelfde mast een lange
+  arm over de dwarsstraat; zo twee masten per kruising, één licht per richting. Alle kruisingen lopen in de pas en
+  delen één set lampmaterialen (`markMutable`, zodat ze na het samenvoegen van kleur blijven wisselen).
+  `signalState(j, as, t)` geeft de fase; `updateStreetFurniture(dt)` in de gameloop zet de klok en de kleuren.
+  `signalStopAhead(x, z, fx, fz, halfLen, speed)` geeft de afstand tot de stopstreep als het voertuig moet stoppen
+  (rood, of oranje als het nog rustig kan); `vehicles/traffic.js` remt daarop af. Twee auto's rijden in Downtown
+  (`vehicles.js`, op de straten uit `townStreetDefs`; twee, want een auto kost ~45 tekenopdrachten). Palen: per weg (behalve de straten in Downtown) aan de kant met
+  de meeste vrije plekken, om de ~40 m en korter in bochten (de draad wijkt hooguit 2,5 m af van de lijn langs de weg);
+  niet in `inTownZone`, het water, op kavels, opritten of bruggen. De draden zijn `LineSegments`, één object per vak
+  van 96 m in `tileOutlines` (ver weg niet getekend, net als de inktlijnen). Borden: STOP (YIELD bij een schuine
+  aansluiting) aan het eind van elke landweg die op een andere weg uitkomt, SPEED LIMIT 25 bij de ingangen van
+  Downtown, 45 na elke aansluiting en om de ~500 m op de lange wegen. Reclameborden: de meest open plekken langs de
+  kustweg (weinig bomen, niets tussen bord en weg, niet aan het strand of bij een andere weg). Bewaakt door
+  `tests/street-furniture.test.mjs` (ook: het verkeer rijdt niet door rood en stopt wel).
+- **Botsingen voelen (`player/impact-feel.js`).** Elke botsing van de speler (gebouw, boom, geparkeerde auto,
+  verkeer, politie, houtstapel) roept `playerImpact(snelheid, dx, dz)` aan. Vanaf 3 m/s: de camera schudt even
+  (niet bij `prefers-reduced-motion`), de telefoon trilt kort (`navigator.vibrate`, hooguit eens per 0,3 s); vanaf
+  6 m/s een deuk in de carrosserie (alleen meshes met `userData.ownGeo`: de samengevoegde romp en zijn lijn), op de
+  plek van de klap, hooguit 16 cm diep in totaal. Geen stripeffecten. `repairVehicle` zet de vorm terug. Bewaakt door
+  `tests/impact-feel.test.mjs`.
+- **Richtingaanwijzers op het verkeer (`attachTurnSignals`/`setTurnSignal` in `vehicles/vehicle-kit.js`).** Per kant
+  één samengevoegd mesh (voor en achter), oranje knipperend (~1,4 Hz). Het verkeer (`vehicles/traffic.js`) plant de
+  afslag vooruit (op een kruising ~34 m vooruit, of aan het eind van de weg binnen 30 m) en kiest de kant uit de
+  richting bij het begin van de bocht; tijdens de bocht blijft de kant staan. Lampjes zijn `lodKeep` (blijven 's nachts
+  aan op afstand). Bewaakt door `tests/traffic-motion.test.mjs` (juiste kant, minstens 1,5 s vooraf, niet zomaar aan).
 - **Dieren ver weg** worden niet getekend (vanaf 220 m, meeuwen 240 m) en slapen buiten het bereik van hun lus.
 - **Niet elk beeld alles doorlopen.** Zoek in de buurt met een raster (`destructiblesNear` in
   `physics/demolition.js`) in plaats van elk beeld alle duizenden objecten te bekijken.
@@ -319,7 +413,8 @@ Tests: `game-loop` (wereld, gameloop, seizoenen), `world` (wegen, kruispunten, p
 (toetsenbord: rijden, toeteren, overstappen, politie, vliegtuig, sfeer), `static` (vastgezette objecten),
 `merge` (samengevoegde onderdelen, losmaken en herstellen, gedeelde materialen), `signs` (tekst op borden), `downtown` (stratenplan: blokken op de stoeprand, stoephoogte, gebouwen op hun kavel, lantaarns, variatie, hooguit 4 lagen), `camera` (de auto blijft in Downtown in beeld),
 `river` (rivierbreedte, oevers, bruggen), `scale` (gebouwen en straatmeubilair volgens de maatstaf), `coaster`
-(de achtbaan rijdt rond, stopt in het station, rustig de optakeling op, afremmen voor het station).
+(de achtbaan rijdt rond, stopt in het station, rustig de optakeling op, afremmen voor het station),
+`street-furniture` (verkeerslichten en hun cyclus, het verkeer wacht voor rood, palen, borden, reclame).
 
 De lijn-audits zetten het samenvoegen uit (`__PINEWOOD_NO_MERGE__`), omdat ze de losse onderdelen moeten zien.
 

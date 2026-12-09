@@ -1,3 +1,4 @@
+import { updateDetailLod } from '../core/detail-lod.js';
 import * as THREE from 'three';
 import { scene, createOutlinedMesh, makeToonMat, bakeOutlineScale } from '../core/scene-setup.js';
 import { WATER_LEVEL, getClosestNetworkRoad } from '../world/roads.js';
@@ -147,7 +148,12 @@ export function updateGulls(dt, elapsed, px, pz, playerSpeed) {
     const d2 = (col.home.x - px) ** 2 + (col.home.z - pz) ** 2;
     const awake = d2 < 200 * 200;
     // buiten bereik staan de meeuwen stil (three.js slaat ze over, zie core/static.js) en ver weg niet tekenen
-    col.gulls.forEach((g) => { g.root.matrixWorldAutoUpdate = awake; g.root.visible = d2 < 240 * 240; });
+    const dc = Math.sqrt(d2);
+    col.gulls.forEach((g) => {
+      g.root.matrixWorldAutoUpdate = awake;
+      g.root.visible = d2 < 240 * 240;
+      if (g.root.visible) updateDetailLod(g.root, dc); // kleine onderdelen alleen van dichtbij (core/detail-lod.js)
+    });
     if (awake) updateColony(col, dt, elapsed, px, pz, playerSpeed);
   });
 }

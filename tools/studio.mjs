@@ -1,6 +1,7 @@
 // Studio-beeld: één plek los renderen, zonder het hele eiland te tekenen (zie js/core/studio.js).
 //   node studio.mjs motel                  -> vier beelden (voor, schuin, boven, dichtbij) in één png
 //   node studio.mjs villa --views=voor,dichtbij --out=C:/pad/villa.png --size=1000x650
+//   --extra=quality=3   extra parameters voor de pagina (hier: de laagste beeldkwaliteit, core/quality.js)
 //   node studio.mjs -12,140,40             -> een vrije plek (x, z, straal), bijvoorbeeld in Downtown
 // Start een eigen kleine webserver (niet de dev-server), één headless Chrome met software-rendering, wacht op het
 // beeld en ruimt Chrome en het tijdelijke profiel altijd op (ook bij een fout of time-out).
@@ -47,7 +48,7 @@ const CH = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program
 if (!CH) { console.log('Chrome niet gevonden'); process.exit(1); }
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pw_studio_'));
 if (fs.existsSync(out)) fs.rmSync(out);
-const url = `http://127.0.0.1:${port}/index.html?studio=${encodeURIComponent(spec)}&shot=1&views=${views}&size=${W}x${H}`;
+const url = `http://127.0.0.1:${port}/index.html?studio=${encodeURIComponent(spec)}&shot=1&views=${views}&size=${W}x${H}${opt('extra', '') ? '&' + opt('extra', '') : ''}`;
 const t0 = Date.now();
 const chrome = spawn(CH, [
   '--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio',

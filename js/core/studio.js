@@ -10,11 +10,16 @@
 // De wereld wordt gewoon opgebouwd (zodat alles klopt), maar er draait geen gameloop en alles buiten de plek
 // wordt verborgen: tekenen kost dan maar een fractie. Zie ARCHITECTURE.md (Studio).
 // =========================================================
+import { toggleNightMode } from './ui-controls.js';
+import { updateWindowLights } from './window-lights.js';
 import * as THREE from 'three';
 import { scene, camera, renderer, sunLight } from './scene-setup.js';
 import { ruralLots } from '../world/water-lots.js';
 import { sunDirection } from './ui-controls.js';
 import { getTerrainHeight } from '../world/terrain.js';
+import { setTimeOfDay, setWeatherIndex } from './ui-controls.js';
+import { skyDebug } from '../world/sky.js';
+import { placeSky } from '../world/ambience.js';
 
 export const studioParam = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('studio') : null;
 
@@ -50,7 +55,7 @@ function prune(area, r) {
   const size = new THREE.Vector3();
   let hidden = 0;
   const visit = (o) => {
-    if (o.isLight || o.isCamera) return;
+    if (o.isLight || o.isCamera || o.name === 'sky') return; // de lucht volgt de camera (world/sky.js)
     if (o.isInstancedMesh && o.computeBoundingBox) o.computeBoundingBox();
     box.setFromObject(o);
     if (box.isEmpty()) return;
@@ -70,6 +75,12 @@ export function runStudio(spec) {
   const area = new THREE.Box3(new THREE.Vector3(spot.x - spot.r * 1.15, -1e4, spot.z - spot.r * 1.15), new THREE.Vector3(spot.x + spot.r * 1.15, 1e4, spot.z + spot.r * 1.15));
   const hidden = prune(area, spot.r);
 
+  // &night=1: avond (ramen aan en uit, core/window-lights.js)
+  if (params.get('night') === '1') { toggleNightMode(); updateWindowLights(Number(params.get('t') || 37), true); }
+  // &weather=0..3 (zonnig, regen, sneeuw, mist), &hour=0..24, &aurora=1 (noorderlicht forceren): voor de lucht
+  if (params.get('weather') !== null) setWeatherIndex(Number(params.get('weather')));
+  if (params.get('hour') !== null) setTimeOfDay(Number(params.get('hour')));
+  if (params.get('aurora') === '1') skyDebug.forceAurora = true;
   // alleen het canvas laten zien (menu, laadscherm en HUD weg)
   for (const el of document.body.children) if (el !== renderer.domElement && el.tagName !== 'SCRIPT') el.style.display = 'none';
   // zon en schaduw op de plek (normaal volgt de zon de speler)
@@ -117,6 +128,7 @@ export function runStudio(spec) {
       camera.fov = v.fov;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      placeSky(camera.position.x, camera.position.z, 0, Number(params.get('t') || 37)); // lucht rond de camera
       renderer.setViewport(x, y, w, h);
       renderer.setScissor(x, y, w, h);
       renderer.render(scene, camera);

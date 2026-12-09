@@ -167,6 +167,7 @@ export function createOutlinedMesh(geometry, material, thickness = 0.05, castSha
 
   if (thickness > 0) {
     const outline = new THREE.Mesh(buildInflatedOutlineGeo(geometry, thickness), outlineMat);
+    outline.userData.olT = thickness; // voor core/detail-lod.js (dunne lijnen op afstand)
     group.add(outline);
   }
   group.userData.olT = thickness;
@@ -181,7 +182,11 @@ export function createOutlinedMesh(geometry, material, thickness = 0.05, castSha
 // Hangt een lijn aan een bestaande mesh (als kind, zodat positie, draaiing, schaal en zichtbaarheid meegaan).
 // Voor losse onderdelen die met new THREE.Mesh gemaakt zijn; de mesh zelf blijft hetzelfde object.
 export function addOutline(mesh, thickness) {
-  if (thickness > 0 && mesh.geometry) mesh.add(new THREE.Mesh(buildInflatedOutlineGeo(mesh.geometry, thickness), outlineMat));
+  if (thickness > 0 && mesh.geometry) {
+    const outline = new THREE.Mesh(buildInflatedOutlineGeo(mesh.geometry, thickness), outlineMat);
+    outline.userData.olT = thickness; // voor core/detail-lod.js (dunne lijnen op afstand)
+    mesh.add(outline);
+  }
   return mesh;
 }
 // Platte vlakken (ramen, glas): een gewone lijn groeit alleen naar voren. Daarom een donkere rand: een iets groter
@@ -282,9 +287,14 @@ export const christmasGroup = new THREE.Group();
 christmasGroup.visible = false;
 scene.add(christmasGroup);
 
+// Materialen waarvan de kleur tijdens het spel verandert (seizoen, nacht, knipperlampjes). Het samenvoegen bakt de
+// kleur van alle andere materialen in de hoekpunten (core/merge-static.js); deze blijven een eigen materiaal.
+export const mutableMats = new Set();
+export function markMutable(mat) { mutableMats.add(mat); return mat; }
+
 export const seasonalSwaps = [];
 export function registerSeasonalMat(autumnHex, winterHex, extra = {}) {
-  const mat = makeToonMat(autumnHex, { ...extra, unique: true }); // de kleur wisselt per seizoen: eigen exemplaar
+  const mat = markMutable(makeToonMat(autumnHex, { ...extra, unique: true })); // de kleur wisselt per seizoen: eigen exemplaar
   seasonalSwaps.push({
     mat,
     autumnColor: new THREE.Color(autumnHex),
@@ -340,23 +350,25 @@ export const moonDisc = new THREE.Mesh(
   new THREE.SphereGeometry(18, 20, 20),
   new THREE.MeshBasicMaterial({ color: 0xf4f8ff, fog: false })
 );
-moonDisc.position.set(-180, 115, -210);
+// verder weg dan de wolken (world/sky.js), zodat ze ervoor langs drijven; zelfde schijnbare grootte als eerst
+moonDisc.position.set(-180, 115, -210).multiplyScalar(2.7);
+moonDisc.scale.setScalar(2.7);
 nightSkyGroup.add(moonDisc);
 
 const starCoords = new Float32Array(650 * 3);
 for (let i = 0; i < 650; i++) {
   const theta = Math.random() * Math.PI * 2;
   const phi = Math.random() * Math.PI * 0.44;
-  const rad = 420;
+  const rad = 860; // achter de wolken (world/sky.js)
   starCoords[i * 3] = Math.cos(theta) * Math.sin(phi) * rad;
-  starCoords[i * 3 + 1] = Math.cos(phi) * rad + 25;
+  starCoords[i * 3 + 1] = Math.cos(phi) * rad + 50;
   starCoords[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * rad;
 }
 const starGeo = new THREE.BufferGeometry();
 starGeo.setAttribute('position', new THREE.BufferAttribute(starCoords, 3));
 export const starPoints = new THREE.Points(
   starGeo,
-  new THREE.PointsMaterial({ color: 0xfff9e6, size: 2.2, fog: false })
+  new THREE.PointsMaterial({ color: 0xfff9e6, size: 2.2 * (860 / 420), fog: false }) // zelfde grootte op het scherm als eerst (op 420 m)
 );
 nightSkyGroup.add(starPoints);
 

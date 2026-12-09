@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, makeToonMat, registerSeasonalMat, createOutlinedMesh, addOutline, addFrameOutline } from '../core/scene-setup.js';
+import { scene, makeToonMat, registerSeasonalMat, markMutable, createOutlinedMesh, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import { WATER_LEVEL } from '../world/roads.js';
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders } from '../physics/demolition.js';
@@ -29,7 +29,7 @@ const lot = ruralLots.find((l) => l.type === 'airfield');
 const concreteMat = registerSeasonalMat(0xb8b4ac, 0xe8eff6);
 const runwayMat = makeToonMat(0x3f3d42);
 const markWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf4f1ea, ...SIGN_MAT_OPTS });
-const edgeLightMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8 });
+const edgeLightMat = markMutable(new THREE.MeshBasicMaterial({ color: 0xffe9a8 })); // 's nachts feller
 const hangarWallMat = makeToonMat(0x8a9aa8);
 const quonsetMat = registerSeasonalMat(0xa7adb3, 0xf2f6fb);
 const quonsetRibMat = makeToonMat(0x8d949b);

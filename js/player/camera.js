@@ -7,6 +7,7 @@ import { flight } from '../vehicles/flight.js';
 import { WATER_LEVEL } from '../world/roads.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { carState, game } from './state.js';
+import { applyCameraShake } from './impact-feel.js';
 
 const tempVec = new THREE.Vector3();
 // Volgcamera achter de auto (gekozen rij2, ronde 6): even hoog als eerst, maar hij kijkt een stuk voor de auto uit in
@@ -68,4 +69,5 @@ export function updateCamera(dt, px, pz, totalSpeed) {
     camera.lookAt(currentLookAt);
     if (vehicleBadgeEl.textContent === 'Piper Cub') vehicleBadgeEl.textContent = game.playerVeh.name;
   }
+  applyCameraShake(camera, dt); // na een klap kort schudden (player/impact-feel.js)
 }

@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import './core/audio.js';
 import './core/dom.js';
-import { camera, christmasGroup, deciduousFoliageObjects, pineSnowCapObjects, renderer, scene } from './core/scene-setup.js';
+import { camera, christmasGroup, deciduousFoliageObjects, mutableMats, pineSnowCapObjects, renderer, scene } from './core/scene-setup.js';
 import './world/roads.js';
 import './world/terrain.js';
 import './world/drive-surface.js';
@@ -51,6 +51,7 @@ import { game, carState, threat } from './player/state.js';
 import { purgeObstructingWildProps } from './world/clearing.js';
 import { placeRoadSigns } from './world/scenery.js';
 import { placeSiteHydrants } from './places/site-hydrants.js';
+import { buildStreetFurniture, updateStreetFurniture } from './world/street-furniture.js';
 import { teleportToTown } from './player/respawn.js';
 import { initControls, updateSwitchPrompt, updateHonkRings } from './player/controls.js';
 import { updatePlayerDriving } from './player/driving.js';
@@ -63,14 +64,19 @@ import { initPoliceBumps, updatePoliceChase } from './vehicles/police-chase.js';
 import { updateAmbience } from './world/ambience.js';
 import { updateDashboard, updateMaps, hideLoadingScreen } from './core/hud.js';
 import { freezeStatic } from './core/static.js';
-import { mergeStaticWorld } from './core/merge-static.js';
+import { mergeStaticWorld, updateTileOutlines } from './core/merge-static.js';
+import { updateDetailLod } from './core/detail-lod.js';
 import { ensureBaked as bakeMap } from './core/minimap.js';
-import { houseWindows, nightLampHalos, dinerNightLights } from './places/town.js';
-import { studioParam, runStudio } from './core/studio.js'; // index.html?studio=motel: één plek los bekijken
+import { houseWindows, nightLampHalos, dinerNightLights, warmWindowMat } from './places/town.js';
+import { prepareWindowLights } from './core/window-lights.js';
+import { glassShopMat } from './places/downtown-kit.js';
+import { studioParam, runStudio } from './core/studio.js';
+import { updateQuality } from './core/quality.js'; // lichter beeld op trage toestellen // index.html?studio=motel: één plek los bekijken
 
 // ---------- opstart (na het opbouwen van de wereld) ----------
 placeRoadSigns(); // wegwijzers op vaste afstand van de weg, vrij van hekken en gebouwen
 placeSiteHydrants(); // brandkranen bij de inrit van de grotere publieke plekken (na de wegwijzers)
+buildStreetFurniture(); // verkeerslichten, palen met draden, verkeersborden en reclame (world/street-furniture.js)
 purgeObstructingWildProps();
 game.playerVeh = buildWoodyWagonMesh();
 scene.add(game.playerVeh.root);
@@ -102,20 +108,27 @@ export const freezeStats = freezeStatic(scene, [
 // bakken: die leest de omtrek van gebouwen uit hun eigen meshes. Wat per seizoen of 's nachts aan/uit gaat
 // blijft los.
 bakeMap();
+// ramen met warmWindowMat en winkelglas gaan in de shader aan/uit en mogen dus mee in het samenvoegen (core/window-lights.js)
+prepareWindowLights(houseWindows, [warmWindowMat, glassShopMat]);
 export const mergeStats = !MERGE ? { candidates: 0, merged: 0, meshes: 0 } : mergeStaticWorld(scene, [
-  christmasGroup, ...deciduousFoliageObjects, ...pineSnowCapObjects,
-  ...houseWindows.map((w) => w.mesh), ...nightLampHalos, ...dinerNightLights, ...airfieldLights
+  christmasGroup, ...pineSnowCapObjects,
+  ...houseWindows.filter((w) => !w.shader).map((w) => w.mesh), ...nightLampHalos, ...dinerNightLights, ...airfieldLights
 ], [
   // wat later losgemaakt kan worden (thaw): omver te rijden objecten en geparkeerde auto's
   ...destructibles.map((d) => d.mesh), ...parkedCars.map((p) => p.root)
-]);
+], [
+  // gaan als geheel aan/uit: per vak samengevoegd, het resultaat komt in dezelfde lijst
+  deciduousFoliageObjects
+], mutableMats);
 
 // ---------- gameloop ----------
 const clock = new THREE.Clock();
+let framesRendered = 0;
 
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.045);
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, 0.045);
   const elapsed = clock.getElapsedTime();
 
   // 1. speler: rijden (of vliegen), hint onderin
@@ -137,6 +150,7 @@ function animate() {
   updateGulls(dt, elapsed, ax, az, speedForAnimals);
 
   // 3. verkeer en politie
+  updateStreetFurniture(dt); // verkeerslichten
   updateTraffic(dt, px, pz, drive.totalSpeed);
   updateVehicleAmbience(dt, elapsed, px, pz, drive.totalSpeed);
   updatePolicePatrol(dt, elapsed, px, pz, game.playerVeh, carState, handleVehicleImpacts, animalAhead, vehicleAhead);
@@ -151,6 +165,14 @@ function animate() {
   updateCamera(dt, px, pz, drive.totalSpeed);
   updateMaps(px, pz);
 
+  // beeldtijd meten tijdens het rijden of vliegen; bij aanhoudend traag beeld een stap lichter (core/quality.js)
+  updateTileOutlines(camera.position.x, camera.position.z); // lijnen van verre vakken niet tekenen (core/merge-static.js)
+  // geparkeerde auto's: lampjes en dunne lijnen alleen van dichtbij (core/detail-lod.js); om de 10 beelden
+  if (framesRendered % 10 === 0) for (const pv of parkedCars) {
+    const q = pv.root.position;
+    updateDetailLod(pv.root, Math.hypot(q.x - camera.position.x, q.z - camera.position.z));
+  }
+  updateQuality(rawDt, (flight.active ? flight.speed : drive.totalSpeed) > 3, ++framesRendered > 3);
   renderer.render(scene, camera);
   hideLoadingScreen();
 }

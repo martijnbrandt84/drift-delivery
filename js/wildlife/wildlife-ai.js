@@ -1,3 +1,4 @@
+import { updateDetailLod } from '../core/detail-lod.js';
 import * as THREE from 'three';
 import { scene, makeToonMat, bakeOutlineScale } from '../core/scene-setup.js';
 import { birdBody, birdHead, flightWing, addBeak, featherGeo } from './bird-kit.js';
@@ -911,6 +912,7 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     // ver weg staat het dier stil: three.js slaat het dan elk beeld over (zie core/static.js)
     a.root.matrixWorldAutoUpdate = dist <= 175;
     a.root.visible = dist <= 220; // verder weg is het dier maar een paar pixels: niet tekenen
+    if (dist <= 220) updateDetailLod(a.root, dist); // ogen, tenen e.d. alleen van dichtbij (core/detail-lod.js)
     if (dist > 175) continue;
     a.timer -= dt;
     const tdist = threatDist(dist); // afstand tot de speler, met de hoogte van het vliegtuig erbij
@@ -1178,6 +1180,7 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
   for (let i = 0; i < ducks.length; i++) {
     const dk = ducks[i];
     const distSq = (dk.root.position.x - px) ** 2 + (dk.root.position.z - pz) ** 2;
+    updateDetailLod(dk.root, Math.sqrt(distSq)); // kleine onderdelen alleen van dichtbij (core/detail-lod.js)
     if (distSq > 170 * 170) continue;
     if (!dk.fly && distSq < (dk.swan ? 9 : 7.5) ** 2 && playerSpeed > 1.5) startWaterTakeoff(dk, px, pz);
     if (dk.fly) {
@@ -1242,7 +1245,9 @@ export function updateWildlife(dt, elapsed, px, pz, playerSpeed) {
     const s = squirrels[i];
     const p = s.root.position;
     const dist = Math.hypot(p.x - px, p.z - pz);
+    s.root.visible = dist <= 220; // zoals de andere dieren: verder weg niet tekenen
     if (dist > 140) continue;
+    updateDetailLod(s.root, dist);
     if (s.knock) {
       // koprol na de aanrijding; daarna als de wiedeweerga de boom in
       if (updateKnock(s, s.root, dt)) continue;

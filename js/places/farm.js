@@ -1,3 +1,4 @@
+import { updateDetailLod } from '../core/detail-lod.js';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, createMergedToonProp, outlineMat, addOutline, addFrameOutline } from '../core/scene-setup.js';
@@ -1593,6 +1594,10 @@ function drapeStrip(toWorld, x0, x1, z0, z1, mat, lift = 0.05) {
 }
 
 const cows = [];
+// eigen vast toeval voor het rondlopen: zo hangt waar de koeien staan niet af van andere systemen die ook
+// toeval gebruiken (verkeer, weer); de meting van tekenopdrachten blijft dan gelijk (tools/tests/draw-calls.test.mjs)
+let cowSeed = 1712;
+const cowRand = () => { cowSeed = (cowSeed * 1664525 + 1013904223) >>> 0; return cowSeed / 4294967296; };
 // Koe op een helling: hoogte uit het midden onder het lijf en meekantelen (voor/achter en links/rechts)
 function alignCow(c) {
   const p = c.mesh.position;
@@ -1676,6 +1681,7 @@ export function updateCows(px, pz, dt, elapsed) {
     // ver weg staat de koe stil: three.js slaat haar dan elk beeld over (zie core/static.js)
     c.mesh.matrixWorldAutoUpdate = distPlayer <= 160;
     c.mesh.visible = distPlayer <= 220; // verder weg niet tekenen
+    if (distPlayer <= 220) updateDetailLod(c.mesh, distPlayer); // kleine onderdelen alleen van dichtbij
     if (distPlayer > 160) continue;
     const b = c.bounds;
     if (c.knock) {
@@ -1725,21 +1731,21 @@ export function updateCows(px, pz, dt, elapsed) {
         if (l.stifle) l.stifle.rotation.x *= 1 - Math.min(1, dt * 6);
         if (l.elbow) l.elbow.rotation.x *= 1 - Math.min(1, dt * 6);
       });
-      if (c.idle <= 0 && !(c.restT > 0) && Math.random() < 0.3) {
+      if (c.idle <= 0 && !(c.restT > 0) && cowRand() < 0.3) {
         // een tijdje gaan liggen en herkauwen
-        c.restT = 20 + Math.random() * 25;
+        c.restT = 20 + cowRand() * 25;
         c.idle = c.restT;
       } else if (c.idle <= 0) {
         for (let tries = 0; tries < 6; tries++) {
-          const nx = THREE.MathUtils.lerp(b.minX, b.maxX, Math.random());
-          const nz = THREE.MathUtils.lerp(b.minZ, b.maxZ, Math.random());
+          const nx = THREE.MathUtils.lerp(b.minX, b.maxX, cowRand());
+          const nz = THREE.MathUtils.lerp(b.minZ, b.maxZ, cowRand());
           if (Math.hypot(nx - c.avoid.x, nz - c.avoid.z) < 4) continue;
           c.tx = nx;
           c.tz = nz;
           break;
         }
         c.speed = 0.9;
-        c.idle = 3 + Math.random() * 6;
+        c.idle = 3 + cowRand() * 6;
       }
     } else {
       const step = Math.min(d, (c.speed || 0.9) * dt);

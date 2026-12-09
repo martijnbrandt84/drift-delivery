@@ -101,4 +101,77 @@ for (const d of D.destructibles) {
   if (r.userData.mergedSplit) notRejoined++;
 }
 check(notRejoined === 0, `herstelde objecten zijn weer samengevoegd (${notRejoined} niet)`);
+// kronen van loofbomen: per vak samengevoegd (laag), gaan in de winter nog steeds uit, en komen mee als je een boom
+// losmaakt (omrijden)
+{
+  const SS = await mod('scene-setup');
+  const UC = await mod('ui-controls');
+  const ST = await mod('static');
+  const mergedFol = SS.deciduousFoliageObjects.filter((o) => o.isMesh && o.parent && o.parent.name === 'merged-static');
+  check(mergedFol.length > 0, `kronen per vak samengevoegd (${mergedFol.length} samengevoegde meshes in de lijst)`);
+  // een boom met een samengevoegde kroon losmaken: de kroon komt terug onder de boom en staat in de lijst
+  const DM = await mod('demolition');
+  const tree = DM.destructibles.find((d) => d.mesh && d.mesh.userData.mergedParts && d.mesh.userData.mergedParts.some((p) => SS.deciduousFoliageObjects.includes(p.parent)));
+  check(!!tree, 'er is een boom waarvan de kroon is samengevoegd');
+  if (tree) {
+    ST.thaw(tree.mesh);
+    const fol = tree.mesh.children.find((c) => SS.deciduousFoliageObjects.includes(c));
+    check(!!fol && fol.children.some((c) => c.isMesh), 'na losmaken hangt de kroon weer aan de boom (en zit in de winterlijst)');
+  }
+  UC.toggleChristmasLandscape();
+  check(SS.deciduousFoliageObjects.every((o) => !o.visible), 'winter: alle kronen weg, ook de samengevoegde');
+  UC.toggleChristmasLandscape();
+  check(SS.deciduousFoliageObjects.every((o) => o.visible), 'weer herfst: alle kronen terug');
+}
+// avondramen gaan in de shader aan/uit (core/window-lights.js) en worden dus samengevoegd; hun nummer blijft bewaard
+{
+  const T = await mod('town-kit');
+  const sh = T.houseWindows.filter((w) => w.shader);
+  const away = sh.filter((w) => MS.mergedAway.includes(w.mesh)).length;
+  check(sh.length > 600 && away > sh.length * 0.9, `avondramen samengevoegd: ${away} van ${sh.length}`);
+  const merged = SS.scene.getObjectByName('merged-static').children.filter((m) => m.material === T.warmWindowMat);
+  const withId = merged.filter((m) => m.geometry.attributes.winId).length; // glas dat geen avondraam is heeft terecht geen nummer
+  check(withId > 0, `samengevoegde ramen houden hun raamnummer (${withId} van ${merged.length} meshes)`);
+}
+// kleur per hoekpunt: een ingebakken materiaal mag tijdens het spel nooit van kleur wisselen (anders hoort het in
+// mutableMats, scene-setup.js). Nacht, winter en een tijdje spelen (knipperlampjes, bioscoop) mogen niets veranderen.
+{
+  const UC2 = await mod('ui-controls');
+  check(MS.bakedColors.size > 200, `kleuren ingebakken voor ${MS.bakedColors.size} materialen`);
+  UC2.toggleNightMode(); step(120); UC2.toggleChristmasLandscape(); step(60);
+  UC2.toggleChristmasLandscape(); UC2.toggleNightMode(); step(60);
+  const changed = [...MS.bakedColors].filter(([m, hex]) => m.color.getHex() !== hex);
+  check(changed.length === 0, `geen ingebakken kleur veranderd (${changed.length}${changed.length ? ': ' + changed.slice(0, 3).map(([m, h]) => h.toString(16) + '->' + m.color.getHexString()).join(', ') : ''})`);
+}
+// vervangvorm voor verkeer in de verte (core/detail-lod.js): even groot als de auto, met de kleuren van de auto, en
+// dichtbij weer de echte auto
+{
+  const DL = await mod('detail-lod');
+  const tv = V.trafficVehicles.find((t) => t.veh.root.visible) || V.trafficVehicles[0];
+  const root = tv.veh.root;
+  const realBox = new THREE.Box3();
+  root.updateMatrixWorld(true);
+  root.traverse((o) => { if (o.isMesh && o.visible && !o.userData.olT && !(o.material.side === THREE.BackSide) && !o.material.transparent) realBox.expandByObject(o); });
+  DL.updateVehicleLod(root, 400);
+  const P = root.userData.farProxy;
+  check(!!P && P.on && P.mesh.layers.test(SS.camera.layers), 'ver weg: de vervangvorm staat aan');
+  const pBox = new THREE.Box3().setFromObject(P.mesh);
+  const rs = realBox.getSize(new THREE.Vector3()), ps = pBox.getSize(new THREE.Vector3());
+  check(Math.abs(ps.x - rs.x) < 0.15 * rs.x && Math.abs(ps.y - rs.y) < 0.15 * rs.y && Math.abs(ps.z - rs.z) < 0.15 * rs.z,
+    `vervangvorm even groot als de auto (${ps.toArray().map((v) => v.toFixed(2))} tegen ${rs.toArray().map((v) => v.toFixed(2))})`);
+  const c = P.mesh.geometry.attributes.color;
+  let dark = 0; for (let i = 0; i < c.count; i++) if (c.getX(i) + c.getY(i) + c.getZ(i) < 0.001) dark++;
+  check(dark < c.count * 0.5, `vervangvorm heeft de kleuren van de auto (${dark} van ${c.count} hoekpunten zwart)`);
+  let shown = 0; root.traverseVisible((o) => { if (o.isMesh && o !== P.mesh && !o.userData.lodKeep && o.layers.test(SS.camera.layers)) shown++; });
+  check(shown === 0, `ver weg tekent de auto geen losse delen (${shown})`);
+  DL.updateVehicleLod(root, 2000); // zo ver dat elk lampje onder een pixel is
+  const lamps = []; root.traverse((o) => { if (o.userData.lodKeep && o.isMesh) lamps.push(o); });
+  check(lamps.length >= 4 && lamps.filter((o) => o.visible).every((o) => !o.layers.test(SS.camera.layers)), `overdag ver weg: lampen uit (${lamps.length} lampen)`);
+  DL.lodState.night = true; DL.updateVehicleLod(root, 401);
+  check(lamps.every((o) => o.layers.test(SS.camera.layers)), "'s nachts ver weg: lampen blijven aan (lichtpuntjes)");
+  DL.lodState.night = false; DL.updateVehicleLod(root, 402);
+  DL.updateVehicleLod(root, 20);
+  shown = 0; root.traverseVisible((o) => { if (o.isMesh && o !== P.mesh && !o.userData.lodKeep && o.layers.test(SS.camera.layers)) shown++; });
+  check(!P.mesh.layers.test(SS.camera.layers) && shown > 10, `dichtbij weer de echte auto (${shown} delen)`);
+}
 done();

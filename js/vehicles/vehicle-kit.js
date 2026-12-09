@@ -50,6 +50,7 @@ export function attachHeadlightBeams(bodyGroup, frontZ, lateralOffset = 0.68) {
     beam.position.set(lamp.x, lamp.y, lamp.z + 0.07); // net voor de lens (lens: 0,08 dik)
     beam.rotation.x = 0.07;
     beam.visible = false;
+    beam.userData.lodKeep = true; // licht blijft ook ver weg (core/detail-lod.js)
     bodyGroup.add(beam);
     allVehicleNightBeams.push(beam);
   });
@@ -86,6 +87,7 @@ export function attachHeadlightBulbs(bodyGroup, y, z, lateralOffset = 0.68) {
     const n = hit.normal;
     const hl = addOutline(new THREE.Mesh(headlightBulbGeo, headLightGlow), 0.012);
     hl.quaternion.setFromUnitVectors(lensAxis, n);
+    hl.userData.lodKeep = true; // 's nachts een lichtpuntje, ook ver weg (core/detail-lod.js)
     hl.position.set(lx, y, hit.z).addScaledVector(n, 0.025);
     bodyGroup.add(hl);
     const rim = addOutline(new THREE.Mesh(headlightRimGeo, headlightRimMat), 0.01);
@@ -102,9 +104,46 @@ export function attachTailLights(bodyGroup, y, z, lateralOffset = 0.68) {
   [-lateralOffset, lateralOffset].forEach((lx) => {
     const tl = addOutline(new THREE.Mesh(tailLightGeo, tailLightGlow), 0.014);
     tl.position.set(lx, y, z);
+    tl.userData.lodKeep = true;
     bodyGroup.add(tl);
     (bodyGroup.userData.tails = bodyGroup.userData.tails || []).push(tl);
   });
+}
+
+// Richtingaanwijzers (verkeer): per kant één oranje vorm met een lampje naast de koplamp en een naast het
+// achterlicht (één tekenopdracht per kant). setTurnSignal laat de gekozen kant knipperen.
+const signalGeo = new THREE.SphereGeometry(0.075, 8, 6);
+export const signalOffMat = makeToonMat(0xb27a2c);
+export const signalOnMat = new THREE.MeshBasicMaterial({ color: 0xffb224 });
+export function attachTurnSignals(veh) {
+  const body = veh && veh.body;
+  const heads = body && body.userData.headlightPos;
+  const tails = body && body.userData.tails;
+  if (!heads || heads.length !== 2 || !tails || tails.length !== 2 || veh.signals) return;
+  veh.signals = {};
+  for (const side of [-1, 1]) { // -1 links, 1 rechts (auto-x: + is links, de neus wijst naar +z)
+    const sx = -side; // links ligt aan de +x-kant
+    const h = heads.find((p) => Math.sign(p.x) === sx) || heads[0];
+    const t = tails.find((m) => Math.sign(m.position.x) === sx) || tails[0];
+    const f = signalGeo.clone().translate(h.x + sx * 0.2, h.y, h.z - 0.03);
+    const r = signalGeo.clone().translate(t.position.x - sx * 0.2, t.position.y, t.position.z);
+    const geo = BufferGeometryUtils.mergeGeometries([f, r], false);
+    const mesh = addOutline(new THREE.Mesh(geo, signalOffMat), 0.01);
+    mesh.userData.lodKeep = true; // knipperen zie je 's nachts ook van ver (core/detail-lod.js)
+    mesh.userData.lodR = 0.09; // maat van één lampje (de vorm loopt van voor tot achter)
+    body.add(mesh);
+    veh.signals[side] = mesh;
+  }
+}
+// side: -1 links, 1 rechts, 0 uit; t: tijd (s). Knippert ~85 keer per minuut, zoals een echte auto.
+export function setTurnSignal(veh, side, t) {
+  if (!veh || !veh.signals) return;
+  const on = side !== 0 && (t * 1.42) % 1 < 0.5;
+  for (const k of [-1, 1]) {
+    const m = veh.signals[k];
+    const mat = on && k === side ? signalOnMat : signalOffMat;
+    if (m.material !== mat) m.material = mat;
+  }
 }
 
 // Lichten aan/uit per auto: geparkeerde auto's hebben in het donker hun lichten uit
@@ -527,6 +566,7 @@ export function mergeVehicleBody(veh) {
     const mesh = new THREE.Mesh(merged, grp.material);
     mesh.castShadow = grp.cast;
     mesh.receiveShadow = grp.receive;
+    mesh.userData.ownGeo = true; // eigen vorm van deze auto: mag een deuk krijgen (player/impact-feel.js)
     body.add(mesh);
     for (const o of grp.srcs) {
       if (o.parent) o.parent.remove(o);

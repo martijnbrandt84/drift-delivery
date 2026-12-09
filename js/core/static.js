@@ -39,6 +39,7 @@ function splitFromMerged(o) {
     const pos = p.geo.attributes.position;
     if (!p.saved) p.saved = pos.array.slice(p.start * 3, (p.start + p.count) * 3);
     pos.array.fill(0, p.start * 3, (p.start + p.count) * 3);
+    pos.addUpdateRange(p.start * 3, p.count * 3); // alleen dit stuk opnieuw naar de videokaart
     pos.needsUpdate = true;
   }
 }
@@ -50,6 +51,7 @@ function rejoinMerged(o) {
     if (p.src.parent) p.src.parent.remove(p.src);
     const pos = p.geo.attributes.position;
     pos.array.set(p.saved, p.start * 3);
+    pos.addUpdateRange(p.start * 3, p.count * 3);
     pos.needsUpdate = true;
   }
 }

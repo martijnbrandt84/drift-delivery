@@ -9,6 +9,9 @@ const S = await mod('scene-setup');
 const W = await mod('water-lots');
 const { game, carState } = await mod('state');
 const { scene, camera, sunLight } = S;
+// --quality=N: meten bij een lagere beeldstap (core/quality.js: kortere kijkafstand, in stap 3 geen schaduw)
+const qArg = process.argv.find((x) => x.startsWith('--quality='));
+if (qArg) (await mod('quality')).applyQuality(Number(qArg.split('=')[1]));
 const frustum = new THREE.Frustum();
 const m = new THREE.Matrix4();
 const sphere = new THREE.Sphere();
@@ -20,7 +23,7 @@ function count(cam, onlyShadow) {
   let calls = 0, tris = 0;
   const visit = (o) => {
     if (!o.visible) return;
-    if (o.isMesh && (!onlyShadow || o.castShadow)) {
+    if (o.isMesh && o.layers.test(cam.layers) && (!onlyShadow || o.castShadow)) { // cameralaag: zie core/detail-lod.js
       const g = o.geometry;
       let inView = true;
       if (o.frustumCulled !== false) {
@@ -54,7 +57,7 @@ for (const [name, go] of spots) {
   step(60);
   scene.updateMatrixWorld(true);
   const main = count(camera, false);
-  const sh = count(sunLight.shadow.camera, true);
+  const sh = sunLight.castShadow ? count(sunLight.shadow.camera, true) : { calls: 0 };
   sumMain += main.calls; sumShadow += sh.calls;
   console.log(`${name.padEnd(22)} camera: ${String(main.calls).padStart(6)} tekenopdrachten (${(main.tris / 1e6).toFixed(2)} M driehoeken)   schaduw: ${String(sh.calls).padStart(6)}`);
 }

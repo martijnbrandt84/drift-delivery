@@ -8,7 +8,7 @@ import { createStreetLantern } from './downtown-kit.js';
 // Pinewood Cinema: art-deco filmtheater.
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, addOutline, addFrameOutline } from '../core/scene-setup.js';
+import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, markMutable, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import { ruralLots } from '../world/water-lots.js';
 import { hardColliders, registerDestructible, markLastPlanted } from '../physics/demolition.js';
 import { tagMap } from '../core/map-tags.js';
@@ -89,7 +89,7 @@ const posterColors = [['#2d4a7a', '#f4b41a', 'DRIFT KINGS'], ['#3f6b4a', '#d95d3
 // object (ook na het samenvoegen van vaste delen), dus alleen de kleur verandert.
 const BULB_ON = new THREE.Color(0xfff1b8);
 const BULB_DIM = new THREE.Color(0xc98a3a);
-const chaseMats = [new THREE.MeshBasicMaterial({ color: 0xfff1b8 }), new THREE.MeshBasicMaterial({ color: 0xc98a3a })];
+const chaseMats = [new THREE.MeshBasicMaterial({ color: 0xfff1b8 }), new THREE.MeshBasicMaterial({ color: 0xc98a3a })].map(markMutable); // lopende lampjes
 export function updateCinema(elapsed) {
   const on = Math.floor(elapsed * 2.5) % 2;
   chaseMats[0].color.copy(on ? BULB_ON : BULB_DIM);

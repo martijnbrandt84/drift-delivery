@@ -1,7 +1,7 @@
 
 // Gedeelde bouwstenen voor dorp en kavels: materialen, lichtsnoeren, parkbomen, parkeervakken, heggen, lantaarns, bankjes en straatmeubilair.
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, christmasGroup, pineSnowCapObjects, addOutline } from '../core/scene-setup.js';
+import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, markMutable, christmasGroup, pineSnowCapObjects, addOutline } from '../core/scene-setup.js';
 import { TOWN_ELEV } from '../world/roads.js';
 import { registerDestructible, destructibles, markLastPlanted } from '../physics/demolition.js';
 import { getTerrainHeight } from '../world/terrain.js';
@@ -16,7 +16,7 @@ const SIGN_MAT_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOff
 export const chimneySmokes = [];
 export const houseWindows = [];
 export const stoneMat = makeToonMat(0x8d8379);
-export const warmWindowMat = new THREE.MeshBasicMaterial({ color: 0x9fc8d9 });
+export const warmWindowMat = markMutable(new THREE.MeshBasicMaterial({ color: 0x9fc8d9 })); // 's nachts warm
 export const nightLampHalos = [];
 // Wijzers van de klok op het gemeentehuis (volgen de speltijd)
 export const townClockHands = [];

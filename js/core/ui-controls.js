@@ -1,3 +1,5 @@
+import { quality } from './quality.js';
+import { lodState } from './detail-lod.js';
 import * as THREE from 'three';
 import { sound } from './audio.js';
 import { nightBtnEl, driftBtnEl, weatherBtnEl, xmasBtnEl, collapseBtnEl, cardBodyEl, toastEl } from './dom.js';
@@ -65,6 +67,7 @@ export function applyAtmosphereSettings() {
   nightLampHalos.forEach((h) => { h.visible = isNightMode; });
   dinerNightLights.forEach((l) => { l.intensity = isNightMode ? 3.2 : 0; });
   vehicleLightState.night = isNightMode;
+  lodState.night = isNightMode; // lampen van verre auto's blijven aan (core/detail-lod.js)
   allVehicleNightBeams.forEach((b) => { b.visible = isNightMode && b.userData.lightsOn !== false; });
 
   // Kleuren van lucht, mist, zon en water worden elke frame vloeiend bijgewerkt in updateEnvironment()
@@ -108,6 +111,9 @@ export function toggleNightMode() {
   updateEnvironment(0, true);
 }
 
+// voor de studio en tests: tijd en weer direct zetten
+export function setTimeOfDay(h) { timeOfDay = ((h % 24) + 24) % 24; updateEnvironment(0, true); }
+export function setWeatherIndex(idx) { setWeather(idx, false); weatherTimer = 1e9; updateEnvironment(0, true); }
 function setWeather(idx, announce = true) {
   weatherIndex = idx;
   applyAtmosphereSettings();
@@ -143,6 +149,22 @@ const PAL_DAY = {
 };
 const PAL_DUSK = { bg: 0xf0946a, sun: 0xff8a4a, sky: 0xffc59a, ground: 0x7a4a35 };
 const PAL_NIGHT = { bg: 0x101829, sun: 0x88a8ff, sunI: 0.72, sky: 0x3a5282, ground: 0x182030, hemiI: 0.68, fog: 0.0032, water: 0x1f5270 };
+// LUCHT (world/sky.js): tint boven in de koepel (zen), kleur en lijn van de wolken, en hoeveel wolken (cover 0..1)
+const SKY_DAY = {
+  0: { zen: 0x9ccbe6, cloud: 0xfff8ee, cover: 0.66 },
+  1: { zen: 0x9aabbc, cloud: 0x66727f, cover: 0.8 }, // regen: donkere wolken op een lichtere grijze lucht
+  2: { zen: 0xb3c6dc, cloud: 0xf4f6f9, cover: 0.74 },
+  3: { zen: 0xcfc8bc, cloud: 0xd8d2c6, cover: 0.0 }
+};
+const SKY_DUSK = { zen: 0x8c7cb4, cloud: 0xd9a6c8 }; // roze-paarse vlekken
+// nacht: diep blauw met lichtere, lavendelblauwe wolken (zoals in een tekenfilm)
+const SKY_NIGHT = { zen: 0x2a3577, cloud: 0x7a76b8 };
+// gedeeld met world/sky.js: wordt elk beeld bijgewerkt
+export const skyState = {
+  zen: new THREE.Color(0x9ccbe6), cloud: new THREE.Color(0xfff8ee),
+  cover: 0.4, dayFactor: 1, golden: 0, sunHeight: 0.8
+};
+const skyTgt = { zen: new THREE.Color(), cloud: new THREE.Color() };
 
 const cur = {
   bg: new THREE.Color(0xffcfa1), sun: new THREE.Color(0xffb96e), sky: new THREE.Color(0xffe7bf),
@@ -209,8 +231,21 @@ export function updateEnvironment(dt, snap = false) {
   let tFog = THREE.MathUtils.lerp(weatherIndex === 3 ? 0.007 : PAL_NIGHT.fog, day.fog, dayFactor);
   if (weatherIndex === 0) tFog += morningMist * 0.0032;
 
+  // lucht (world/sky.js): dag (per weer) -> golden hour -> nacht, net als de kleuren hierboven
+  const sd = SKY_DAY[weatherIndex] ?? SKY_DAY[0];
+  ['zen', 'cloud'].forEach((key) => {
+    tmpA.setHex(sd[key]).lerp(tmpB.setHex(SKY_DUSK[key]), golden * (weatherIndex === 0 ? 0.85 : 0.35));
+    skyTgt[key].setHex(SKY_NIGHT[key]).lerp(tmpA, dayFactor);
+  });
+  const tCover = isChristmasMode && weatherIndex === 0 ? 0.5 : sd.cover;
+
   // 5. Vloeiend naar het doel bewegen (weerwissels duren een paar seconden)
   const k = snap ? 1 : Math.min(1, dt * 0.9);
+  ['zen', 'cloud'].forEach((key) => skyState[key].lerp(skyTgt[key], k));
+  skyState.cover += (tCover - skyState.cover) * (snap ? 1 : Math.min(1, dt * 0.35));
+  skyState.dayFactor = dayFactor;
+  skyState.golden = golden;
+  skyState.sunHeight = sunHeight;
   ['bg', 'sun', 'sky', 'ground', 'water'].forEach((key) => cur[key].lerp(tgt[key], k));
   cur.sunI += (tSunI - cur.sunI) * k;
   cur.hemiI += (tHemiI - cur.hemiI) * k;
@@ -218,7 +253,7 @@ export function updateEnvironment(dt, snap = false) {
 
   scene.background.copy(cur.bg);
   scene.fog.color.copy(cur.bg);
-  scene.fog.density = cur.fog;
+  scene.fog.density = Math.max(cur.fog, quality.minFog); // met een kortere kijkafstand loopt de mist mee (core/quality.js)
   sunLight.color.copy(cur.sun);
   sunLight.intensity = cur.sunI;
   hemiLight.color.copy(cur.sky);

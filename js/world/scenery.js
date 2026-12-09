@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, createMergedToonProp, outlineMat } from '../core/scene-setup.js';
+import { scene, createOutlinedMesh, makeToonMat, registerSeasonalMat, markMutable, createMergedToonProp, outlineMat } from '../core/scene-setup.js';
 import {
   WATER_LEVEL, getClosestNetworkRoad, lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, valleyCurve, getValleyBaseElev, getValleyBridgeAtU
 } from './roads.js';
@@ -449,7 +449,7 @@ export let lighthouseBeacon = null;
 export let lighthouseBeamPivot = null;
 export let lighthouseBeamMat = null;
 // Lantaarnglas: overdag gewoon glas, 's nachts brandend (zie ui-controls.js)
-export const lighthouseLanternMat = new THREE.MeshBasicMaterial({ color: 0x9fc8d9 });
+export const lighthouseLanternMat = markMutable(new THREE.MeshBasicMaterial({ color: 0x9fc8d9 })); // 's nachts aan
 
 // Gekozen ontwerp V1 (Great Lakes): een witte stenen kegeltoren met een zwart lichthuis en een omloop met reling,
 // en het wachtershuis met rood dak dat via een gangetje aan de toren vastzit. Ware grootte (geen schaal op de groep).

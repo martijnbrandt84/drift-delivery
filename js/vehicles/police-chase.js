@@ -17,6 +17,7 @@ import { addCrimeHeat, clearWantedStars, syncPoliceUnitsWithStars, updateWantedH
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
 import { vehicleRoots } from './traffic.js';
 import { bumpVehicle, policePool } from './vehicles.js';
+import { playerImpact } from '../player/impact-feel.js';
 
 export function initPoliceBumps() {
 policePool.forEach((u) => {
@@ -150,6 +151,7 @@ export function updatePoliceChase(dt, elapsed, px, pz, totalSpeed, vStats) {
       cop.veh.root.position.z -= (pDz / pDist) * push * 0.4;
 
       sound.playImpact('small');
+      playerImpact(Math.hypot(cop.vx - carState.vx, cop.vz - carState.vz), -pDx, -pDz);
       carState.vx += cop.vx * (0.45 / vStats.mass);
       carState.vz += cop.vz * (0.45 / vStats.mass);
       cop.vx *= -0.35;

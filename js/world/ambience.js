@@ -2,6 +2,8 @@
 // SFEER per beeld: vuurtoren, kerstster, klok, weer, zon, rook uit schoorstenen en uitlaat, ramen 's nachts,
 // vuurvliegjes, vallende bladeren, deeltjes en golven.
 // =========================================================
+import { quality } from '../core/quality.js';
+import { updateWindowLights } from '../core/window-lights.js';
 import * as THREE from 'three';
 import { PARTICLE_POOL_SIZE, particlePool, spawnParticle, updateFallingLeaves, updateFireflies } from '../core/effects.js';
 import { nightSkyGroup, sunDisc } from '../core/scene-setup.js';
@@ -14,8 +16,21 @@ import { updateOrcas } from '../wildlife/orcas.js';
 import { WATER_LEVEL } from './roads.js';
 import { lighthouseBeamMat, lighthouseBeamPivot } from './scenery.js';
 import { updateWaterWaves, waterMesh } from './terrain.js';
+import { updateSky } from './sky.js';
 
 const tempVec = new THREE.Vector3();
+
+// Zon, maan, sterren en de lucht rond (px, pz) zetten (ook de studio gebruikt dit, die heeft geen gameloop)
+export function placeSky(px, pz, dt, elapsed) {
+  nightSkyGroup.position.set(px, 0, pz);
+  nightSkyGroup.scale.setScalar(quality.skyK); // binnen de kijkafstand houden (core/quality.js)
+  // Zichtbare zon: zakt bij zonsondergang echt achter de horizon
+  const sunElev = Math.max(-0.12, sunDiscHeight);
+  const k = quality.skyK;
+  sunDisc.position.set(px + sunDirection.x * 700 * k, (sunElev * 520 + 10) * k, pz + sunDirection.z * 700 * k);
+  sunDisc.scale.setScalar(k);
+  updateSky(dt, elapsed); // koepel, wolken, noorderlicht (world/sky.js)
+}
 
 // ax, az: waar de speler is voor de dieren (in het vliegtuig: het vliegtuig)
 export function updateAmbience(dt, elapsed, px, pz, totalSpeed, ax = px, az = pz) {
@@ -36,10 +51,7 @@ export function updateAmbience(dt, elapsed, px, pz, totalSpeed, ax = px, az = pz
   updateOrcas(elapsed, dt, px, pz);
   updateCrops(px, pz, carState.vx, carState.vz, dt);
   updateCows(ax, az, dt, elapsed);
-  nightSkyGroup.position.set(px, 0, pz);
-  // Zichtbare zon: zakt bij zonsondergang echt achter de horizon
-  const sunElev = Math.max(-0.12, sunDiscHeight);
-  sunDisc.position.set(px + sunDirection.x * 700, sunElev * 520 + 10, pz + sunDirection.z * 700);
+  placeSky(px, pz, dt, elapsed);
 
   if (weatherSystem.visible) {
     const posArr = weatherSystem.geometry.attributes.position.array;
@@ -77,8 +89,10 @@ export function updateAmbience(dt, elapsed, px, pz, totalSpeed, ax = px, az = pz
     }
   });
 
+  updateWindowLights(elapsed, isNightMode); // de meeste ramen: aan/uit in de shader (core/window-lights.js)
   if (isNightMode) {
     houseWindows.forEach((w) => {
+      if (w.shader) return;
       w.timer -= dt;
       if (w.timer <= 0) {
         w.mesh.visible = Math.random() > 0.3;

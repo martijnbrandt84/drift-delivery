@@ -12,6 +12,7 @@ import { createRouteGuide } from './route-guide.js';
 import { extraVehicles, vehicleRoots } from './traffic.js';
 import { bumpVehicle, buildFamilyCarMesh, setVehicleLights } from './vehicles.js';
 import { dutySpot } from './police.js';
+import { playerImpact } from '../player/impact-feel.js';
 
 // =========================================================
 // POLITIE-ACHTERVOLGING (minigame): stap bij het Sheriff's Office in de dienstwagen (groene pijl). Bij Lakeside
@@ -387,6 +388,7 @@ export function updatePursuit(dt, elapsed, playerVeh, carState) {
       car.spin += (nx * fz - nz * fx > 0 ? 1 : -1) * Math.min(0.6, closing * 0.03);
       car.v *= 0.55;
       sound.playImpact(closing > 14 ? 'big' : 'small');
+      playerImpact(closing, nx, nz);
       crashSmoke(cp.x, cp.y, cp.z, closing);
       if (pursuit.damage >= 100) { arrest(); return; }
     }

@@ -17,6 +17,7 @@ import { WATER_LEVEL } from '../world/roads.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { blockByColliders, destructibles, destructiblesNear, syncInstancedDestructible } from './demolition.js';
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
+import { playerImpact } from '../player/impact-feel.js';
 
 const tempQuat = new THREE.Quaternion();
 
@@ -195,6 +196,7 @@ export function handleDestructibleImpacts(moverX, moverZ, moverRadius, velX, vel
         for (let k = 0; k < 4; k++) spawnParticle(new THREE.Vector3(d.x, d.y + 1.2, d.z), 'chip', 1.1);
 
         if (audible) sound.playImpact('tree');
+        if (isPlayer) playerImpact(speed * 0.6, d.x - moverX, d.z - moverZ); // een boom geeft mee: een lichtere klap
         if (byPlayer) addCrimeHeat(d.crimePts, `${d.label} knocked over`);
         // grotere bomen remmen meer af; een zwaar voertuig merkt er minder van
         const size = THREE.MathUtils.clamp(d.origScale.y, 0.6, 1.6);

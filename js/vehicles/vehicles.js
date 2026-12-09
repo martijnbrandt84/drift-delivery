@@ -9,7 +9,7 @@ import { addMinigameMarker } from './minigame-markers.js';
 // trucks.js) en de voertuigen die bij het laden worden neergezet: verkeer, geparkeerde wagens, politie.
 // =========================================================
 import { scene } from '../core/scene-setup.js';
-import { lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, valleyCurve, getValleyBaseElev, getValleyBridgeAtU, ringCurve, getRingBaseElev, getRingBridgeAtU, timberTrail, connectorRoads, branchRoads } from '../world/roads.js';
+import { lakeCurve, getLakeLoopBaseElev, getLakeBridgeAtU, valleyCurve, getValleyBaseElev, getValleyBridgeAtU, ringCurve, getRingBaseElev, getRingBridgeAtU, timberTrail, connectorRoads, branchRoads, townStreetDefs } from '../world/roads.js';
 import { ruralLots } from '../world/water-lots.js';
 import { getTerrainHeight } from '../world/terrain.js';
 export * from './vehicle-kit.js';
@@ -68,6 +68,17 @@ branchRoads.forEach((road, i) => {
   );
 });
 spawnTrafficVehicle(buildPickupTruckMesh(0x5b7a3a, 'Lumberjack Pickup'), timberTrail.curve, timberTrail.elevFn, timberTrail.bridgeFn, 0.3, 1, 13.0, 2.15, false);
+// Verkeer in Downtown: twee auto's (elke auto kost ~45 tekenopdrachten; meer past niet binnen de grens van Downtown)
+// (rijdt over de straten, wacht voor de verkeerslichten en kan afslaan naar de meerweg of
+// valleiweg en weer terug)
+{
+  const flat = () => ({ archY: 0, onBridge: false });
+  const town = (id) => townStreetDefs.find((d) => d.id === id);
+  [['main_st', 'sedan', 0xb8483a, 0.3, 1], ['elm_st', 'suv', 0x6b6f4a, 0.6, 1]].forEach(([id, style, col, u, dir]) => {
+    const d = town(id);
+    if (d) spawnTrafficVehicle(buildFamilyCarMesh(style, col, 'Town Car'), d.curve, d.elevFn, flat, u, dir, 9.0, dir * 2.2, false);
+  });
+}
 
 // Geparkeerde auto's bij de diner
 const dinerLot = ruralLots.find((l) => l.type === 'diner');

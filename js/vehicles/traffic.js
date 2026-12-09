@@ -4,6 +4,8 @@
 // =========================================================
 // Staat er een ander voertuig in de rijbaan vlak voor een voertuig? (verkeer en politie remmen dan af)
 // self: het eigen voertuig (root), zodat het zichzelf niet ziet.
+import { updateVehicleLod } from '../core/detail-lod.js';
+import { signalStopAhead } from '../world/street-furniture.js';
 import * as THREE from 'three';
 import { sound } from '../core/audio.js';
 import { spawnParticle } from '../core/effects.js';
@@ -16,6 +18,8 @@ import { animalAhead } from '../wildlife/wildlife-ai.js';
 import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
 import { PLANE_BODY_R, flight, planeObject, planeOnGroundLevel } from './flight.js';
 import { bumpVehicle, parkedCars, policePool, trafficVehicles, updateVehicleBump, updateVehicleMood } from './vehicles.js';
+import { attachTurnSignals, setTurnSignal } from './vehicle-kit.js';
+import { playerImpact } from '../player/impact-feel.js';
 
 export const vehicleRoots = [];
 // voertuigen die een minigame tijdelijk neerzet (de vluchtauto van de achtervolging): { root, radius }
@@ -165,8 +169,8 @@ const routeOf = (tv) => ({ curve: tv.curve, elevFn: tv.elevFn, bridgeFn: tv.brid
 
 // een voertuig laten afslaan naar een andere weg: een bocht naar de rechter rijbaan van de nieuwe weg, een stukje
 // voorbij het kruispunt. Een haarspeldbocht (bijna terug) slaat het over; dan rijdt het gewoon door.
-function switchTrafficRoute(tv, j, headX, headZ) {
-  if (!routeSpotFree(tv, j)) return false;
+// Waar komt het voertuig uit als het hier afslaat? (zonder iets te veranderen; null = haarspeld, niet afslaan)
+function turnTarget(tv, j, headX, headZ) {
   const r = j.to;
   const tan = r.curve.getTangentAt(j.uTo);
   const l = Math.hypot(tan.x, tan.z) || 1;
@@ -180,7 +184,20 @@ function switchTrafficRoute(tv, j, headX, headZ) {
   let u = j.uTo + dir * (7 / r.length);
   u = r.isClosed ? ((u % 1) + 1) % 1 : THREE.MathUtils.clamp(u, 0.04, 0.96);
   const pose = lanePose(r, u, dir, lane);
-  if (pose.hx * headX + pose.hz * headZ < -0.3) return false; // haarspeld: niet afslaan
+  if (pose.hx * headX + pose.hz * headZ < -0.3) return null; // haarspeld: niet afslaan
+  return { r, u, dir, lane, pose };
+}
+// welke kant op: -1 links, 1 rechts (rechts = (-hz, hx), zoals de rijbaan)
+function turnSide(headX, headZ, pose) {
+  return pose.hx * -headZ + pose.hz * headX >= 0 ? 1 : -1;
+}
+// planned: de bestemming die al bij het plannen is gekozen (anders kan een T-splitsing bij het afslaan opnieuw
+// loten en de andere kant op gaan dan de richtingaanwijzer aangaf)
+function switchTrafficRoute(tv, j, headX, headZ, planned = null) {
+  if (!routeSpotFree(tv, j)) return false;
+  const T = planned || turnTarget(tv, j, headX, headZ);
+  if (!T || T.pose.hx * headX + T.pose.hz * headZ < -0.3) return false; // ook nu geen haarspeld
+  const { r, u, dir, lane, pose } = T;
   // voorrang: staat er een voertuig (verkeer, politie, speler) midden op de bocht, dan niet afslaan maar doorrijden
   const here = tv.veh.root.position;
   const mx = (here.x + pose.x) / 2;
@@ -197,6 +214,7 @@ function switchTrafficRoute(tv, j, headX, headZ) {
   tv.laneOffset = dir * lane;
   tv.switchCd = 5;
   tv.plan = null;
+  tv.endPlan = null; // nieuwe weg: het eind opnieuw kiezen
   return true;
 }
 
@@ -205,6 +223,7 @@ const MAX_YAW_RATE = 1.35; // rad/s: zo snel draait een voertuig hooguit (~77°/
 
 // Keren aan het eind van een weg: een ruime U-bocht naar de andere rijbaan, langzaam
 function startUTurn(tv) {
+  tv.plan = null; // na het keren ligt het geplande kruispunt achter je
   const lane = Math.abs(tv.laneOffset);
   const pose = lanePose(routeOf(tv), tv.u, -tv.dir, lane);
   // ruim genoeg dat er geen knik in zit
@@ -213,6 +232,7 @@ function startUTurn(tv) {
   tv.dir = -tv.dir;
   tv.laneOffset = tv.dir * lane;
   tv.switchCd = 5;
+  tv.endPlan = null;
 }
 
 // Elk beeld: het verkeer laten rijden (px, pz: positie van de speler; totalSpeed: snelheid van de speler)
@@ -222,6 +242,8 @@ export function updateTraffic(dt, px, pz, totalSpeed) {
     if (tv.hitCooldown > 0) tv.hitCooldown -= dt;
 
     const distToPlayer = Math.hypot(px - tv.veh.root.position.x, pz - tv.veh.root.position.z);
+    if (!tv.veh.signals) attachTurnSignals(tv.veh); // richtingaanwijzers (ook voor een vervangende auto)
+    updateVehicleLod(tv.veh.root, distToPlayer); // lampjes e.d. alleen van dichtbij, ver weg één vorm (core/detail-lod.js)
     const forwardVecX = Math.sin(tv.veh.root.rotation.y);
     const forwardVecZ = Math.cos(tv.veh.root.rotation.y);
     const dotFront = distToPlayer > 0.01 ? ((px - tv.veh.root.position.x) * forwardVecX + (pz - tv.veh.root.position.z) * forwardVecZ) / distToPlayer : 0;
@@ -253,13 +275,49 @@ export function updateTraffic(dt, px, pz, totalSpeed) {
       return d * tv.curveLength;
     };
     tv.switchCd = (tv.switchCd || 0) - dt;
-    if (!tv.path && !tv.plan && tv.switchCd <= 0) {
+    if (!tv.path && !tv.plan && !tv.endPlan && tv.switchCd <= 0) { // het eind van de weg is al gekozen: geen tweede bocht
       let best = null;
       for (const j of junctions) {
         const a = aheadOf(j.u);
         if (a > 1 && a < 34 && (!best || a < best.a)) best = { j, a };
       }
-      if (best) tv.plan = { j: best.j, turn: Math.random() < 0.45 };
+      if (best) {
+        // alleen afslaan als de richtingaanwijzer nog ruim op tijd aan kan (in Downtown liggen de kruisingen dicht bij elkaar)
+        tv.plan = { j: best.j, turn: Math.random() < 0.45 && best.a > Math.max(tv.currentSpeed, 4) * 1.8 + 3 };
+        // afslaan: op tijd de richtingaanwijzer aan, naar de kant van de nieuwe weg
+        // rijrichting waar de bocht begint (net voor het kruispunt; de weg kan tot daar nog buigen)
+        let uSw = best.j.u - tv.dir * (1.2 / tv.curveLength);
+        uSw = tv.isClosed ? ((uSw % 1) + 1) % 1 : THREE.MathUtils.clamp(uSw, 0, 1);
+        const jt = tv.curve.getTangentAt(uSw);
+        const jl = Math.hypot(jt.x, jt.z) || 1;
+        const jx = (jt.x / jl) * tv.dir;
+        const jz = (jt.z / jl) * tv.dir;
+        const T = tv.plan.turn ? turnTarget(tv, best.j, jx, jz) : null;
+        if (tv.plan.turn && !T) tv.plan.turn = false;
+        tv.plan.T = T;
+        tv.plan.side = T ? turnSide(jx, jz, T.pose) : 0;
+      }
+    }
+    // aan het eind van de weg: ruim van tevoren kiezen (doorrijden naar de aansluitende weg of keren) en aangeven
+    // (niet zolang er nog een afslag op een kruispunt gepland staat: eerst die, één bocht tegelijk aangeven)
+    if (!tv.isClosed && !tv.path && !tv.endPlan && !(tv.plan && tv.plan.turn) && (tv.dir > 0 ? 0.96 - tv.u : tv.u - 0.04) * tv.curveLength < 30) {
+      const atEnd = tv.dir > 0 ? 1 : 0;
+      const endPt = tv.curve.getPointAt(atEnd);
+      const endJ = junctions.filter((j) => {
+        if (Math.abs(j.u - atEnd) * tv.curveLength >= 30) return false;
+        const q = j.to.curve.getPointAt(j.uTo);
+        return Math.hypot(q.x - endPt.x, q.z - endPt.z) < 12; // de aansluitende weg begint hier, niet verderop
+      });
+      const j = endJ.length && Math.random() < 0.8 ? endJ[Math.floor(Math.random() * endJ.length)] : null;
+      // rijrichting waar de bocht begint (bij u = 0,96 of 0,04; de weg kan tot daar nog buigen)
+      const et = tv.curve.getTangentAt(atEnd ? 0.96 : 0.04);
+      const el = Math.hypot(et.x, et.z) || 1;
+      const ex = (et.x / el) * tv.dir;
+      const ez = (et.z / el) * tv.dir;
+      const T = j ? turnTarget(tv, j, ex, ez) : null;
+      // doorrijden: knipperen als de weg echt afbuigt; keren: links
+      const side = T ? (T.pose.hx * ex + T.pose.hz * ez < 0.9 ? turnSide(ex, ez, T.pose) : 0) : -1;
+      tv.endPlan = { j: T ? j : null, T, side };
     }
     let target = shouldYield || tv.crashStop > 0 ? 0 : tv.cruiseSpeed * (gapSlow ? 0.82 : 1);
     if (tv.path) target = Math.min(target, tv.path.maxSpeed);
@@ -277,6 +335,9 @@ export function updateTraffic(dt, px, pz, totalSpeed) {
         if (bend > 0.05) target = Math.min(target, Math.max(TURN_SPEED, (MAX_YAW_RATE * look) / bend));
       }
       if (!tv.isClosed) slowTo(((tv.dir > 0 ? 0.96 - tv.u : tv.u - 0.04)) * tv.curveLength, TURN_SPEED);
+      // verkeerslicht op rood (of oranje en nog rustig te stoppen): voor de stopstreep stilstaan
+      const toLine = signalStopAhead(tv.veh.root.position.x, tv.veh.root.position.z, forwardVecX, forwardVecZ, (tv.veh.length || 5.2) / 2, tv.currentSpeed);
+      if (toLine < Infinity) target = Math.min(target, toLine < 0.4 ? 0 : Math.max(0, toLine - 0.4) * 0.6);
     }
     tv.currentSpeed = THREE.MathUtils.lerp(tv.currentSpeed, target, (tv.crashStop > 0 ? 9 : 6) * dt);
 
@@ -285,7 +346,11 @@ export function updateTraffic(dt, px, pz, totalSpeed) {
     if (tv.plan && !tv.path) {
       const a = aheadOf(tv.plan.j.u);
       if (a < 1.2 || a > tv.curveLength * 0.9) {
-        if (tv.plan.turn) switchTrafficRoute(tv, tv.plan.j, forwardVecX, forwardVecZ);
+        const atEndJ = !tv.isClosed && Math.abs(tv.plan.j.u - (tv.dir > 0 ? 1 : 0)) * tv.curveLength < 30;
+        if (tv.plan.turn && !switchTrafficRoute(tv, tv.plan.j, forwardVecX, forwardVecZ, tv.plan.T) && atEndJ) {
+          // niet gelukt (voorrang) en de weg houdt hier op: aan het eind dezelfde afslag nemen die werd aangegeven
+          tv.endPlan = { j: tv.plan.j, T: tv.plan.T, side: tv.plan.side };
+        }
         tv.plan = null;
         tv.switchCd = 3;
       }
@@ -294,14 +359,11 @@ export function updateTraffic(dt, px, pz, totalSpeed) {
       tv.u = ((tv.u % 1) + 1) % 1;
     } else if (!tv.path && (tv.u >= 0.96 || tv.u <= 0.04)) {
       // aan het eind van de weg: meestal doorrijden naar de aansluitende weg, anders keren
-      const atEnd = tv.u >= 0.96 ? 1 : 0;
-      const here = tv.veh.root.position;
-      const endJ = junctions.filter((j) => {
-        if (Math.abs(j.u - atEnd) * tv.curveLength >= 30) return false;
-        const q = j.to.curve.getPointAt(j.uTo);
-        return Math.hypot(q.x - here.x, q.z - here.z) < 9; // de aansluitende weg begint hier, niet verderop
-      });
-      if (endJ.length && Math.random() < 0.8 && switchTrafficRoute(tv, endJ[Math.floor(Math.random() * endJ.length)], forwardVecX, forwardVecZ)) {
+      // de keuze is al eerder gemaakt (endPlan, hierboven), zodat de richtingaanwijzer op tijd aan was
+      const plannedJ = tv.endPlan && tv.endPlan.j;
+      const plannedT = tv.endPlan && tv.endPlan.T;
+      tv.endPlan = null;
+      if (plannedJ && switchTrafficRoute(tv, plannedJ, forwardVecX, forwardVecZ, plannedT)) {
         // doorgereden naar de aansluitende weg
       } else {
         tv.u = tv.u >= 0.96 ? 0.96 : 0.04;
@@ -345,6 +407,17 @@ export function updateTraffic(dt, px, pz, totalSpeed) {
     }
     setAlignedTransform(tv.veh.root, posX, posY, posZ, yaw, pitch);
     tv.veh.wheels.forEach((w) => { w.rotation.x += (tv.currentSpeed * dt) / 0.46; });
+    tv.blinkT = (tv.blinkT || tvIdx * 0.13) + dt;
+    // richtingaanwijzer: in een bocht wat bij het begin ervan aan stond; anders het eerstvolgende plan (een afslag
+    // op het kruispunt gaat voor het eind van de weg); na de bocht uit
+    if (tv.path) {
+      if (tv.signalPath !== tv.path) { tv.signalPath = tv.path; tv.pathSignal = tv.signal || 0; }
+      tv.signal = tv.pathSignal;
+    } else {
+      tv.signalPath = null;
+      tv.signal = tv.plan && tv.plan.turn ? tv.plan.side : tv.endPlan ? tv.endPlan.side : 0;
+    }
+    setTurnSignal(tv.veh, tv.signal, tv.blinkT);
     if (distToPlayer < 180 && tv.currentSpeed > 0.5) {
       handleVehicleImpacts(tv.veh.root.position.x, tv.veh.root.position.z, tv.veh.radius, tx * tv.currentSpeed, tz * tv.currentSpeed, tv.veh.stats?.mass ?? 1.0, {
         brake(f) { tv.currentSpeed *= f; }
@@ -357,6 +430,8 @@ export function updateTraffic(dt, px, pz, totalSpeed) {
     const minDist = game.playerVeh.radius + tv.veh.radius;
     if (dist < minDist && dist > 0.001) {
       const push = minDist - dist;
+      // naderingssnelheid (speler tegen verkeer) voor schudden, trillen en deuk (player/impact-feel.js)
+      if (tv.hitCooldown <= 0) playerImpact(-((carState.vx - tx * tv.currentSpeed) * dx + (carState.vz - tz * tv.currentSpeed) * dz) / dist, -dx, -dz);
       game.playerVeh.root.position.x += (dx / dist) * push;
       game.playerVeh.root.position.z += (dz / dist) * push;
       carState.vx = (dx / dist) * Math.max(9, totalSpeed * 0.55);

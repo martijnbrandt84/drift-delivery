@@ -3,6 +3,7 @@ import { scene, createOutlinedMesh } from '../core/scene-setup.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { blockByColliders } from './demolition.js';
 import { markDynamic } from '../core/static.js';
+import { showLines, LINE_K, screenK } from '../core/detail-lod.js';
 
 // =========================================================
 // STAPELS BOOMSTAMMEN die je overhoop kunt rijden (zagerij, brandhout bij het tuincentrum).
@@ -19,7 +20,7 @@ export function createLogPile({ x, y, z, yaw, length, radius, bottom, rows, mat,
   const perp = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
   const geo = new THREE.CylinderGeometry(radius, radius, length, 9);
   geo.rotateZ(Math.PI / 2); // lengte langs de lokale x-as
-  const pile = { x, y, z, yaw, axis, perp, length, radius, kg, logs: [], intact: true, t: 0, groundOff: y - getTerrainHeight(x, z) };
+  const pile = { x, y, z, yaw, axis, perp, length, radius, kg, logs: [], intact: true, t: 0, lineDist: outline * LINE_K, lines: true, groundOff: y - getTerrainHeight(x, z) };
   const spacing = radius * 2.04;
   for (let r = 0; r < rows; r++) {
     const count = bottom - r;
@@ -173,6 +174,9 @@ export function updateLogPiles(dt, mover) {
   const speed = Math.hypot(mover.vx, mover.vz);
   for (const pile of logPiles) {
     const far = Math.hypot(mover.x - pile.x, mover.z - pile.z);
+    // lijnen smaller dan een kwart pixel niet tekenen (core/detail-lod.js)
+    const lines = far < pile.lineDist * screenK();
+    if (lines !== pile.lines) { pile.lines = lines; for (const log of pile.logs) showLines(log.mesh, lines); }
     if (!pile.intact) {
       pile.t += dt;
       if (pile.t > 45 && far > 45) { resetPile(pile); continue; }

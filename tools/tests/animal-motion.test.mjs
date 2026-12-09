@@ -94,8 +94,11 @@ const fly = (alt) => {
 check(fly(6), 'een laag overvliegend vliegtuig (6 m) laat een hert op 18 m schrikken');
 check(!fly(120), 'een hoog overvliegend vliegtuig (120 m) laat het hert met rust');
 
-// aanrijden met het taxiënde vliegtuig: het dier wordt geraakt en valt/vliegt verder bij de positie van het vliegtuig
+// aanrijden met het taxiënde vliegtuig: het dier wordt geraakt en valt/vliegt verder bij de positie van het vliegtuig.
+// Een hert op een open plek (de plekken zijn willekeurig; tussen bomen of gebouwen botst het terug en vliegt het
+// terecht niet ver, waardoor deze controle eerder af en toe faalde).
 {
+  const deer = animals.find((x) => x.species === 'deer' && !D.hardColliders.some((c) => Math.hypot(c.x - x.root.position.x, c.z - x.root.position.z) < c.r + 8));
   const d0 = deer.root.position.clone();
   reset(deer, d0.x, d0.z, 0);
   const hit = W.hitAnimals(d0.x - 0.5, d0.z, 2.4, 15, 0, 2000);

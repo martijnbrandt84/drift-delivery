@@ -16,6 +16,7 @@ import { getDriveHeightAndWaterState } from '../world/drive-surface.js';
 import { WATER_LEVEL, WORLD_LIMIT } from '../world/roads.js';
 import { carState, game, keys } from './state.js';
 import { addCrimeHeat } from './wanted.js';
+import { playerImpact } from './impact-feel.js';
 
 const tempVec = new THREE.Vector3();
 
@@ -103,6 +104,7 @@ export function updatePlayerDriving(dt, elapsed) {
     const lp = updateLogPiles(dt, { x: nextX, z: nextZ, y: game.playerVeh.root.position.y, r: game.playerVeh.radius, vx: carState.vx, vz: carState.vz, kg: 1300 * vStats.mass });
     if (lp.hit) {
       sound.playImpact('tree');
+      playerImpact(totalSpeed, carState.vx, carState.vz);
       for (let k = 0; k < 5; k++) spawnParticle(new THREE.Vector3(nextX + carState.vx * 0.1, game.playerVeh.root.position.y + 1, nextZ + carState.vz * 0.1), 'chip', 1.1);
       addCrimeHeat(15, 'Log pile knocked over');
     }
@@ -146,6 +148,7 @@ export function updatePlayerDriving(dt, elapsed) {
       nextX += (dx / dist) * push;
       nextZ += (dz / dist) * push;
       if (totalSpeed > 6) sound.playImpact('small');
+      playerImpact(-(carState.vx * dx + carState.vz * dz) / dist, -dx, -dz); // schudden, trillen, deuk
       carState.vx *= 0.55;
       carState.vz *= 0.55;
     }
@@ -177,6 +180,7 @@ export function updatePlayerDriving(dt, elapsed) {
         const tr = bumpVehicle(pCar, -dx, -dz, totalSpeed, 1300 * vStats.mass);
         if (tr > 0) {
           if (totalSpeed > 6) sound.playImpact('small');
+          playerImpact(-(carState.vx * dx + carState.vz * dz) / dist, -dx, -dz);
           crashSmoke(pCar.root.position.x, pCar.root.position.y, pCar.root.position.z, tr);
           carState.vx *= 0.8;
           carState.vz *= 0.8;
