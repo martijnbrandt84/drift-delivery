@@ -5,6 +5,15 @@ import { TOWN_PLATEAU, townGroundIsLow } from './town-plan.js';
 import { getLakeShoreRadius, SANDBAR_ISLAND, getDistToRivers, ruralLots, driveways } from './water-lots.js';
 import { getNaturalGroundBase, OCEAN_FLOOR, ISLAND_CENTER, getIslandPolar, getCoastRadius, getCoastDist, MOOSE_LAKE, FOX_LAKE, WILLOW_POND, lakeDist, WORLD_CENTER, WORLD_HALF } from './landscape.js';
 import { markDynamic } from '../core/static.js';
+import { COAST_OUTLINES } from './coast-data.js';
+
+// De eilandjes en rotsjes voor de kust (alles behalve het hoofdeiland), als rechthoek met 6 m marge: daar graaft het
+// rivierprofiel niet (het zuidwestelijke rotsje ligt voor de monding van de westelijke rivier en verdween anders)
+const ISLET_BOXES = COAST_OUTLINES.slice(1).map((o) => {
+  const xs = o.filter((_, i) => i % 2 === 0), zs = o.filter((_, i) => i % 2 === 1);
+  return { x0: Math.min(...xs) - 6, x1: Math.max(...xs) + 6, z0: Math.min(...zs) - 6, z1: Math.max(...zs) + 6 };
+});
+const nearIslet = (x, z) => ISLET_BOXES.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
 
 function getOrientedBoxDist(x, z, lot, minLX, maxLX, minLZ, maxLZ) {
   const dx = x - lot.x;
@@ -19,12 +28,65 @@ function getOrientedBoxDist(x, z, lot, minLX, maxLX, minLZ, maxLZ) {
   return Math.hypot(overX, overZ);
 }
 
+// Talud rond een vlak kavel: nooit steiler dan 1 op 3 (zoals er in het echt gegraven wordt). Het kavel ligt op de
+// hoogte van de weg, dus het verschil met het natuurlijke land kan groot zijn. Buiten het vlakke deel blijft het land
+// natuurlijk, maar het mag niet verder van de kavelhoogte afwijken dan GRADE_SLOPE x de afstand tot de rand: waar het
+// verschil groot is ontstaat een talud van 1 op 3,3, waar het klein is loopt het land gewoon door. De knikken zijn
+// afgerond (zachte minimum). Het bereik (gradeReach) volgt uit het grootste verschil rond de rand. Gemeten met
+// tools/audits/lot-grading.mjs, bewaakt door tools/tests/lot-grading.test.mjs.
+const GRADE_SLOPE = 0.3;
+const GRADE_ROUND = 0.8;
+const GRADE_MAX = 48;
+function smoothMin(a, b, r) {
+  const k = THREE.MathUtils.clamp(0.5 + (0.5 * (b - a)) / r, 0, 1);
+  return THREE.MathUtils.lerp(b, a, k) - r * k * (1 - k);
+}
+// 0 = kavelhoogte, 1 = natuurlijk land; d = afstand tot het vlakke deel
+function gradeT(h, target, d, reach) {
+  const ad = Math.abs(h - target);
+  if (ad < 1e-4) return 1;
+  const t = THREE.MathUtils.clamp(smoothMin(ad, GRADE_SLOPE * d, GRADE_ROUND) / ad, 0, 1);
+  return Math.max(t, THREE.MathUtils.smoothstep(d, reach - 4, reach));
+}
+function gradeWidth(minW, sampleRing, target) {
+  let w = minW;
+  for (let it = 0; it < 3; it++) { // het land loopt door: meet het verschil op de rand van het talud
+    let dMax = 0;
+    for (const [x, z] of sampleRing(w)) dMax = Math.max(dMax, Math.abs(getNaturalGroundBase(x, z) - target));
+    w = THREE.MathUtils.clamp(dMax / GRADE_SLOPE + 4, minW, GRADE_MAX);
+  }
+  return w;
+}
+ruralLots.forEach((lot) => {
+  const fb = lot.flatBox;
+  if (fb && lot.type !== 'farm' && lot.type !== 'store') {
+    const c = Math.cos(lot.yaw), s = Math.sin(lot.yaw);
+    const ring = (out) => {
+      const pts = [];
+      for (const b of lot.flatBoxes ?? [fb]) {
+        const x0 = b.minLX - out, x1 = b.maxLX + out, z0 = b.minLZ - out, z1 = b.maxLZ + out;
+        for (let t = 0; t <= 1.0001; t += 0.05) {
+          for (const [lx, lz] of [[x0 + (x1 - x0) * t, z0], [x0 + (x1 - x0) * t, z1], [x0, z0 + (z1 - z0) * t], [x1, z0 + (z1 - z0) * t]]) {
+            pts.push([lot.x + lx * c + lz * s, lot.z - lx * s + lz * c]);
+          }
+        }
+      }
+      return pts;
+    };
+    lot.gradeReach = gradeWidth(Math.max(16.0, fb.blend ?? 0), ring, lot.roadY - 0.16);
+  } else if (!fb) {
+    const padR = lot.padRadius ?? 8.8;
+    const ring = (out) => Array.from({ length: 24 }, (_, k) => [lot.x + Math.cos(k * Math.PI / 12) * (padR + out), lot.z + Math.sin(k * Math.PI / 12) * (padR + out)]);
+    lot.gradeBlendR = padR + gradeWidth((lot.blendRadius ?? 18.0) - padR, ring, lot.y);
+  }
+});
+
 // Snelle afstandsfilters zodat het terrein (170k punten) niet elke kavel/oprit hoeft door te rekenen
 ruralLots.forEach((lot) => {
   const fb = lot.flatBox;
   lot.terrainReach = fb
-    ? Math.hypot(Math.max(-fb.minLX, fb.maxLX), Math.max(-fb.minLZ, fb.maxLZ)) + 40
-    : (lot.blendRadius ?? 18.0) + 1;
+    ? Math.hypot(Math.max(-fb.minLX, fb.maxLX), Math.max(-fb.minLZ, fb.maxLZ)) + Math.max(40, (lot.gradeReach ?? 0) + 4)
+    : (lot.gradeBlendR ?? lot.blendRadius ?? 18.0) + 1;
 });
 driveways.forEach((d) => {
   const m = d.halfWidth + 8;
@@ -127,9 +189,9 @@ function getRawTerrainHeight(x, z) {
       (lot.flatBoxes ?? [fb]).forEach((b) => {
         dBox = Math.min(dBox, getOrientedBoxDist(x, z, lot, b.minLX - 1, b.maxLX + 1, b.minLZ - 1, b.maxLZ + 1));
       });
-      const reach = Math.max(16.0, fb.blend ?? 0);
+      const reach = lot.gradeReach ?? Math.max(16.0, fb.blend ?? 0);
       if (dBox < reach) {
-        const t = THREE.MathUtils.smoothstep(dBox, 0.0, reach);
+        const t = lot.gradeReach != null ? gradeT(h, lot.roadY - 0.16, dBox, reach) : THREE.MathUtils.smoothstep(dBox, 0.0, reach);
         const k = 1 / ((dBox + 0.4) * (dBox + 0.4));
         flatSumK += k;
         flatSumKT += k * (lot.roadY - 0.16);
@@ -159,9 +221,9 @@ function getRawTerrainHeight(x, z) {
     } else {
       const dLot = Math.hypot(x - lot.x, z - lot.z);
       const padR = lot.padRadius ?? 8.8;
-      const blendR = lot.blendRadius ?? 18.0;
+      const blendR = lot.gradeBlendR ?? lot.blendRadius ?? 18.0;
       if (dLot < blendR) {
-        const t = THREE.MathUtils.smoothstep(dLot, padR, blendR);
+        const t = lot.gradeBlendR != null ? (dLot <= padR ? 0 : gradeT(h, lot.y, dLot - padR, blendR - padR)) : THREE.MathUtils.smoothstep(dLot, padR, blendR);
         h = THREE.MathUtils.lerp(lot.y, h, t);
         // Het huisperceel blijft vlak, ook vlak naast een (oplopende) weg
         specialFlatBlend = Math.min(specialFlatBlend, t);
@@ -176,6 +238,7 @@ function getRawTerrainHeight(x, z) {
   if (flatMaxW > 0) h = THREE.MathUtils.lerp(h, flatSumKT / flatSumK, flatMaxW);
 
   let nearDriveway = false;
+  let drvGap = Infinity; // afstand tot de rand van de dichtstbijzijnde oprit
   let gravelTarget = 0;
   let gravelW = 0; // oprit: het terrein is zelf de rijbaan, ook vlak bij de wegrand
   for (const d of driveways) {
@@ -187,6 +250,7 @@ function getRawTerrainHeight(x, z) {
       const pz = d.z1 + proj * (d.z2 - d.z1);
       const dDrv = Math.hypot(x - px, z - pz);
       if (dDrv < d.halfWidth + 1.5) nearDriveway = true;
+      drvGap = Math.min(drvGap, dDrv - d.halfWidth);
       if (dDrv < d.halfWidth + 7.5) {
         // Het terrein ís de rijbaan van de oprit (de oprit zelf is een dunne laag die erop ligt)
         const drvTargetY = THREE.MathUtils.lerp(d.y1, d.y2, proj) - 0.02;
@@ -284,7 +348,7 @@ function getRawTerrainHeight(x, z) {
   // een oever die vloeiend overgaat in het land (in hoog land steiler, zonder trede verderop).
   const edge = getRiverEdge(x, z);
   let riverWetDist = riverSignedDist; // afstand tot rivierwater (met de ronde mondingen), ook voor de plassen-regel
-  const profiled = edge.d < 30 && edge.d <= riverSignedDist + 0.01;
+  const profiled = edge.d < 30 && edge.d <= riverSignedDist + 0.01 && !nearIslet(x, z);
   if (profiled) {
     const W = WATER_LEVEL;
     const BED = -1.25;
@@ -327,7 +391,7 @@ function getRawTerrainHeight(x, z) {
     }
     // onder en naast een brug blijft het terrein onder het brugdek (de oeverwal mag er niet doorheen)
     if (rs && rs.onBridge && marginDist < 12.0) h = Math.min(h, rs.y - 0.75 + Math.max(0, marginDist - 3.5) * 0.8);
-  } else if (riverSignedDist < 8.5) {
+  } else if (riverSignedDist < 8.5 && !nearIslet(x, z)) {
     const isSouthCreek = z > 115;
     const bedDepth = isSouthCreek ? -0.68 : -1.95;
     h = Math.min(h, THREE.MathUtils.lerp(bedDepth, h, THREE.MathUtils.smoothstep(riverSignedDist, -2.0, 8.5)));
@@ -353,6 +417,40 @@ function getRawTerrainHeight(x, z) {
         h = Math.max(h, floor);
       }
     }
+  }
+
+  // Talud van een kavel: nooit steiler dan 1 op 3,3, ook niet waar daarna nog een weg of iets anders het land bijwerkt
+  // (een weg trok het talud anders naar zijn eigen hoogte). Elk kavel begrenst de hoogte tot GRADE_SLOPE x de afstand
+  // tot zijn vlakke deel; botsen twee kavels (te dicht bij elkaar op verschillende hoogte), dan het midden ertussen.
+  // Het wegdek en opritten gaan voor; langs een oprit loopt de begrenzing zacht in (geen trede langs het grind).
+  const gradeW = 1 - THREE.MathUtils.smoothstep(drvGap, 1.5, 4.0);
+  if (gradeW < 1 && !(rs && marginDist < 2.4)) {
+    let lo = -Infinity;
+    let hi = Infinity;
+    for (const lot of ruralLots) {
+      if (lot.gradeReach == null && lot.gradeBlendR == null) continue;
+      if (Math.abs(x - lot.x) > lot.terrainReach || Math.abs(z - lot.z) > lot.terrainReach) continue;
+      let d;
+      let target;
+      let reach;
+      if (lot.gradeReach != null) {
+        d = Infinity;
+        for (const b of lot.flatBoxes ?? [lot.flatBox]) d = Math.min(d, getOrientedBoxDist(x, z, lot, b.minLX - 1, b.maxLX + 1, b.minLZ - 1, b.maxLZ + 1));
+        target = lot.roadY - 0.16;
+        reach = lot.gradeReach;
+      } else {
+        const padR = lot.padRadius ?? 8.8;
+        d = Math.max(0, Math.hypot(x - lot.x, z - lot.z) - padR);
+        target = lot.y;
+        reach = lot.gradeBlendR - padR;
+      }
+      if (d >= reach - 4) continue;
+      const band = GRADE_SLOPE * d + 0.3;
+      lo = Math.max(lo, target - band);
+      hi = Math.min(hi, target + band);
+    }
+    const hc = lo <= hi ? THREE.MathUtils.clamp(h, lo, hi) : (lo + hi) / 2;
+    h = THREE.MathUtils.lerp(hc, h, Math.min(1, gradeW));
   }
 
   // Laatste stap: onder een weg en zijn berm komt het terrein nooit lager dan de weg

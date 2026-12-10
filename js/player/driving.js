@@ -226,12 +226,12 @@ export function updatePlayerDriving(dt, elapsed) {
   game.playerVeh.body.rotation.x = THREE.MathUtils.lerp(game.playerVeh.body.rotation.x, accelPitch, 10 * dt);
   game.playerVeh.wheels.forEach((w) => { w.rotation.x += (fwdSpeed * dt) / 0.46; });
 
-  if (game.playerVeh.isPoliceModel) {
+  if (game.playerVeh.isPoliceModel || game.playerVeh.hasSiren) {
     if (game.playerVeh.playerSirenOn) {
       const fRed = Math.floor(elapsed * 9.5) % 2 === 0;
       game.playerVeh.redBar.scale.setScalar(fRed ? 1.25 : 0.9);
       game.playerVeh.blueBar.scale.setScalar(!fRed ? 1.25 : 0.9);
-      game.playerVeh.sirenLight.color.setHex(fRed ? 0xff2222 : 0x2288ff);
+      game.playerVeh.sirenLight.color.setHex(fRed ? 0xff2222 : (game.playerVeh.sirenAlt ?? 0x2288ff)); // ambulance: rood en wit
       game.playerVeh.sirenLight.intensity = isNightMode ? 4.5 : 2.8;
     } else {
       game.playerVeh.sirenLight.intensity = 0;

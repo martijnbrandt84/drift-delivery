@@ -1,6 +1,7 @@
 import { allRoadNetworks, TOWN_BOUNDS, WORLD_LIMIT, WATER_LEVEL, riverCurves } from '../world/roads.js';
 import { SANDBAR_ISLAND, ruralLots } from '../world/water-lots.js';
-import { LOOKOUT_HILL, MOOSE_LAKE, FOX_LAKE, WORLD_CENTER } from '../world/landscape.js';
+import { LOOKOUT_HILL, MOOSE_LAKE, FOX_LAKE, WORLD_CENTER, OCEAN_FLOOR } from '../world/landscape.js';
+import { COAST_OUTLINES } from '../world/coast-data.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { minimapCanvas, fullmapCanvas, fullmapOverlayEl, minimapCardEl } from './dom.js';
 import { destructibles } from '../physics/demolition.js';
@@ -307,10 +308,18 @@ export function updateMinimap(px, pz, angle, copPositions = []) {
 // =========================================================
 const fullCtx = fullmapCanvas.getContext('2d');
 const FULL = fullmapCanvas.width;
-// Uitsnede rond het eiland (de oceaanrand laten we grotendeels weg)
-const FULL_HALF = 400;
-const FULL_CX = 0;
-const FULL_CZ = 30;
+// Uitsnede rond het hele eiland, berekend uit de getekende kust (coast-data.js) plus een rand zee: zo valt er nooit
+// land buiten de kaart, ook niet als de kust verandert (de oude vaste uitsnede van 800 m sneed het nieuwe land af)
+const { FULL_HALF, FULL_CX, FULL_CZ } = (() => {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const line of COAST_OUTLINES) {
+    for (let i = 0; i < line.length; i += 2) {
+      x0 = Math.min(x0, line[i]); x1 = Math.max(x1, line[i]);
+      z0 = Math.min(z0, line[i + 1]); z1 = Math.max(z1, line[i + 1]);
+    }
+  }
+  return { FULL_HALF: Math.max(x1 - x0, z1 - z0) / 2 + 30, FULL_CX: (x0 + x1) / 2, FULL_CZ: (z0 + z1) / 2 };
+})();
 
 function fullToPx(x, z) {
   return {
@@ -345,6 +354,9 @@ ruralLots.forEach((lot) => {
   if (lot.type === 'coffee') addLabel('Pine Coffee', lot.x, lot.z - 12);
   if (lot.type === 'police') addLabel('Police station', lot.x, lot.z - 16);
   if (lot.type === 'school') addLabel('School', lot.x, lot.z - 16);
+  if (lot.type === 'hospital') addLabel('Hospital', lot.x, lot.z - 20);
+  if (lot.type === 'viewpoint') addLabel('Sunset Point', lot.x, lot.z + 12);
+  if (lot.type === 'gas') addLabel('Gas', lot.x, lot.z);
   if (lot.type === 'garden') addLabel('Garden Center', lot.x, lot.z - 18);
   if (lot.type === 'fishstall') addLabel('Lobster shack', lot.x, lot.z + 12);
   if (lot.type === 'lodge') addLabel('Moose Lake Lodge', lot.x, lot.z - 18);
@@ -375,7 +387,9 @@ export function updateFullMap(px, pz, angle, copPositions = []) {
   // Achtergrond: dezelfde gebakken kaart, uitgesneden rond het eiland
   const s0 = worldToBake(FULL_CX - FULL_HALF, FULL_CZ - FULL_HALF);
   const s1 = worldToBake(FULL_CX + FULL_HALF, FULL_CZ + FULL_HALF);
-  fullCtx.clearRect(0, 0, FULL, FULL);
+  // diepe zee als ondergrond (de uitsnede mag net buiten de gebakken kaart vallen)
+  fullCtx.fillStyle = `rgb(${heightToMapColor(OCEAN_FLOOR).join(',')})`;
+  fullCtx.fillRect(0, 0, FULL, FULL);
   fullCtx.drawImage(bakeCanvas, s0.px, s0.py, s1.px - s0.px, s1.py - s0.py, 0, 0, FULL, FULL);
   if (contoursOn) {
     bakeContours();

@@ -18,6 +18,7 @@ import { buildWoodyWagonMesh, policePool, trafficVehicles, parkedCars, mergeVehi
 import './places/town.js';
 import { updateWildlife, animalAhead } from './wildlife/wildlife-ai.js';
 import { updateGulls } from './wildlife/gulls.js';
+import { updateSeals } from './wildlife/seals.js';
 import './world/scenery.js';
 import './core/minimap.js';
 import './core/ui-controls.js';
@@ -39,6 +40,9 @@ import './vehicles/race.js';
 import './vehicles/harvest.js';
 import { bindPolicePool, updatePolicePatrol } from './vehicles/police.js';
 import './places/school.js';
+import './places/hospital.js';
+import './places/sunset-point.js';
+import './places/gas-station.js';
 import './places/lodge.js'; // Moose Lake Lodge: hotel met glazen A-gevel, oprijdak en voorplein
 import './places/garden-center.js';
 import './places/north-pier.js'; // viskraampje met oprit en twee parkeervakken aan de kustweg
@@ -148,6 +152,7 @@ function animate() {
   // 2. dieren: lopen, schrikken, oversteken
   updateWildlife(dt, elapsed, ax, az, speedForAnimals);
   updateGulls(dt, elapsed, ax, az, speedForAnimals);
+  updateSeals(dt, elapsed, ax, az, speedForAnimals);
 
   // 3. verkeer en politie
   updateStreetFurniture(dt); // verkeerslichten

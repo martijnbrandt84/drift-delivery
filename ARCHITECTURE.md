@@ -12,7 +12,7 @@ js/
   core/                    basis: scène en materialen, lijnen, vastzetten, geluid, effecten, UI, HUD, minimap
   world/                   terrein, landschap, wegen, rijoppervlak, water en percelen, vegetatie, props, sfeer
   places/                  plekken: dorp (town-*.js), mall, diner, cinema, villa, kavels, boerderij, tuincentrum,
-                           school, pier, Moose Lake Lodge (lodge.js), kermis/zagerij/uitkijktoren
+                           school, ziekenhuis (hospital.js), Sunset Point (sunset-point.js), tankstation (gas-station.js), pier, Moose Lake Lodge (lodge.js), kermis/zagerij/uitkijktoren
                            (attractions.js), dorpsdetails
   seasons/                 herfst (pompoenen, bladhopen) en winter (sneeuw, ijs, kerst)
   vehicles/                voertuigen (vehicle-kit, cars, trucks), verkeer, parkeren, politie, achtervolging,
@@ -119,8 +119,9 @@ bij overstappen).
   omdraaien.
 - **Minigames over het wegennet**: het wegennet als graaf staat op één plek (`world/road-graph.js`: knopen om de
   ~3 m, `nearestNode`, `shortestFrom` (Dijkstra), `pathTo`), de lichtgroene pijlenstrook op de weg ook
-  (`vehicles/route-guide.js`, `createRouteGuide()`). Bezorgen (`delivery.js`) en de politieachtervolging
-  (`pursuit.js`) gebruiken ze allebei. De vluchtauto rijdt over een afgeronde lijn door de graaf met een
+  (`vehicles/route-guide.js`, `createRouteGuide()`). Bezorgen (`delivery.js`), de politieachtervolging
+  (`pursuit.js`) en de ambulance (`ambulance.js`) gebruiken ze alle drie. Een voertuig met zwaailichten en sirene
+  zonder politiemodel zet `hasSiren` (en `sirenAlt` voor de tweede kleur); claxon, dashboard en rijden lezen dat. De vluchtauto rijdt over een afgeronde lijn door de graaf met een
   snelheidsprofiel (bochten, afremmen), plant vooruit zonder te keren en staat tijdelijk in `extraVehicles`
   (`traffic.js`) zodat het verkeer ervoor stopt. Bewaakt door `tests/minigames.test.mjs`.
 - **Omlijning op hoeken.** De lijn is een opgeblazen kopie van de vorm (`buildInflatedOutlineGeo`). Hoekpunten
@@ -274,11 +275,13 @@ bij overstappen).
   verste punt van het hoofdeiland langs de straal vanuit `ISLAND_CENTER`. Rivieren groeien vanzelf door tot 30 m op
   zee (in de laatste ~80 m bijgestuurd naar de dichtstbijzijnde zee, verbreding over de laatste ~70 m langs de
   rivier gemeten); `getShoreOffsetAt(x, z)` (terrain.js) zoekt de echte waterlijn langs de loodlijn op de kust.
-  Wegen van de uitbreiding: `coastRoads` (roads.js, via `makeLinkRoad`; een eind `{ x, z, dead: true, padR }` is
-  doodlopend). Een doodlopend eind krijgt een keerlus in `ROAD_PADS`: een asfaltplaat in `INTERSECTIONS` (`pad: true`),
+  Wegen van de uitbreiding: `coastRoads` (roads.js, via `makeLinkRoad`; een eind `deadEnd(x, z, padR, y)` is
+  doodlopend, met `y` een vaste hoogte op het eind). Een doodlopend eind met `padR > 0` krijgt een keerlus in `ROAD_PADS`: een asfaltplaat in `INTERSECTIONS` (`pad: true`),
   het weglint houdt op in de lus (road-meshes.js), en de lus telt in `getClosestNetworkRoad` als wegpunt met de straal
   als halve breedte, zodat bomen, palen en borden er vanzelf vanaf blijven en het land eronder vlak ligt. Een
-  kustwegaansluiting met aan beide kanten een weg (kruising) staat één keer in `INTERSECTIONS`.
+  kustwegaansluiting met aan beide kanten een weg (kruising) staat één keer in `INTERSECTIONS`. Met `padR: 0` loopt de
+  weg een terrein op: het kavel krijgt `atRoadEnd: true` (water-lots.js; de weg komt aan op lokaal (0, `dist`),
+  `yawAbs` zet de richting vast, `noDriveway`), zoals het ziekenhuis.
   Bos: het oude eiland (binnen de oude ronde kust, `oldCoastRadius`) houdt `collectForestSpots`; het nieuwe land krijgt
   `collectNewLandForest`, met de dichtheid uit `forestCharacter` en groepen uit ruis. De tekenlimiet
   (`tests/draw-calls.test.mjs`) telt koeien (alles met `userData.legs`) bij de bewegende dingen.
@@ -334,6 +337,18 @@ bij overstappen).
 `hardColliders`, losse spullen omver te rijden met `registerDestructible`, de inrit volgens de inritafspraken
 (CLAUDE.md), `tagMap` voor de kaart, draaiende onderdelen `markDynamic`. Importeer de module in `main.js` op de
 plek in de opbouwvolgorde waar hij hoort.
+Talud van een kavel (terrain.js): binnen `gradeReach` (vlak kavel) of `gradeBlendR` (huis met `padRadius`) blijft
+het land natuurlijk maar binnen `kavelhoogte ± GRADE_SLOPE (0,3) x afstand tot de rand` (`gradeT`, zachte minimum
+voor afgeronde knikken); het bereik volgt uit het grootste hoogteverschil rond de rand (`gradeWidth`). Aan het eind
+van `getRawTerrainHeight` begrenst een laatste stap het land nog eens per kavel (ook na de bermen van wegen; botsen
+twee kavels, dan het midden), behalve op het wegdek en, zacht inlopend, langs opritten. Boerderijen (volgen het land)
+en de mall (`store`) doen niet mee. Bewaakt door `tests/lot-grading.test.mjs` (per kavel hooguit 200 m2 steile rand,
+samen hooguit 700).
+Een nieuw soort kavel (`type` in `ruralLots`) moet ook uitgesloten worden in de lijsten die per soort iets op een
+kavel zetten: woonhuizen (`places/rural-homes.js`), herfstversiering (`seasons/autumn.js`), de sneeuwpop
+(`seasons/christmas.js`), en zo nodig aangemeld bij `DRIVEWAY_PUBLIC`, `HYDRANT_SITES` en het kaartlabel
+(`core/minimap.js`). Losse spullen op het gras van een kavel op `getTerrainHeight` zetten (het gras ligt op
+`lot.y`, de verharding op `lot.roadY`).
 
 **Een gebouw**: maten uit `core/scale.js` (`doorSize`, `windowSize`, `floorHeights`, `windowCenterY`) en aanmelden
 met `declareScale(g, { kind, floors, door, doorW, window, ground, floor })` (deur, verdiepingen en ramen elk binnen
@@ -437,6 +452,7 @@ Eenmalig `npm install` in `tools/` (three 0.160.0). Daarna in `tools/`:
 | `node audits/camera-occlusion.mjs [--detail]` | verstopt een pand in Downtown de auto voor de volgcamera (per route en per pand) |
 | `node audits/downtown-ground.mjs [--alles] [--dump f.json]` | zichtbare vloer van Downtown (om de 0,5 m) tegen de stoephoogte en de rijhoogte: hobbels, plateaus, zweven |
 | `node audits/river.mjs`, `node audits/bridges.mjs [--arches\|--suspension]` | rivierbreedte en oevers; bruggen, bogen, hangbrug |
+| `node audits/lot-grading.mjs [--lot=type]` | per kavel: afgraven, ophogen en de oppervlakte talud steiler dan 1 op 3 (met `--lot` de plekken zelf) |
 
 Tests: `game-loop` (wereld, gameloop, seizoenen), `world` (wegen, kruispunten, percelen, bruggen, parkeren),
 `collisions` (dieren, gebouwen, stammenstapels), `vehicles` (wissers, landen, vliegtuig en auto's), `gameplay`

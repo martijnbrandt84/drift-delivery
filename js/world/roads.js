@@ -941,7 +941,8 @@ function makeLinkRoad(id, a, b, midPoints, smoothM = 40, teePoints = []) {
     flats: [
       { u: 0, y: a.y, flatM: 6, blendM: 34 },
       // doodlopend: vlak over de keerlus (de hoogte van het land daar)
-      b.dead ? { u: 1, flatM: b.padR + 2, blendM: b.padR + 36 } : { u: 1, y: b.y, flatM: 6, blendM: 34 },
+      // (een vaste hoogte y waar de weg een terrein op loopt, zoals het ziekenhuis op de heuvel)
+      b.dead ? { u: 1, ...(b.y != null ? { y: b.y } : {}), flatM: b.padR + 2, blendM: b.padR + 36 } : { u: 1, y: b.y, flatM: 6, blendM: 34 },
       ...teeFlats
     ]
   });
@@ -1017,7 +1018,7 @@ export const branchRoads = [
 // - Cape Loop: over de noordoostkaap (de kustweg buigt hier om, het oude stuk blijft); Fox Lake Road loopt door tot
 //   de lus
 // =========================================================
-const deadEnd = (x, z, padR) => ({ x, z, dead: true, padR });
+const deadEnd = (x, z, padR, y = null) => ({ x, z, dead: true, padR, y });
 const southShore = makeLinkRoad(
   'south_shore_drive',
   ringEndpoint(RING_JUNCTIONS.prairie, false),
@@ -1037,12 +1038,15 @@ const neCape = makeLinkRoad(
 export const coastRoads = [
   southShore,
   makeLinkRoad('south_link_ext', ringEndpoint(RING_JUNCTIONS.south, false), teeJunction(southShore, 0, 80, 315), [[94, 341], [104, 370]], 30),
-  makeLinkRoad('hospital_drive', teeJunction(southShore, 1, 5, 395), deadEnd(5, 395, 12), [[-77, 404], [-51, 401], [-22, 398]], 30),
+  // Hospital Drive loopt zonder keerlus het terrein van het ziekenhuis op: over de flauwe zuidkant van de heuvel en op
+  // het eind recht naar het noorden, op de ingang af (places/hospital.js); vaste hoogte op het eind (de heuveltop)
+  makeLinkRoad('hospital_drive', teeJunction(southShore, 1, 5, 395), deadEnd(5, 386.5, 0, 12.6), [[-77, 406], [-52, 412], [-28, 415], [-8, 413], [3, 404]], 30),
   makeLinkRoad('cape_road', ringEndpoint(RING_JUNCTIONS.cape, false), deadEnd(-432, -20, 9), [[-322, 74], [-353, 72], [-382, 62], [-408, 45], [-424, 19]], 30),
   neCape,
   makeLinkRoad('fox_lake_ext', ringEndpoint(RING_JUNCTIONS.east, false), teeJunction(neCape, 0, 228, -89), [[252, -98], [277, -101]], 26)
 ];
-// Keerlus aan een doodlopend eind: een ronde asfaltplaat (straal r) waar je omkeert
+// Keerlus aan een doodlopend eind: een ronde asfaltplaat (straal r) waar je omkeert (padR 0: geen lus, de weg loopt
+// een terrein op)
 export const ROAD_PADS = [];
 
 export const outerRoadDefs = [
@@ -1057,7 +1061,7 @@ outerRoadDefs.forEach((def) => {
   def.samples = sampleRoadCurve(def.id, def.curve, count, def.isClosed, MAIN_HALF_WIDTH, def.elevFn, def.bridgeFn);
 });
 export const ringSamples = outerRoadDefs[0].samples;
-coastRoads.filter((c) => c.ringJ.dead).forEach((c) => {
+coastRoads.filter((c) => c.ringJ.dead && c.ringJ.padR > 0).forEach((c) => {
   const def = outerRoadDefs.find((d) => d.id === c.id);
   const e = def.samples[def.samples.length - 1];
   ROAD_PADS.push({ x: e.x, z: e.z, y: e.y, r: c.ringJ.padR, id: c.id });

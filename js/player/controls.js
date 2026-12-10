@@ -12,6 +12,7 @@ import { canExitPlane, enterPlane, exitPlane, flight, nearPlaneName, planeIsNear
 import { markUnitLost } from '../vehicles/police.js';
 import { cancelRace, race, startRace } from '../vehicles/race.js';
 import { startDelivery } from '../vehicles/delivery.js';
+import { startAmbulance } from '../vehicles/ambulance.js';
 import { startPursuit } from '../vehicles/pursuit.js';
 import { beamConeGeo, buildPickupTruckMesh, buildYellowTaxiMesh, parkedCars, policePool, setVehicleLights, trafficVehicles } from '../vehicles/vehicles.js';
 import { notifyHorn } from '../wildlife/wildlife-ai.js';
@@ -113,13 +114,14 @@ export function tryHijackNearbyVehicle() {
   vehicleBadgeEl.textContent = game.playerVeh.name;
   if (game.playerVeh.isRaceCar) startRace(game.playerVeh, carState);
   if (game.playerVeh.isDeliveryScooter) startDelivery(game.playerVeh);
+  if (game.playerVeh.isAmbulance) startAmbulance(game.playerVeh);
   if (game.playerVeh.isDutyCruiser) startPursuit(game.playerVeh, game.playerVeh.root.position.x, game.playerVeh.root.position.z);
 }
 
 const honkRings = [];
 function triggerHornOrSiren() {
   sound.init();
-  if (game.playerVeh.isPoliceModel) {
+  if (game.playerVeh.isPoliceModel || game.playerVeh.hasSiren) {
     game.playerVeh.playerSirenOn = !game.playerVeh.playerSirenOn;
     showToast(game.playerVeh.playerSirenOn ? 'Siren & lights ON' : 'Siren OFF');
   } else {

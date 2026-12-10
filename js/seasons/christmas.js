@@ -160,6 +160,9 @@ ruralLots.forEach((lot) => {
   else if (lot.type === 'coffee') spot = at(9, -7);
   else if (lot.type === 'police') spot = at(-12.5, 6.5);
   else if (lot.type === 'school') spot = at(-10.0, 0.0);
+  else if (lot.type === 'hospital') spot = at(9.5, 16.0); // op het gras naast de weg, voor de ingang
+  else if (lot.type === 'viewpoint') spot = at(10.5, 3.0); // op het gras naast de keerlus
+  else if (lot.type === 'gas') spot = at(-24.5, 12.0); // op het gras naast het plantvak
   else if (lot.type === 'garden') spot = at(-14.5, -1.0);
   else if (lot.type === 'fishstall') spot = at(-15.5, 4.2);
   else if (lot.type === 'lodge') spot = at(-20.5, -1.0);

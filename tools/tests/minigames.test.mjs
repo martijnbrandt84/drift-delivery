@@ -88,4 +88,33 @@ check(dfields.length >= 3 && Math.hypot(ag.x - ref.x, ag.z - ref.z) < ref.r, `${
   check(P.pursuit.state === 'caught' && hits >= 3 && hits <= 6, `vluchtauto gepakt na ${hits} klappen`);
   P.cancelPursuit(null);
 }
+
+// ambulance: staat voor de ambulancegarage van het ziekenhuis, alle meldplekken bereikbaar, een dienst van drie ritten
+{
+  const A = await mod('ambulance');
+  const { callPool, routeTo, ER, AMBULANCE_SPOT, legTime, nearestNode, shortestFrom } = A.ambulanceDebug;
+  const amb = A.ambulanceVeh;
+  const hosp = W.ruralLots.find((l) => l.type === 'hospital');
+  check(!!amb && V.parkedCars.includes(amb) && (amb.body.userData.wipers || []).length === 2 && Math.hypot(amb.root.position.x - hosp.x, amb.root.position.z - hosp.z) < 35,
+    'ambulance staat bij het ziekenhuis, met twee ruitenwissers');
+  const tree = shortestFrom(nearestNode(ER.x, ER.z));
+  const unreach = callPool.filter((c) => !Number.isFinite(tree.dist[nearestNode(c.x, c.z)]));
+  check(callPool.length >= 20 && unreach.length === 0, `${callPool.length} meldplekken op het eiland, allemaal bereikbaar vanaf de SEH`);
+  const L = (pts) => pts.reduce((s, p, i) => (i ? s + Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z) : 0), 0);
+  const speeds = callPool.map((c) => { const pts = routeTo(AMBULANCE_SPOT, c); return L(pts) / legTime(pts); });
+  check(Math.min(...speeds) > 8 && Math.max(...speeds) < 25, `rijtempo per rit ${Math.min(...speeds).toFixed(1)}-${Math.max(...speeds).toFixed(1)} m/s`);
+  const cs = { vx: 0, vz: 0 };
+  const save = amb.root.position.clone();
+  A.startAmbulance(amb);
+  let ok = A.ambulance.state === 'toPatient' && amb.playerSirenOn;
+  for (let k = 0; k < 3 && ok; k++) {
+    amb.root.position.set(A.ambulance.call.x, 0, A.ambulance.call.z);
+    for (let i = 0; i < 40; i++) A.updateAmbulance(0.1, i * 0.1, amb, cs);
+    ok = ok && A.ambulance.state === 'toHospital';
+    amb.root.position.set(ER.x, 0, ER.z);
+    A.updateAmbulance(0.1, 5, amb, cs);
+  }
+  check(ok && A.ambulance.state === 'idle' && A.ambulance.done === 3, `dienst van drie patiënten afgerond ($${A.ambulance.earned} plus bonus)`);
+  amb.root.position.copy(save);
+}
 done();

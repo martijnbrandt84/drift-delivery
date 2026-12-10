@@ -5,6 +5,10 @@ import { getNaturalGroundBase } from './landscape.js';
 const timberTrailSamples = outerRoadDefs.find((d) => d.id === 'timber_trail').samples;
 const foxRoadSamples = outerRoadDefs.find((d) => d.id === 'fox_lake_road').samples;
 const southLinkSamples = outerRoadDefs.find((d) => d.id === 'south_link').samples;
+const hospitalDriveSamples = outerRoadDefs.find((d) => d.id === 'hospital_drive').samples;
+const capeRoadSamples = outerRoadDefs.find((d) => d.id === 'cape_road').samples;
+const southShoreSamples = outerRoadDefs.find((d) => d.id === 'south_shore_drive').samples;
+const northLinkSamples = outerRoadDefs.find((d) => d.id === 'north_link').samples;
 
 
 
@@ -68,6 +72,31 @@ export const ruralLots = [
     drivewayStopShort: 5.0, flatElevOffset: -0.1,
     flatBox: { minLX: -17, maxLX: 14, minLZ: -9, maxLZ: 5.5, blend: 10 } // het plein; de weide ligt op de kaap erachter (north-pier.js)
   },
+  // Pinewood Community Hospital (ontwerp H2) aan het eind van Hospital Drive: de keerlus is de afzetplek, de inrit
+  // loopt van de lus recht naar de rijbaan langs de gevel (places/hospital.js)
+  {
+    // Hospital Drive loopt zonder keerlus het terrein op: de weg buigt op het eind naar het noorden en komt recht op
+    // de ingang uit (een T op de rijbaan langs de gevel, onder de overkapping). Recht op de weg erachter (yawAbs), met
+    // ~30 m bos ertussen; de heuveltop ligt bij de ingang en zakt naar het westen weg; breed, flauw talud
+    netSamples: hospitalDriveSamples, near: [5, 386.5], atRoadEnd: true, yawAbs: 0, dist: 9.3, type: 'hospital', name: 'PINEWOOD COMMUNITY HOSPITAL', yawOff: 0,
+    noDriveway: true, flatElevOffset: -0.12,
+    flatBox: { minLX: -26, maxLX: 53, minLZ: -21, maxLZ: 17, blend: 26 }
+  },
+  // Sunset Point (ontwerp U2, picknickplek met paviljoen) aan het eind van Cape Road op de westkaap: het kavel ligt
+  // rond de keerlus (lokaal 0,0; +z langs de weg terug, -z naar de rotsen van de punt). Geen inrit: het
+  // parkeerhofje sluit direct op de weg aan (places/sunset-point.js)
+  {
+    netSamples: capeRoadSamples, near: [-432, -20], atRoadEnd: true, dist: 0, type: 'viewpoint', name: 'SUNSET POINT', yawOff: 0,
+    noDriveway: true, flatElevOffset: -0.1,
+    flatBox: { minLX: -21, maxLX: 18.5, minLZ: -10, maxLZ: 26.5, blend: 10 }
+  },
+  // Tankstation NORTH STAR (ontwerp M3 zonder wasstraat, compact) aan de North Link, tegenover Pinewood Mall (oostkant van de weg). Twee inritten:
+  // links naar de rijbaan voor de winkel, rechts naast de luifel (places/gas-station.js)
+  {
+    netSamples: northLinkSamples, near: [90, -104], outward: true, dist: 22, type: 'gas', name: 'NORTH STAR', yawOff: 0,
+    drivewayStopShort: 8.5, drivewayLX: -4.5, extraDrivewayLX: [18.5], flatElevOffset: -0.1,
+    flatBox: { minLX: -26, maxLX: 27, minLZ: -20, maxLZ: 17, blend: 12 }
+  },
   // Pinewood School met basketbalveld, aan de South Link tegenover het politiebureau (aan de rand van het dorp)
   {
     netSamples: southLinkSamples, near: [74, 194], outward: true, dist: 20.5, type: 'school', name: 'PINEWOOD SCHOOL', yawOff: 0,
@@ -106,6 +135,13 @@ export const ruralLots = [
   // Huizen langs de nieuwe Fox Lake Road
   { netSamples: foxRoadSamples, near: [140, -27], outward: true, dist: 17.5, type: 'house_blue', yawOff: 0.05 },
   { netSamples: foxRoadSamples, near: [192, -45], outward: true, dist: 17.5, type: 'cabin', yawOff: -0.05 },
+  // Huizen en blokhutten langs South Shore Drive (het nieuwe zuidelijke land): verspreid, de meeste aan de landkant,
+  // één blokhut aan de zeekant
+  { netSamples: southShoreSamples, near: [162, 323], outward: false, dist: 17.5, type: 'house_yellow', yawOff: 0.04 },
+  { netSamples: southShoreSamples, near: [137, 378], outward: false, dist: 18.0, type: 'cabin', yawOff: -0.06 },
+  { netSamples: southShoreSamples, near: [-65, 483], outward: true, dist: 18.0, type: 'cabin', yawOff: 0.05 },
+  { netSamples: southShoreSamples, near: [-105, 373], outward: false, dist: 17.5, type: 'house_blue', yawOff: -0.04 },
+  { netSamples: southShoreSamples, near: [-113, 340], outward: false, dist: 18.0, type: 'house_red', yawOff: 0.06 },
 
   // Grote villa aan Moose Lake (met zwembad en oprijlaan)
   { netSamples: ringSamples, near: [200, 240], outward: false, dist: 22.0, type: 'villa', yawOff: 0.0, padRadius: 28, blendRadius: 40, frontLine: 13.6,
@@ -287,7 +323,7 @@ export const ruralLots = [
 //  - 8,8 m  groot verkeer: mall en zagerij (vrachtwagens)
 // Een perceel kan de inrit opzij schuiven met drivewayLX (lokaal, langs de weg), bv. naar het midden van een parkeerplein.
 const DRIVEWAY_WIDE = ['store', 'sawmill'];
-const DRIVEWAY_PUBLIC = ['cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall', 'airfield', 'fair', 'lodge']; // boerderijen niet: die hebben ook een woonhuis (woonhuismaat)
+const DRIVEWAY_PUBLIC = ['gas', 'hospital', 'cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall', 'airfield', 'fair', 'lodge']; // boerderijen niet: die hebben ook een woonhuis (woonhuismaat)
 // Grindopritten krijgen de kleur van het erf/plein waar ze op uitkomen (geen naad tussen oprit en erf)
 const DRIVEWAY_COLOR = { farm: 0xb8a386, sawmill: 0xc2ab88, fair: 0xc2ab88, airfield: 0xb8b4ac, fishstall: 0xcdb894, lodge: 0xc2ab88 };
 export function drivewayHalfWidth(type) {
@@ -338,6 +374,19 @@ ruralLots.forEach((lot) => {
     lot.y = Math.max(1.6, sum / n + 0.3);
   }
   lot.yaw = Math.atan2(-rs.nx * side, -rs.nz * side) + lot.yawOff;
+  if (lot.atRoadEnd) {
+    // Kavel aan het eind van een weg (de weg loopt het terrein op, geen inrit): de weg komt op lokaal (0, dist) aan;
+    // yawAbs zet de richting vast (bijv. recht op een weg erachter), anders kijkt het kavel de weg in
+    const e = lot.netSamples[lot.netSamples.length - 1];
+    const p = lot.netSamples[Math.max(0, lot.netSamples.length - 8)];
+    lot.yaw = lot.yawAbs ?? Math.atan2(p.x - e.x, p.z - e.z);
+    lot.x = e.x - Math.sin(lot.yaw) * lot.dist;
+    lot.z = e.z - Math.cos(lot.yaw) * lot.dist;
+    lot.roadX = e.x;
+    lot.roadZ = e.z;
+    lot.roadY = e.y;
+    lot.y = Math.max(1.15, e.y + (lot.flatElevOffset ?? 0.15));
+  }
 
   if (lot.gateDriveways) {
     // Meerdere inritten: van het dichtstbijzijnde wegpunt (wegrand) recht naar elke poort
@@ -377,21 +426,37 @@ ruralLots.forEach((lot) => {
       });
     });
   } else if (!lot.noDriveway) {
-    // inrit eventueel opzij geschoven langs de lokale lx-as (cos(yaw), -sin(yaw))
-    const offX = Math.cos(lot.yaw) * (lot.drivewayLX ?? 0);
-    const offZ = -Math.sin(lot.yaw) * (lot.drivewayLX ?? 0);
-    driveways.push({
-      x1: lot.roadX + offX,
-      y1: lot.roadY,
-      z1: lot.roadZ + offZ,
-      x2: rs.x + rs.nx * side * (lot.dist - (lot.drivewayStopShort ?? 0)) + offX,
-      y2: lot.type === 'farm' ? lot.roadY : lot.y, // boerderij: de oprit stopt vlak na de weg
-      z2: rs.z + rs.nz * side * (lot.dist - (lot.drivewayStopShort ?? 0)) + offZ,
-      halfWidth: drivewayHalfWidth(lot.type),
-      color: DRIVEWAY_COLOR[lot.type],
-      roadSamples: lot.netSamples, // de weg waar de oprit op aansluit (voor een nette monding, ook vlak bij een kruispunt)
-      roadIdx: idx,
-      asphalt: lot.type === 'store' || lot.type === 'cinema' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'diner' || lot.type === 'motel' || lot.type === 'school' || lot.type === 'garden'
+    // inrit eventueel opzij geschoven langs de lokale lx-as (cos(yaw), -sin(yaw)); extraDrivewayLX geeft een tweede
+    // inrit (tankstation: in bij de ene, uit bij de andere)
+    [lot.drivewayLX ?? 0, ...(lot.extraDrivewayLX || [])].forEach((dlx, k) => {
+      const offX = Math.cos(lot.yaw) * dlx;
+      const offZ = -Math.sin(lot.yaw) * dlx;
+      let ri = idx;
+      const precise = !!lot.extraDrivewayLX; // alleen bij meer inritten: elke inrit op zijn eigen wegpunt
+      if (precise) {
+        // het wegpunt bij deze inrit (de weg kan hier al een bocht maken)
+        let bd = Infinity;
+        lot.netSamples.forEach((smp, i) => {
+          const d = (smp.x - (rs.x + offX)) ** 2 + (smp.z - (rs.z + offZ)) ** 2;
+          if (d < bd) { bd = d; ri = i; }
+        });
+      }
+      const rk = lot.netSamples[ri];
+      const x2 = rs.x + rs.nx * side * (lot.dist - (lot.drivewayStopShort ?? 0)) + offX;
+      const z2 = rs.z + rs.nz * side * (lot.dist - (lot.drivewayStopShort ?? 0)) + offZ;
+      driveways.push({
+        x1: !precise ? lot.roadX + offX : rk.x + rk.nx * side * (rk.halfWidth - 0.35),
+        y1: !precise ? lot.roadY : rk.y,
+        z1: !precise ? lot.roadZ + offZ : rk.z + rk.nz * side * (rk.halfWidth - 0.35),
+        x2,
+        y2: lot.type === 'farm' ? lot.roadY : lot.y, // boerderij: de oprit stopt vlak na de weg
+        z2,
+        halfWidth: drivewayHalfWidth(lot.type),
+        color: DRIVEWAY_COLOR[lot.type],
+        roadSamples: lot.netSamples, // de weg waar de oprit op aansluit (voor een nette monding, ook vlak bij een kruispunt)
+        roadIdx: ri,
+        asphalt: lot.type === 'hospital' || lot.type === 'store' || lot.type === 'cinema' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'diner' || lot.type === 'motel' || lot.type === 'school' || lot.type === 'garden' || lot.type === 'gas'
+      });
     });
   }
 });

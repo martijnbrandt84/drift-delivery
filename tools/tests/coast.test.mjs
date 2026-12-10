@@ -66,4 +66,17 @@ const ends = rivers.map((r, i) => {
   return { d: L.getCoastDist(last.x, last.z), intoRiver };
 });
 check(ends.length > 0 && ends.every((e) => e.d < 0 || e.intoRiver), `rivieren lopen door tot in zee of een andere rivier (einde ${ends.map((e) => (e.intoRiver ? 'rivier' : e.d.toFixed(0) + ' m')).join(', ')})`);
+// de eilandjes en rotsjes liggen echt boven water (een rivierbedding of iets anders graaft ze niet weg): van de
+// rasterpunten op meer dan 2 m binnen de lijn ligt minstens 90% boven water
+const islets = C.COAST_OUTLINES.slice(1).map((o, i) => {
+  const xs = o.filter((_, k) => k % 2 === 0), zs = o.filter((_, k) => k % 2 === 1);
+  let n = 0, dry = 0;
+  for (let x = Math.min(...xs); x <= Math.max(...xs); x += 1.5) for (let z = Math.min(...zs); z <= Math.max(...zs); z += 1.5) {
+    if (L.getCoastDist(x, z) < 2) continue;
+    n++;
+    if (T.getTerrainHeight(x, z) > R.WATER_LEVEL + 0.1) dry++;
+  }
+  return { i: i + 1, frac: n ? dry / n : 0 };
+});
+check(islets.every((e) => e.frac >= 0.9), `eilandjes en rotsjes boven water (${islets.map((e) => `${e.i}: ${(e.frac * 100).toFixed(0)}%`).join(', ')})`);
 done();

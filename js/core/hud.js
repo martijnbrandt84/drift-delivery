@@ -8,7 +8,7 @@ import { updateFullMap, updateMinimap } from './minimap.js';
 
 export function updateDashboard(elapsed, drive, closestCopDist) {
   const { totalSpeed, vStats, fwdSpeed, isDrifting, onAsphalt } = drive;
-  const playerSirenFactor = game.playerVeh.isPoliceModel && game.playerVeh.playerSirenOn ? 0.85 : 0;
+  const playerSirenFactor = (game.playerVeh.isPoliceModel || game.playerVeh.hasSiren) && game.playerVeh.playerSirenOn ? 0.85 : 0;
   const copSirenFactor = closestCopDist < 95 ? 1 - closestCopDist / 95 : 0;
   const dashInfo = sound.updateContinuous(
     totalSpeed, vStats.maxSpeed, carState.throttleHold, isDrifting, onAsphalt,

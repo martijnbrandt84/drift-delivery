@@ -106,7 +106,7 @@ const HOUSE_C_AT = [1, 3];
 let cabinN = 0;
 let houseN = 0;
 ruralLots.forEach((lot, lotIdx) => {
-  if (lot.type === 'farm' || lot.type === 'store' || lot.type === 'diner' || lot.type === 'motel' || lot.type === 'sawmill' || lot.type === 'fair' || lot.type === 'cinema' || lot.type === 'airfield' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'school' || lot.type === 'garden' || lot.type === 'fishstall' || lot.type === 'lodge') return;
+  if (lot.type === 'gas' || lot.type === 'hospital' || lot.type === 'viewpoint' || lot.type === 'farm' || lot.type === 'store' || lot.type === 'diner' || lot.type === 'motel' || lot.type === 'sawmill' || lot.type === 'fair' || lot.type === 'cinema' || lot.type === 'airfield' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'school' || lot.type === 'garden' || lot.type === 'fishstall' || lot.type === 'lodge') return;
   if (lot.type === 'villa') {
     buildVilla(lot);
     return;

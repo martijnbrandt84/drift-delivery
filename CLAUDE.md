@@ -125,7 +125,7 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   lodge (houten palen), Lobster Shack (paallantaarntjes), villa en bruggen (pijlerlantaarns), wandlampjes aan gebouwen.
 - **Brandkranen** (rood, het model `createHydrant`): alleen waar een waterleiding ligt. In Downtown twee per blok op
   tegenover elkaar liggende hoeken (3,4 m van de hoeklantaarn); daarbuiten één bij de inrit van de grotere publieke
-  plekken (mall twee, school, Sheriff's Office, bioscoop, motel, Pine Burger, tuincentrum, vliegveld, lodge), in de berm
+  plekken (mall twee, school, Sheriff's Office, bioscoop, motel, Pine Burger, tuincentrum, vliegveld, lodge, tankstation), in de berm
   op ~2 m van het asfalt (`places/site-hydrants.js`). Niet langs landwegen, bij boerderijen, woonhuizen, de zagerij of
   de Lobster Shack. Omver te rijden. Bewaakt door de Downtown- en de wereldtest.
 - **Licht komt uit de bron**: lichtbundels beginnen met de breedte van de lamp of lantaarn, nooit in een punt.
@@ -317,6 +317,42 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   pad ernaartoe (de ramen beneden schuiven op voor de deur; het pad houdt op bij het groene veld om de baan, niet
   eroverheen); geen hek eromheen (open veld oogt mooier). Deur, boog en raam liggen óp de stenen entreepartij (niet
   erin, anders vallen ze vanuit een hoek weg). Bos rondom.
+- **Pinewood Community Hospital** (`places/hospital.js`, gekozen H2, modern streekziekenhuis): aan het eind van
+  Hospital Drive op de heuvel boven Willow Pond. **Geen keerlus**: Hospital Drive klimt over de flauwe zuidkant van de
+  heuvel en buigt op het eind recht naar de ingang, als een T op de rijbaan langs de gevel (daar keer je, onder de
+  overkapping zet je af); zo ligt het gebouw verder van de weg erachter. **Compact** (gevel 48 m; de eerste opzet
+  van 74 m was te groot) en **recht op de weg erachter**, met daartussen een strook dicht bos van ~25-35 m. Laag:
+  stenen voet, houten planken, bronzen kozijnen. In het midden een glazen hal van twee lagen onder een diep plat dak,
+  ervoor een overkapping (4,5 m vrij) met PINEWOOD COMMUNITY HOSPITAL op de dakrand; links de poliklinieken (1 laag),
+  achter de hal de beddenvleugel (2 lagen, lichte steen), rechts de SEH met een ambulancegarage (twee roldeuren) en
+  een rood ambulancedak met EMERGENCY. Rijbaan langs de gevel (7,3 m) met vier vakken links (twee blauwe) en acht
+  rechts; drie vlaggen op het gras rechts van de inrit, helikopterplatform met windzak naast de SEH; de voorkant naar
+  Willow Pond blijft open. Het kavel ligt aan de oostkant van de heuveltop (het land zakt naar het westen weg), zodat
+  er nauwelijks opgehoogd hoeft te worden; flauw talud (26 m), niet te dicht bij de lagere wegen eromheen. Blauwe wegwijzer HOSPITAL bij het begin van
+  Hospital Drive.
+- **Tankstation NORTH STAR** (`places/gas-station.js`, M3 zonder wasstraat, compact; één station op het eiland): aan
+  de North Link recht tegenover Pinewood Mall (oostkant van de weg), in de stijl van de oostkant van de mall (Pinewood
+  Outfitters en de winkeltjes onder de galerij), want daar kijkt het op uit. Een winkel van 14 x 10 m met een voet van
+  natuursteen, donkere baksteen en een bronzen pui die om de hoek loopt, een glazen schuifdeur (2,5 x 2,4 m),
+  NORTH STAR in lichte letters met de gouden ster op de baksteen, en een galerij op cederpalen met een stenen voet en
+  een groen plat dak langs de pui. Een luifel (18 x 11 m, 4,8 m vrij) met een donkergroene rand, NORTH STAR en de ster,
+  een witte lichtband en lampen in het plafond, op twee zware cederpalen met een stenen voet midden op de
+  pompeilanden (de rijstroken blijven vrij); twee eilandjes met elk twee pompen (acht plekken), gele aanrijpaaltjes en
+  een ruitenwisserstandaard, een betonnen plaat eronder. Vier vakken voor de winkel met een rijbaan van 7,3 m die
+  ophoudt bij een verhoogd plantvak met een haag; twee inritten (6,8 m). Het hele terrein ~43 x 31 m (de eerste
+  opzet van ~54 x 36 m was te groot naast de mall). De prijspaal (stenen voet, cederpaal, groen paneel met de ster en
+  plaatjes van benzine en diesel, geen cijfers) staat dwars op de weg naast de rechter inrit; geen wegwijzer (de
+  prijspaal is het naambord). Ijsbak, propaankooi, luchtpaal, prullenbakken, containers en ruitenwisserstandaards zijn
+  omver te rijden; luifel, pompen, paaltjes en winkel vast.
+- **Sunset Point** (`places/sunset-point.js`, gekozen U2, picknickplek): aan het eind van Cape Road op de westkaap,
+  een kleine dagrecreatieplek zoals in een staatspark. De keerlus blijft leeg; ernaast een parkeerhofje van grind
+  (twee rijen van vier vakken, neuzen naar buiten, rijbaan 7,3 m) dat direct op de weg aansluit. Aan de westkant (de
+  ondergaande zon) een open paviljoen van ceder op veldstenen voeten met een groen zadeldak (7 x 11 m, nok 5,2 m) en
+  vier picknicktafels, een gemetselde barbecue en een toiletgebouwtje van veldsteen en planken (deuren naar de weg).
+  Tafels en bankjes op het gras met zicht op zee, een grindpad naar de rotsen van de punt, een infobord met een
+  getekend kaartje (geen tekst) en een bruin parkbord SUNSET POINT op een veldstenen voet aan de weg (geen
+  wegwijzer). Geen lantaarns (natuur). Verder open met windgebogen dennen aan de randen. Tafels, bankjes,
+  prullenbakken en het infobord zijn omver te rijden.
 - **Pinewood Airfield** (`vehicles/flight.js`, gekozen D2): geen verkeerstoren (te groot voor zo'n veld). Wit
   stationsgebouwtje uit de jaren 40 met afgeronde kop, blauwe banden en een bescheiden uitkijkterras; een halfronde
   golfplaathangar PINEWOOD AIR; links de landbouwvlieger PINEWOOD AG AIR (stalen loods met blauw lessenaarsdak, twee
@@ -557,8 +593,13 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 
 - **Aantallen naar voorkomen**: eekhoorn 24, eend 12, hert 12, kalkoen 12 (3 groepjes van 4), meeuwen ~44 in
   6 kolonies langs de kust, kip 8 (Pinewood Farm), wasbeer 5, vos 4, bever 3 (aan het water), zwaan 2 (een paar),
-  arend 2 (een paar), beer 2 en eland 2 (zeldzaam), koeien op Sunny Acres (geen reigers meer). Niet op
-  percelen waar ze niet horen.
+  arend 2 (een paar), beer 2 en eland 2 (zeldzaam), koeien op Sunny Acres (geen reigers meer), zeehond 12 (drie
+  groepjes op het eilandje en de twee rotsjes). Niet op percelen waar ze niet horen.
+- **Zeehonden** (`wildlife/seals.js`, gewone zeehond ~1,75 m): blauwgrijze rug met een paar vlekken, lichte buik,
+  ronde kop met lichte snuit en ronde donkere neus. Ze liggen op de stenen net boven het water (bij een steil
+  rotsje op platte rotsplateaus aan de voet), tillen af en toe kop en achterflippers op (de banaan), kijken op als
+  je nadert, glijden het water in als je te dichtbij komt (ook bij een laag overvliegend vliegtuig), zwemmen met
+  alleen de kop boven water en kruipen na een tijdje rust terug op hun plek.
 - **Elke soort reageert op eigen wijze bij aanrijden** (`KNOCK_STYLE` + gedrag): kalkoen/kip fladderen op,
   vos/wasbeer/bever/eekhoorn maken een koprol, hert valt om en springt weg, eland wordt boos en stampt, beer gaat
   op zijn achterpoten en valt aan, koe wankelt en schopt. Gewicht (`ANIMAL_MASS`) bepaalt hoe ver en hoeveel de
@@ -598,8 +639,8 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   strand langs rechte stukken, in baaien en in de inham. **Willow Pond** (~76 x 42 m, ovaal met een golvende rand)
   ligt in het zuidelijke land tussen Hospital Drive en South Shore Drive. **Nieuwe wegen** (`coastRoads` in
   `world/roads.js`): South Shore Drive (vanaf de kruising met de Prairie Road langs de zuidkust terug naar de
-  kustweg), de South Link doorgetrokken tot een T op South Shore Drive bij de inham, Hospital Drive (doodlopend met
-  een ronde keerlus van 12 m), Cape Road over de westkaap (doodlopend, keerlus van 9 m bij het uitzichtpunt) en de
+  kustweg), de South Link doorgetrokken tot een T op South Shore Drive bij de inham, Hospital Drive (doodlopend, zonder
+  keerlus: de weg loopt het terrein van het ziekenhuis op), Cape Road over de westkaap (doodlopend, keerlus van 9 m bij het uitzichtpunt) en de
   Cape Loop over de noordoostkaap (het oude stuk kustweg blijft), waar Fox Lake Road op uitkomt. Een keerlus is een
   ronde asfaltplaat zonder markering; er staat niets op (geen boom, paal of bord). Wegen, kavels en losse
   dingen liggen altijd op het land (kusttest). Het nieuwe land wordt in stappen ingevuld: wegen, dan terrein, bos en
@@ -614,6 +655,18 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   (plat te rijden).
 - **Bomen**: zuinig met driehoeken vanwege de aantallen. Herfstkleuren behouden. (De boomvernieuwing staat op
   pauze; eerdere richtingen zijn afgewezen.)
+
+## Kavels op hellend land
+
+- **Talud nooit steiler dan 1 op 3** (december 2026, na het ziekenhuis op de heuvel): een kavel ligt vlak op de hoogte
+  van de weg; daarbuiten blijft het land natuurlijk, maar het wijkt hooguit 0,3 x de afstand tot de rand af van de
+  kavelhoogte (een talud van 1 op 3,3, met afgeronde knikken, alleen waar het nodig is). Eerst liep het land met een
+  vaste overgang van 9-16 m terug, wat bij 4-9 m hoogteverschil wanden gaf (tot 200%, samen ~12.000 m2 steile rand).
+  Ook een weg die later het land bijwerkt maakt het talud niet steiler; alleen het wegdek en opritten gaan voor.
+- **Bij een nieuw kavel op een helling**: kies de plek zo dat er weinig verzet hoeft te worden (een vlak stuk, niet
+  over een heuveltop heen of half op een flank), houd het compact, en leg het niet vlak naast een weg die veel hoger
+  of lager ligt (dan blijft een steile berm over, zoals bij de kermis). Meten met `node audits/lot-grading.mjs`
+  (afgraven, ophogen en steile rand per kavel).
 
 ## Inritten
 
@@ -646,7 +699,7 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
 - Lading past in de laadbak (een ladder mag achter uitsteken).
 - **Minigames** zijn herkenbaar aan een zwevende lichtgroene 3D-pijl boven het voertuig waarin je overstapt, die rustig op en neer
   beweegt ("hier staat iets", niet draaien; `vehicles/minigame-markers.js`): de raceauto bij het motel, de tractor op Pinewood Farm, de bezorgscooter bij
-  Pine Burger en de dienstwagen bij het Sheriff's Office. **Race** (Pinewood Loop): raceauto in een vak bij het North Beach Motel, start en finish op de kustweg
+  Pine Burger, de dienstwagen bij het Sheriff's Office en de ambulance bij het ziekenhuis. **Race** (Pinewood Loop): raceauto in een vak bij het North Beach Motel, start en finish op de kustweg
   bij het motel, 40 m vóór de inrit en ruim van een kruising (~90 m). **Bezorgen** (`vehicles/delivery.js`, scooter met een bezorger erop in `vehicles/scooter.js`: eenvoudig speelgoedpoppetje, alles rond en vloeiend, rond hoofd met cartoonogen zoals de dieren en een pet; de bezorger ben jij: hij zit er alleen op als je zelf op de scooter rijdt): drie adressen op de stoep,
   verspreid over Downtown (minstens 55 m uit elkaar); de tijd is de kortste route over het wegennet (beste
   volgorde) op normaal tempo (afremmen voor bochten, even stoppen per adres) plus 10% marge. De route naar het
@@ -659,6 +712,13 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   keren). Ram de vluchtauto tot de schadebalk vol is (een klap vanaf 4 m/s naderingssnelheid telt) of zet hem klem
   (2 s stil met de dienstwagen ertegen): BUSTED en $700 plus tijdbonus. Kwijt (verder dan 240 m, 5 s) of de tijd
   (2:30) op: mislukt. Opnieuw: stilstaan op het vak bij het bureau. Een rood lichtbaken boven de vluchtauto.
+  **Ambulance** (`vehicles/ambulance.js`, Pinewood EMS): een witte Amerikaanse ambulance (cabine met hoge opbouw,
+  rode band, AMBULANCE en de Star of Life op de flanken, rood-witte zwaailichten, sirene aan bij de start) staat voor de
+  linker roldeur van de ambulancegarage. Een dienst is drie meldingen bij een huis, boerderij of bestemming verspreid
+  over het eiland (niet bij het ziekenhuis): pijlen op de weg naar een rode lichtzuil met de ster, stoppen in de cirkel,
+  3 s stilstaan om de patiënt in te laden, dan naar de SEH onder het rode ambulancedak (blauwe zuil met H). Tijd per
+  rit: de kortste route op ambulancetempo plus 30%. $250 per patiënt plus de resterende tijd, $300 bonus voor de hele
+  dienst; te laat is mislukt. Opnieuw: stilstaan op de plek voor de garage.
 - **Mobiel (aanraakscherm)**: één vaste indeling zonder overlap (zie `styles.css`, blok MOBIEL): linksboven de
   Settings-knop en de minikaart (tik = grote kaart), midden boven meldingen, rechtsboven sterren en snelheid,
   linksonder claxon en sturen, rechtsonder (vliegen) drift, rem en gas. Alle instellingen staan in het

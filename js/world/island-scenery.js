@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { scene, makeToonMat, registerSeasonalMat, createOutlinedMesh, outlineMat, pineSnowCapObjects, deciduousFoliageObjects, addOutline, addFrameOutline } from '../core/scene-setup.js';
 import {
-  WATER_LEVEL, getClosestNetworkRoad, getDistToRivers, ringCurve, connectorRoads, timberTrail, RING_BRIDGES, branchRoads
+  WATER_LEVEL, getClosestNetworkRoad, getDistToRivers, ringCurve, connectorRoads, timberTrail, RING_BRIDGES, branchRoads, coastRoads
 } from './roads.js';
 import { ruralLots } from './water-lots.js';
 import {
@@ -849,6 +849,12 @@ RING_BRIDGES.filter((b) => b.type === 'suspension').forEach((b) => {
 export const ISLAND_STATS = { forestCount };
 
 // (geen wegwijzer bij de inrit van de Pinewood Mall: de PINEWOOD MALL-zuil aan de weg zegt het al)
+
+// Blauwe wegwijzer (voorziening) naar het ziekenhuis aan het begin van Hospital Drive
+{
+  const hd = coastRoads.find((c) => c.id === 'hospital_drive');
+  if (hd) signAlong(hd.curve, clearDistAlong(hd, 24, 1), 1, ['HOSPITAL', 'Emergency'], true, 'service');
+}
 
 // Wegwijzers voor de zijtakken
 branchRoads.forEach((road) => {

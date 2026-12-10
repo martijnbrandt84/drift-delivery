@@ -71,7 +71,7 @@ ruralLots.forEach((lot) => {
     });
     return;
   }
-  if (lot.type === 'motel' || lot.type === 'sawmill' || lot.type === 'fair' || lot.type === 'airfield' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'school' || lot.type === 'garden' || lot.type === 'fishstall') return;
+  if (lot.type === 'gas' || lot.type === 'hospital' || lot.type === 'viewpoint' || lot.type === 'motel' || lot.type === 'sawmill' || lot.type === 'fair' || lot.type === 'airfield' || lot.type === 'coffee' || lot.type === 'police' || lot.type === 'school' || lot.type === 'garden' || lot.type === 'fishstall') return;
   if (lot.type === 'lodge') {
     // naast de deur onder het oprijdak
     [[-2.3, -4.6, 1.15], [-2.9, -4.2, 0.85], [2.4, -4.6, 1.05]].forEach(([lx, lz, sc]) => {

@@ -14,7 +14,7 @@ import { getClosestNetworkRoad, WATER_LEVEL } from '../world/roads.js';
 import { getTerrainHeight } from '../world/terrain.js';
 import { drivewayHalfWidth } from '../world/water-lots.js';
 
-export const HYDRANT_SITES = ['store', 'school', 'police', 'cinema', 'motel', 'diner', 'garden', 'airfield', 'lodge'];
+export const HYDRANT_SITES = ['gas', 'hospital', 'store', 'school', 'police', 'cinema', 'motel', 'diner', 'garden', 'airfield', 'lodge'];
 const GAP = 2.0; // van de rand van het asfalt tot de brandkraan
 export const siteHydrants = []; // { type, x, z } (voor de test)
 
