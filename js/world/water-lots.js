@@ -94,7 +94,7 @@ export const ruralLots = [
   // links naar de rijbaan voor de winkel, rechts naast de luifel (places/gas-station.js)
   {
     netSamples: northLinkSamples, near: [90, -104], outward: true, dist: 22, type: 'gas', name: 'NORTH STAR', yawOff: 0,
-    drivewayStopShort: 8.5, drivewayLX: -4.5, extraDrivewayLX: [18.5], flatElevOffset: -0.1,
+    drivewayStopShort: 13.6, drivewayLX: -4.5, extraDrivewayLX: [18.5], flatElevOffset: -0.1,
     flatBox: { minLX: -26, maxLX: 27, minLZ: -20, maxLZ: 17, blend: 12 }
   },
   // Pinewood School met basketbalveld, aan de South Link tegenover het politiebureau (aan de rand van het dorp)

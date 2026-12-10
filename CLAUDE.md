@@ -643,7 +643,8 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   keerlus: de weg loopt het terrein van het ziekenhuis op), Cape Road over de westkaap (doodlopend, keerlus van 9 m bij het uitzichtpunt) en de
   Cape Loop over de noordoostkaap (het oude stuk kustweg blijft), waar Fox Lake Road op uitkomt. Een keerlus is een
   ronde asfaltplaat zonder markering; er staat niets op (geen boom, paal of bord). Wegen, kavels en losse
-  dingen liggen altijd op het land (kusttest). Het nieuwe land wordt in stappen ingevuld: wegen, dan terrein, bos en
+  dingen liggen altijd op het land (kusttest). Strand en gras gaan geleidelijk in elkaar over (geen trede of zaagrand: het opvullen van lage
+  plekken loopt 12-40 m van de zee uit, `terrain.js`). Het nieuwe land wordt in stappen ingevuld: wegen, dan terrein, bos en
   Willow Pond, dan per gebouw een eigen pitch.
 
 - **Bos natuurlijk en per gebied verschillend**: het noordwesten (berg, Timber Trail, zagerij) dicht bos, oost en

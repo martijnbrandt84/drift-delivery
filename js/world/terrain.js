@@ -402,9 +402,11 @@ function getRawTerrainHeight(x, z) {
   // De oever loopt geleidelijk op vanaf het water (rivieren, meren): van net onder het waterpeil naar
   // ~0,8 m erboven over ~9 m. Zo valt de waterlijn op een echte helling en loopt hij glad, in plaats van
   // trapjes langs het terreinraster op een vrijwel vlakke rand.
+  // Naar de zee loopt dat geleidelijk uit (12-40 m van de kust): een harde grens gaf op een breed strand een trede van
+  // 0,8 naar 0,34 m binnen één rastervak, en daarmee een zaagrand tussen gras en zand.
   if (h < 0.8) {
-    const awayFromSea = getCoastDist(x, z) > 10;
-    if (awayFromSea) {
+    const seaW = THREE.MathUtils.smoothstep(getCoastDist(x, z), 12, 40);
+    if (seaW > 0) {
       const wetDist = Math.min(
         riverWetDist,
         rLake - shoreR,
@@ -414,7 +416,7 @@ function getRawTerrainHeight(x, z) {
       );
       if (wetDist > 0) {
         const floor = THREE.MathUtils.lerp(WATER_LEVEL - 0.7, 0.8, THREE.MathUtils.smoothstep(wetDist, -1.0, 9.0));
-        h = Math.max(h, floor);
+        h = Math.max(h, THREE.MathUtils.lerp(h, floor, seaW));
       }
     }
   }

@@ -172,6 +172,44 @@ function buildGasStation() {
   };
   slab(ASPH.x0, ASPH.x1, ASPH.z0, ASPH.z1, asphaltMat);
   slab(CANOPY.x0 + 0.4, CANOPY.x1 - 0.4, CANOPY.z0 + 0.4, CANOPY.z1 - 0.4, concreteMat, 0.012);
+  // voegen in het beton (vakken van ~3 m) en een donkere rand, zodat de plaat als beton leest en niet als zand
+  {
+    const jointMat = makeToonMat(0x9c968c);
+    const cx0 = CANOPY.x0 + 0.4, cx1 = CANOPY.x1 - 0.4, cz0 = CANOPY.z0 + 0.4, cz1 = CANOPY.z1 - 0.4;
+    const nx = Math.round((cx1 - cx0) / 3), nz = Math.round((cz1 - cz0) / 3);
+    for (let k = 0; k <= nx; k++) {
+      const j = new THREE.Mesh(new THREE.PlaneGeometry(k % nx === 0 ? 0.22 : 0.07, cz1 - cz0), jointMat);
+      j.rotation.x = -Math.PI / 2;
+      j.position.set(cx0 + (k * (cx1 - cx0)) / nx, 0.02, (cz0 + cz1) / 2);
+      g.add(j);
+    }
+    for (let k = 0; k <= nz; k++) {
+      const j = new THREE.Mesh(new THREE.PlaneGeometry(cx1 - cx0, k % nz === 0 ? 0.22 : 0.07), jointMat);
+      j.rotation.x = -Math.PI / 2;
+      j.position.set((cx0 + cx1) / 2, 0.021, cz0 + (k * (cz1 - cz0)) / nz);
+      g.add(j);
+    }
+  }
+  // opstaande band van beton langs de randen van het asfalt naar het gras (open bij de twee inritten);
+  // de achterkant grenst aan de stoep voor de winkel
+  {
+    const curbMat = registerSeasonalMat(0xd2cdc4, 0xeef3f8);
+    const curb = (x0, x1, z0, z1) => {
+      const m = createOutlinedMesh(new THREE.BoxGeometry(x1 - x0, 0.16, z1 - z0), curbMat, 0.015, false);
+      m.position.set((x0 + x1) / 2, 0.08, (z0 + z1) / 2);
+      g.add(m);
+    };
+    const DW = 3.4 + 0.6; // halve inrit (6,8 m) plus de afgeronde hoek
+    const holes = [lot.drivewayLX, ...(lot.extraDrivewayLX || [])].map((x) => [x - DW, x + DW]).sort((a, b) => a[0] - b[0]);
+    let x = PLANTER.x1;
+    for (const [h0, h1] of holes) {
+      if (h0 > x + 0.5) curb(x, h0, ASPH.z1 - 0.3, ASPH.z1);
+      x = Math.max(x, h1);
+    }
+    if (ASPH.x1 > x + 0.5) curb(x, ASPH.x1, ASPH.z1 - 0.3, ASPH.z1);
+    curb(ASPH.x0, ASPH.x0 + 0.3, ASPH.z0, PLANTER.z0);
+    curb(ASPH.x1 - 0.3, ASPH.x1, ASPH.z0, ASPH.z1);
+  }
   slab(STORE.x0 - 1.0, STORE.x1 + 1.0, STORE.z1, BAY_NOSE, paveMat, 0.15); // stoep onder de galerij (opstaande rand)
   slab(STORE.x0 - 1.0, STORE.x1 + 3.0, STORE.z0 - 4.0, STORE.z1, paveMat, 0.02); // rond en achter de winkel (containers)
 
@@ -201,8 +239,12 @@ function buildGasStation() {
   // ---- Verhoogd plantvak met struiken tussen de rijbaan en de weg ----
   {
     const P = PLANTER;
-    const bed = createOutlinedMesh(new THREE.BoxGeometry(P.x1 - P.x0, 0.18, P.z1 - P.z0), makeToonMat(0x7d9a4a), 0.02, false);
-    bed.position.set((P.x0 + P.x1) / 2, 0.09, (P.z0 + P.z1) / 2);
+    // betonnen band rondom, gras erin
+    const rim = createOutlinedMesh(new THREE.BoxGeometry(P.x1 - P.x0, 0.16, P.z1 - P.z0), registerSeasonalMat(0xd2cdc4, 0xeef3f8), 0.015, false);
+    rim.position.set((P.x0 + P.x1) / 2, 0.08, (P.z0 + P.z1) / 2);
+    g.add(rim);
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(P.x1 - P.x0 - 0.6, 0.04, P.z1 - P.z0 - 0.6), registerSeasonalMat(0x7d9a4a, 0xf2f6fb));
+    bed.position.set((P.x0 + P.x1) / 2, 0.17, (P.z0 + P.z1) / 2);
     g.add(bed);
     createHedgeRun({
       toWorld, yaw: lot.yaw, x0: P.x0 + 0.6, z0: P.z0 + 2.2, x1: P.x1 - 0.6, z1: P.z0 + 2.2,
