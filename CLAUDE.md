@@ -349,10 +349,10 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   (twee rijen van vier vakken, neuzen naar buiten, rijbaan 7,3 m) dat direct op de weg aansluit. Aan de westkant (de
   ondergaande zon) een open paviljoen van ceder op veldstenen voeten met een groen zadeldak (7 x 11 m, nok 5,2 m) en
   vier picknicktafels, een gemetselde barbecue en een toiletgebouwtje van veldsteen en planken (deuren naar de weg).
-  Tafels en bankjes op het gras met zicht op zee, een grindpad naar de rotsen van de punt, een infobord met een
+  Geen losse tafels of bankjes op het gras (besluit eigenaar); een grindpad naar de punt met een **uitkijkpad** zoals in een Amerikaans park: een pad (2,4 m) langs de rand dat het land volgt, aan de zeekant een laag muurtje van veldsteen (~0,75 m) als één doorlopende vorm met een ronde crème deksteen die vloeiend meeloopt en aan de uiteinden zacht wegzakt (geen pijlers of torentjes, geen terras: afgewezen), en een uitlegbordje (schuin paneel op twee paaltjes, getekend beeld van zon, eilandjes, zeehond en meeuwen, geen tekst; omver te rijden); voor de kaap drie hoge rotseilandjes met een paar dennen en een loofboom (lage eilandjes afgewezen), een infobord met een
   getekend kaartje (geen tekst) en een bruin parkbord SUNSET POINT op een veldstenen voet aan de weg (geen
-  wegwijzer). Geen lantaarns (natuur). Verder open met windgebogen dennen aan de randen. Tafels, bankjes,
-  prullenbakken en het infobord zijn omver te rijden.
+  wegwijzer). Geen lantaarns (natuur). Verder open met windgebogen dennen aan de randen. Prullenbakken en het
+  infobord zijn omver te rijden.
 - **Pinewood Airfield** (`vehicles/flight.js`, gekozen D2): geen verkeerstoren (te groot voor zo'n veld). Wit
   stationsgebouwtje uit de jaren 40 met afgeronde kop, blauwe banden en een bescheiden uitkijkterras; een halfronde
   golfplaathangar PINEWOOD AIR; links de landbouwvlieger PINEWOOD AG AIR (stalen loods met blauw lessenaarsdak, twee
@@ -568,13 +568,27 @@ Eén maatstaf voor alle gebouwen en voorwerpen op het eiland: `js/core/scale.js`
   stopstreep op het asfalt (geen zebrapaden erbij: die blijven op de as van het plein). Vaste cyclus: 11 s groen,
   3 s oranje, 1,5 s alles rood, dan de andere richting; alle kruisingen lopen in de pas. Twee auto's rijden door
   Downtown en wachten voor rood; de speler mag erdoor.
-- **Elektriciteitspalen**: houten palen (10,5 m) met dwarsarm (2,4 m), drie isolatoren en drie doorhangende draden
-  langs alle landwegen, aan één kant van de weg, om de ~40 m (korter in bochten), hier en daar een transformator.
-  **Niet in Downtown** of Lake Park (kabels onder de grond), niet op bruggen, in het water, op kavels of opritten.
-  Vast (een grote paal); de draden vallen niet om.
+- **Elektriciteitsnet** (december 2026; `world/power-grid.js`): **één verbonden net** vanuit het **onderstation** aan het
+  Timber Trail bij de zagerij (`places/substation.js`, gekozen O2 compact, 14 x 10 m: houten H-portaal, transformator,
+  schakelkast, gaashek met prikkeldraad, waarschuwingsbordje als beeld; in het bos, bij de industrie, uit het zicht;
+  eerst West Link (open boerenland) en Prairie Road afgewezen). **Alleen draad waar de stroom naartoe gaat**: de route
+  is een boom over het wegennet naar elke afnemer (huizen, boerderijen, bedrijven, Downtown); wegen zonder afnemers
+  (Cape Road, delen van de kust) hebben geen palen. Hoofdlijn (10,5 m, dwarsarm, 3 draden) waar hij veel afnemers
+  voedt, zijlijn (9 m, 2 draden) naar de rest; om de ~40 m aan één kant, op een kruising een aftakking schuin over de
+  weg. Een rivier steekt de lijn over tussen twee hogere palen naast de brug (nooit op de brug). **Nooit bij de rode
+  hangbrug** (geen paal of draad binnen 25 m; besluit eigenaar). Eindpalen met tuidraad (gele koker). Elke afnemer
+  langs de lijn: een aansluitpaaltje met meterkast naast de inrit en een draad vanaf een paal met transformator;
+  in de dorpszone (Downtown, de meerweg) een kabel onder de grond vanaf een paal met stijgbuis. **Niet in Downtown**
+  of Lake Park, niet in het water, op kavels of opritten. Vast; de draden vallen niet om. Bewaakt door de
+  straatbeeldtest (alles verbonden, geen gat, tuidraden, elke afnemer aangesloten).
 - **Verkeersborden** op ware grootte (STOP 0,76 m, onderkant 2,1 m) op een gegalvaniseerd paaltje, 1,5 m van het
   asfalt: STOP waar een landweg buiten het dorp op een andere weg uitkomt (YIELD bij een schuine aansluiting),
-  SPEED LIMIT 25 bij de vier ingangen van Downtown en 45 op de landwegen. Omver te rijden.
+  SPEED LIMIT 25 bij de vier ingangen van Downtown en 45 op de landwegen (ook de meerweg buiten het dorp). In
+  Downtown STOP op de kruisingen zonder verkeerslicht: in alle richtingen waar twee dorpsstraten elkaar raken, alleen
+  voor de dorpsstraat waar hij op de meerweg of de valleiweg uitkomt. **Alle borden op ware grootte**: geen onderbord
+  ALL WAY (te klein voor leesbare tekst, groter oogde anders; besluit eigenaar). Waarschuwingen als beeld (geel, ruit 0,76 m):
+  bochtbord vóór scherpe bochten, herten in het dichtste bos, DEAD END aan het begin van Hospital Drive en Cape Road;
+  geelgroen: SCHOOL (vijfhoek) vóór de school, voetgangers bij de twee zebrapaden. Omver te rijden.
 - **Reclameborden** (7,3 x 3,7 m, onderkant 3,5 m) op een stalen paal met een loopbrug en drie lampen, langs de
   kustweg in open land, schuin naar het naderende verkeer: Pine Burger en Moose Lake Lodge (het logo met de naam).
   Omver te rijden. Geen parkeermeters (geen parkeerstroken) en geen stoom uit putten (hoort bij een grote stad).

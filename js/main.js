@@ -43,6 +43,7 @@ import './places/school.js';
 import './places/hospital.js';
 import './places/sunset-point.js';
 import './places/gas-station.js';
+import './places/substation.js';
 import './places/lodge.js'; // Moose Lake Lodge: hotel met glazen A-gevel, oprijdak en voorplein
 import './places/garden-center.js';
 import './places/north-pier.js'; // viskraampje met oprit en twee parkeervakken aan de kustweg

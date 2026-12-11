@@ -255,6 +255,21 @@ export const ruralLots = [
     flatBox: { minLX: -18, maxLX: 18, minLZ: -16, maxLZ: 20, blend: 12 }
   },
 
+  // Onderstation (O2 compact, 14 x 10 m) aan het Timber Trail bij de zagerij: hier begint het elektriciteitsnet
+  // (world/power-grid.js, places/substation.js); in het bos, grindinrit tot aan de poort
+  {
+    netSamples: timberTrailSamples,
+    near: [-180.6, -102.6],
+    outward: true,
+    dist: 14.0,
+    type: 'substation',
+    name: 'SUBSTATION',
+    yawOff: 0,
+    drivewayStopShort: 5.2,
+    flatElevOffset: 0.05,
+    flatBox: { minLX: -9, maxLX: 9, minLZ: -7.5, maxLZ: 9, blend: 8 }
+  },
+
   // Herfstkermis naast de valleiweg
   {
     netSamples: valleySamples,
@@ -325,7 +340,7 @@ export const ruralLots = [
 const DRIVEWAY_WIDE = ['store', 'sawmill'];
 const DRIVEWAY_PUBLIC = ['gas', 'hospital', 'cinema', 'diner', 'coffee', 'police', 'motel', 'school', 'garden', 'fishstall', 'airfield', 'fair', 'lodge']; // boerderijen niet: die hebben ook een woonhuis (woonhuismaat)
 // Grindopritten krijgen de kleur van het erf/plein waar ze op uitkomen (geen naad tussen oprit en erf)
-const DRIVEWAY_COLOR = { farm: 0xb8a386, sawmill: 0xc2ab88, fair: 0xc2ab88, airfield: 0xb8b4ac, fishstall: 0xcdb894, lodge: 0xc2ab88 };
+const DRIVEWAY_COLOR = { farm: 0xb8a386, sawmill: 0xc2ab88, fair: 0xc2ab88, airfield: 0xb8b4ac, fishstall: 0xcdb894, lodge: 0xc2ab88, substation: 0xb8b4ac };
 export function drivewayHalfWidth(type) {
   if (DRIVEWAY_WIDE.includes(type)) return 4.4;
   if (DRIVEWAY_PUBLIC.includes(type)) return 3.4;

@@ -12,7 +12,7 @@ js/
   core/                    basis: scène en materialen, lijnen, vastzetten, geluid, effecten, UI, HUD, minimap
   world/                   terrein, landschap, wegen, rijoppervlak, water en percelen, vegetatie, props, sfeer
   places/                  plekken: dorp (town-*.js), mall, diner, cinema, villa, kavels, boerderij, tuincentrum,
-                           school, ziekenhuis (hospital.js), Sunset Point (sunset-point.js), tankstation (gas-station.js), pier, Moose Lake Lodge (lodge.js), kermis/zagerij/uitkijktoren
+                           school, ziekenhuis (hospital.js), Sunset Point (sunset-point.js), tankstation (gas-station.js), onderstation (substation.js), pier, Moose Lake Lodge (lodge.js), kermis/zagerij/uitkijktoren
                            (attractions.js), dorpsdetails
   seasons/                 herfst (pompoenen, bladhopen) en winter (sneeuw, ijs, kerst)
   vehicles/                voertuigen (vehicle-kit, cars, trucks), verkeer, parkeren, politie, achtervolging,
@@ -301,9 +301,17 @@ bij overstappen).
   `signalState(j, as, t)` geeft de fase; `updateStreetFurniture(dt)` in de gameloop zet de klok en de kleuren.
   `signalStopAhead(x, z, fx, fz, halfLen, speed)` geeft de afstand tot de stopstreep als het voertuig moet stoppen
   (rood, of oranje als het nog rustig kan); `vehicles/traffic.js` remt daarop af. Twee auto's rijden in Downtown
-  (`vehicles.js`, op de straten uit `townStreetDefs`; twee, want een auto kost ~45 tekenopdrachten). Palen: per weg (behalve de straten in Downtown) aan de kant met
-  de meeste vrije plekken, om de ~40 m en korter in bochten (de draad wijkt hooguit 2,5 m af van de lijn langs de weg);
-  niet in `inTownZone`, het water, op kavels, opritten of bruggen. De draden zijn `LineSegments`, één object per vak
+  (`vehicles.js`, op de straten uit `townStreetDefs`; twee, want een auto kost ~45 tekenopdrachten). Palen: het net staat
+  in `world/power-grid.js` (`buildPowerGrid`, opgeroepen vanuit `buildStreetFurniture`). Het wegennet (zonder de
+  dorpsstraten, `inTownZone` en de rode hangbrug) wordt een graaf van weg-punten met verbindingen op kruisingen;
+  Dijkstra vanaf het onderstation (`places/substation.js`, kavel `substation`) geeft per afnemer (`ruralLots` behalve
+  `viewpoint`, plus Downtown) een pad; samen een boom. Per aaneengesloten stuk boom op één weg palen aan de kant met
+  de meeste vrije plekken, om de ~40 m en korter in bochten (de draad wijkt hooguit 2,5 m af); geen plek: opschuiven
+  of de overkant; over water een overspanning tot 85 m tussen twee hoge palen. Losse stukken worden aan het dichtstbij
+  verbonden stuk gehangen (aftakking, `span.link`), te beginnen bij het portaal. Afnemers: `servicePoleSpot` naast de
+  inrit (aansluitdraad, transformator op de lijnpaal) of `riser` (kabel onder de grond). Eindpalen krijgen `guy`.
+  Exporteert `powerPoles` (`kind`: main, branch, portal, service), `powerSpans`, `serviceDrops`, `powerCustomers`,
+  `powerGaps` (hoort leeg). De draden zijn `LineSegments`, één object per vak
   van 96 m in `tileOutlines` (ver weg niet getekend, net als de inktlijnen). Borden: STOP (YIELD bij een schuine
   aansluiting) aan het eind van elke landweg die op een andere weg uitkomt, SPEED LIMIT 25 bij de ingangen van
   Downtown, 45 na elke aansluiting en om de ~500 m op de lange wegen. Reclameborden: de meest open plekken langs de

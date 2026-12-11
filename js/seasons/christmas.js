@@ -145,6 +145,7 @@ let snowmanIdx = 0;
 });
 // Bij de huizen, villa, diner en boerderijen
 ruralLots.forEach((lot) => {
+  if (lot.type === 'substation') return; // geen sneeuwpop bij het onderstation (achter het hek)
   const c = Math.cos(lot.yaw);
   const s = Math.sin(lot.yaw);
   const at = (lx, lz) => ({ x: lot.x + lx * c + lz * s, z: lot.z - lx * s + lz * c });

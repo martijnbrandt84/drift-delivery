@@ -212,7 +212,7 @@ const routeLength = (pts) => pts.reduce((s, p, i) => (i ? s + Math.hypot(p.x - p
 
 // ---------- meldingen: aan de weg bij een huis, boerderij of bestemming op het eiland (niet bij het ziekenhuis) ----------
 export const callPool = ruralLots
-  .filter((l) => l.type !== 'hospital' && Number.isFinite(l.roadX) && (!hosp || Math.hypot(l.x - hosp.x, l.z - hosp.z) > 140))
+  .filter((l) => l.type !== 'hospital' && l.type !== 'substation' && Number.isFinite(l.roadX) && (!hosp || Math.hypot(l.x - hosp.x, l.z - hosp.z) > 140))
   .map((l) => ({ x: l.roadX, z: l.roadZ, type: l.type, name: l.name || null }));
 const CALL_LABEL = { cabin: 'a cabin', house_red: 'a house', house_blue: 'a house', house_yellow: 'a house', farm: 'a farm', villa: 'the villa', motel: 'the motel', lodge: 'the lodge', fair: 'the fair', sawmill: 'the sawmill', viewpoint: 'Sunset Point', fishstall: 'the Lobster Shack', school: 'the school', police: "the Sheriff's Office", airfield: 'the airfield', garden: 'the garden center', cinema: 'the cinema', diner: 'Pine Burger', coffee: 'Pine Coffee', store: 'the mall' };
 const callLabel = (c) => CALL_LABEL[c.type] || 'a caller';

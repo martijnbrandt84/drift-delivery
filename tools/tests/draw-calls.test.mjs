@@ -21,7 +21,9 @@ import { check, done } from '../headless.mjs';
 // bos 195, mall 582, kustweg 243, boerderij 1465 (zonder koeien). Paaltjes, losse bomen en struiken staan op een vaste
 // maar 'willekeurige' plek die verschuift als er elders iets aan de wereld verandert (~±10 bij het motel); grens
 // ~5-8% erboven.
-const MAX = { Downtown: 690, 'bos (berg)': 210, mall: 615, 'kustweg (motel)': 260, boerderij: 1580 };
+// Het onderstation en het elektriciteitsnet (december 2026) staan in het bosbeeld: bos 209 -> 225 (eigen materialen
+// van het onderstation, palen en borden); grens 240.
+const MAX = { Downtown: 690, 'bos (berg)': 240, mall: 615, 'kustweg (motel)': 260, boerderij: 1580 };
 const MAX_SHADOW = 60;
 
 const dir = path.dirname(fileURLToPath(import.meta.url));

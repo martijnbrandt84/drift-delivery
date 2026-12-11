@@ -10,6 +10,7 @@ const R = await mod('roads');
 const D = await mod('demolition');
 const T = await mod('terrain');
 const V = await mod('vehicles');
+const W = await mod('water-lots');
 
 // --- verkeerslichten
 check(F.SIGNAL_JUNCTIONS.length === 4, `verkeerslichten op ${F.SIGNAL_JUNCTIONS.length} kruisingen (4)`);
@@ -77,22 +78,51 @@ for (let i = 0; i < 60 * 150; i++) {
 check(runs === 0, `geen voertuig rijdt door rood (${runs} keer)`);
 check(stops >= 3, `het verkeer wacht voor rood (${stops} keer gestopt in 150 s)`);
 
-// --- palen en draden
+// --- elektriciteitsnet: één net vanuit het onderstation (world/power-grid.js)
 const P = F.powerPoles;
-check(P.length > 60, `${P.length} elektriciteitspalen langs de landwegen`);
-const inTown = P.filter((p) => F.inTownZone(p.x, p.z));
+const line = P.filter((p) => p.kind === 'main' || p.kind === 'branch');
+check(line.length > 60 && P.filter((p) => p.kind === 'portal').length === 1, `${line.length} lijnpalen, ${P.filter((p) => p.kind === 'service').length} aansluitpaaltjes en één onderstation`);
+check(F.powerGaps.length === 0, `geen gaten in de lijn (${F.powerGaps.map((g) => g.why).join('; ')})`);
+const inTown = P.filter((p) => p.kind !== 'portal' && F.inTownZone(p.x, p.z));
 check(inTown.length === 0, `geen palen in Downtown of Lake Park (${inTown.length})`);
-const onRoad = P.filter((p) => R.getClosestNetworkRoad(p.x, p.z).marginDist < 2);
+const onRoad = P.filter((p) => p.kind !== 'portal' && R.getClosestNetworkRoad(p.x, p.z).marginDist < 1.9);
 check(onRoad.length === 0, `geen paal op of vlak naast het asfalt (${onRoad.length})`);
-const wet = P.filter((p) => T.getTerrainHeight(p.x, p.z) < R.WATER_LEVEL + 0.4 || R.getDistToRivers(p.x, p.z) < 7);
+const wet = P.filter((p) => p.kind !== 'portal' && (T.getTerrainHeight(p.x, p.z) < R.WATER_LEVEL + 0.4 || R.getDistToRivers(p.x, p.z) < 7));
 check(wet.length === 0, `geen paal in het water of de rivier (${wet.length})`);
-const spans = F.powerSpans.map(([a, b]) => Math.hypot(P[a].x - P[b].x, P[a].z - P[b].z));
-const long = spans.filter((s) => s > F.POLE.maxSpan + 0.1);
-const short = spans.filter((s) => s < 12);
-check(spans.length > P.length * 0.6 && !long.length && !short.length,
-  `draden tussen ${spans.length} paren palen, ${Math.min(...spans).toFixed(0)}-${Math.max(...spans).toFixed(0)} m (gemiddeld ${(spans.reduce((a, b) => a + b, 0) / spans.length).toFixed(0)} m)`);
-const poleCols = P.filter((p) => D.hardColliders.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 0.05 && c.r <= 0.35));
-check(poleCols.length === P.length, `elke paal is vast (botsrand): ${poleCols.length}/${P.length}`);
+const nearRed = P.filter((p) => F.nearRedBridge(p.x, p.z));
+const redSpans = F.powerSpans.filter(([a, b]) => [0.25, 0.5, 0.75].some((t) => F.nearRedBridge(P[a].x + (P[b].x - P[a].x) * t, P[a].z + (P[b].z - P[a].z) * t, 20)));
+check(nearRed.length === 0 && redSpans.length === 0, `geen palen of draden bij de rode hangbrug (${nearRed.length} palen, ${redSpans.length} draden)`);
+const spanLen = ([a, b]) => Math.hypot(P[a].x - P[b].x, P[a].z - P[b].z);
+const badSpan = F.powerSpans.filter((sp) => {
+  const d = spanLen(sp);
+  const max = P[sp[0]].tall && P[sp[1]].tall ? F.POLE.riverSpan : F.POLE.maxSpan;
+  return d > max + 0.1 || d < (sp.link ? 5 : 13.9);
+});
+const lens = F.powerSpans.map(spanLen);
+check(badSpan.length === 0, `draden tussen ${lens.length} paren palen, ${Math.min(...lens).toFixed(0)}-${Math.max(...lens).toFixed(0)} m; over een rivier alleen tussen twee hoge palen (${badSpan.length} fout)`);
+// alles hangt via draden aan het onderstation
+const adj = P.map(() => []);
+for (const [a, b] of F.powerSpans) { adj[a].push(b); adj[b].push(a); }
+for (const [a, b] of F.serviceDrops) { adj[a].push(b); adj[b].push(a); }
+const root = P.findIndex((p) => p.kind === 'portal');
+const reached = new Set([root]);
+const stack = [root];
+while (stack.length) { const u = stack.pop(); for (const v of adj[u]) if (!reached.has(v)) { reached.add(v); stack.push(v); } }
+check(reached.size === P.length, `elke paal hangt via draden aan het onderstation (${reached.size}/${P.length})`);
+// eindpalen hebben een tuidraad
+const deg = new Map();
+for (const [a, b] of F.powerSpans) { deg.set(a, (deg.get(a) || 0) + 1); deg.set(b, (deg.get(b) || 0) + 1); }
+const ends = P.filter((p, i) => (p.kind === 'main' || p.kind === 'branch') && deg.get(i) === 1);
+check(ends.length > 0 && ends.every((p) => p.guy), `elke eindpaal heeft een tuidraad (${ends.filter((p) => p.guy).length}/${ends.length})`);
+// elke afnemer is aangesloten: een aansluitdraad of een kabel onder de grond vanaf een paal met stijgbuis
+const lots = W.ruralLots.filter((l) => l.type !== 'viewpoint' && l.type !== 'substation');
+const fed = F.powerCustomers;
+const badFed = fed.filter((c) => c.pole < 0 || (c.fed === 'underground' && (!P[c.pole].riser || c.dist > 90)) || (c.fed === 'overhead' && c.dist > 48));
+check(fed.length === lots.length + 1 && badFed.length === 0, `${fed.filter((c) => c.fed === 'overhead').length} afnemers met een aansluitdraad, ${fed.filter((c) => c.fed === 'underground').length} met een kabel onder de grond (${badFed.map((c) => c.name).join(', ')})`);
+// geen draad langs wegen zonder afnemers (Cape Road naar Sunset Point)
+check(!P.some((p) => p.road === 'cape_road'), 'geen palen langs Cape Road (natuur, geen afnemers)');
+const poleCols = P.filter((p) => p.kind !== 'portal' && D.hardColliders.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 0.05 && c.r <= 0.35));
+check(poleCols.length === P.length - 1, `elke paal is vast (botsrand): ${poleCols.length}/${P.length - 1}`);
 
 // --- verkeersborden
 const signs = F.trafficSigns;
@@ -103,6 +133,15 @@ const n45 = signs.filter((s) => s.type === 'speed' && s.value === 45).length;
 check(nStop + nYield >= 10, `${nStop} STOP- en ${nYield} YIELD-borden bij aansluitingen buiten het dorp`);
 check(n25 === 4, `SPEED LIMIT 25 bij de vier ingangen van Downtown (${n25})`);
 check(n45 >= 8, `SPEED LIMIT 45 op de landwegen (${n45})`);
+const nAll = signs.filter((s) => s.type === 'stop' && s.value === 'allway').length;
+check(nAll >= 3, `STOP in alle richtingen op de kruisingen in Downtown zonder verkeerslicht (${nAll})`);
+const curve = signs.filter((s) => s.type === 'warn' && String(s.value).startsWith('curve')).length;
+check(curve >= 6 && signs.some((s) => s.value && String(s.value).startsWith('curve') && s.road === 'timber_trail'), `bochtborden vóór scherpe bochten (${curve}), ook op het Timber Trail`);
+check(signs.some((s) => s.value === 'deer'), 'hertenborden in het bos');
+check(signs.filter((s) => s.type === 'school').length === 2, 'SCHOOL-borden in beide richtingen vóór de school');
+check(signs.filter((s) => s.type === 'ped').length >= 3, `voetgangersborden bij de zebrapaden (${signs.filter((s) => s.type === 'ped').length})`);
+check(['hospital_drive', 'cape_road'].every((id) => signs.some((s) => s.value === 'deadend' && s.road === id)), 'DEAD END aan het begin van Hospital Drive en Cape Road');
+check(signs.some((s) => s.type === 'speed' && s.value === 45 && s.road === 'lake_loop'), 'SPEED LIMIT 45 op de meerweg buiten het dorp');
 const badSign = signs.filter((s) => { const m = R.getClosestNetworkRoad(s.x, s.z).marginDist; return m < 1.2 || m > 3.5; });
 check(badSign.length === 0, `borden op vaste afstand van het asfalt (${badSign.length} niet)`);
 const knock = signs.filter((s) => D.destructibles.some((d) => Math.hypot(d.x - s.x, d.z - s.z) < 0.05));

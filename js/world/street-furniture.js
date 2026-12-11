@@ -29,17 +29,12 @@ import { buildObstacleIndex, ROAD_SIGN_GAP } from './scenery.js';
 import { clearPaths, streetLampGlow, addLampHead, LAMP_HEAD_H } from '../places/town-kit.js';
 import { signCanvas, signTexture, fitText, fitLines } from '../core/sign-text.js';
 import { logoSignTexture } from '../core/logos.js';
-import { tileOutlines, TILE } from '../core/merge-static.js';
+import { buildPowerGrid, powerPoles, inTownZone, steelMat } from './power-grid.js';
 
 const INK = '#2a1810';
 const SIGN_OPTS = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false };
 const ironMat = makeToonMat(0x22262a); // zelfde zwart als de lantaarns
 const signalBodyMat = makeToonMat(0x1d1f22);
-const steelMat = makeToonMat(0x8b9096); // gegalvaniseerde paaltjes en de reclamepaal
-const woodMat = makeToonMat(0x6b4a2e); // houten elektriciteitspaal
-const armWoodMat = makeToonMat(0x7a5634);
-const insulatorMat = makeToonMat(0x9cc4ad); // groen glas
-const transformerMat = makeToonMat(0x9aa1a6);
 const stopLineMat = new THREE.MeshBasicMaterial({ color: 0xf4f1ea, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
 // ---------------------------------------------------------
@@ -332,193 +327,10 @@ function updateSignalLamps() {
 }
 
 // ---------------------------------------------------------
-// ELEKTRICITEITSPALEN EN DRADEN
+// ELEKTRICITEITSPALEN EN DRADEN: één net vanuit het onderstation (world/power-grid.js)
 // ---------------------------------------------------------
-export const POLE = { h: 10.5, armY: 9.75, armW: 2.4, spacing: 40, minSpacing: 18, maxSpan: 56, offset: 3.4 };
-export const powerPoles = []; // { x, z, y, yaw, road } (voor de test)
-export const powerSpans = []; // [i, j] indexen in powerPoles
-const TOWN_PAD = 22;
-export function inTownZone(x, z) {
-  if (x > TOWN_BOUNDS.minX - TOWN_PAD && x < TOWN_BOUNDS.maxX + TOWN_PAD && z > TOWN_BOUNDS.minZ - TOWN_PAD - 20 && z < TOWN_BOUNDS.maxZ + TOWN_PAD) return true;
-  return TOWN_PARK_ZONES.some((p) => x > p.minX - 8 && x < p.maxX + 8 && z > p.minZ - 8 && z < p.maxZ + 8);
-}
+export { POLE, powerPoles, powerSpans, serviceDrops, powerCustomers, powerGaps, inTownZone, nearRedBridge } from './power-grid.js';
 const isTownStreet = (id) => TOWN_STREETS.some((s) => s.id === id);
-
-function poleSpotFree(idx, x, z, yaw, ownSample) {
-  if (inTownZone(x, z)) return false;
-  const y = getTerrainHeight(x, z);
-  if (y < WATER_LEVEL + 0.5 || getDistToRivers(x, z) < 8) return false;
-  const rs = getClosestNetworkRoad(x, z);
-  if (rs.marginDist < 2.2) return false;
-  if (ruralLots.some((l) => getLotFlatBoxDist(x, z, l) < 3)) return false;
-  if (idx.onRoadOrDriveway(x, z, 2.2, 1.4)) return false;
-  if (ownSample && ownSample.onBridge) return false;
-  const near = idx.near(x, z, 2);
-  const ax = Math.cos(yaw);
-  const az = -Math.sin(yaw);
-  for (const h of [0.5, 2.5, 5, 8]) {
-    for (const [ox, oz] of [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) if (idx.hits(x + ox, y + h, z + oz, near)) return false;
-  }
-  for (const s of [-1.2, 0, 1.2]) if (idx.hits(x + ax * s, y + POLE.armY, z + az * s, near)) return false;
-  return true;
-}
-
-function buildPoleMesh(x, y, z, yaw, withTransformer) {
-  const g = new THREE.Group();
-  const pole = createOutlinedMesh(new THREE.CylinderGeometry(0.13, 0.17, POLE.h + 0.3, 8), woodMat, 0.022, true);
-  pole.position.y = (POLE.h - 0.3) / 2;
-  g.add(pole);
-  const arm = createOutlinedMesh(new THREE.BoxGeometry(POLE.armW, 0.12, 0.14), armWoodMat, 0.014, true);
-  arm.position.y = POLE.armY;
-  g.add(arm);
-  [-1, 1].forEach((s) => {
-    const brace = createOutlinedMesh(new THREE.BoxGeometry(0.05, 0.9, 0.05), steelMat, 0.008, false);
-    brace.position.set(s * 0.38, POLE.armY - 0.38, 0.1);
-    brace.rotation.z = s * 0.85;
-    g.add(brace);
-  });
-  // isolatoren: twee op de uiteinden van de dwarsarm, één bovenop de paal
-  [[-1.05, POLE.armY + 0.14], [1.05, POLE.armY + 0.14], [0, POLE.h + 0.08]].forEach(([ix, iy]) => {
-    const ins = createOutlinedMesh(new THREE.CylinderGeometry(0.06, 0.08, 0.18, 8), insulatorMat, 0.01, false);
-    ins.position.set(ix, iy, 0);
-    g.add(ins);
-  });
-  if (withTransformer) {
-    const tr = createOutlinedMesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 10), transformerMat, 0.016, true);
-    tr.position.set(0, POLE.armY - 1.6, -0.42);
-    g.add(tr);
-  }
-  g.position.set(x, y - 0.3, z);
-  g.rotation.y = yaw; // lokaal x (de dwarsarm) staat dwars op de weg
-  scene.add(g);
-  return g;
-}
-// wereldpunten van de drie draadbevestigingen van een paal
-function wireAnchors(p) {
-  const ax = Math.cos(p.yaw);
-  const az = -Math.sin(p.yaw);
-  return [
-    [p.x - ax * 1.05, p.y - 0.3 + POLE.armY + 0.22, p.z - az * 1.05],
-    [p.x + ax * 1.05, p.y - 0.3 + POLE.armY + 0.22, p.z + az * 1.05],
-    [p.x, p.y - 0.3 + POLE.h + 0.16, p.z]
-  ];
-}
-
-function buildPowerLines(idx) {
-  const nets = allRoadNetworks.filter((n) => !isTownStreet(n.id));
-  for (const net of nets) {
-    const S = net.samples;
-    if (S.length < 10) continue;
-    // booglengte langs de weg
-    const arc = [0];
-    for (let i = 1; i < S.length; i++) arc.push(arc[i - 1] + Math.hypot(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z));
-    const total = arc[arc.length - 1];
-    const off = (S[0].halfWidth || 4.8) + POLE.offset;
-    const spot = (i, side) => ({ x: S[i].x + S[i].nx * side * off, z: S[i].z + S[i].nz * side * off, yaw: Math.atan2(S[i].tx, S[i].tz) });
-    const idxAt = (a) => { let lo = 0; let hi = S.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (arc[m] < a) lo = m + 1; else hi = m; } return lo; };
-    // per weg één kant: de kant met de meeste vrije plekken (een proef om de 40 m)
-    let side = 1;
-    let bestCount = -1;
-    for (const s of [1, -1]) {
-      let c = 0;
-      for (let a = 10; a < total; a += 40) { const i = idxAt(a); const p = spot(i, s); if (poleSpotFree(idx, p.x, p.z, p.yaw, S[i])) c++; }
-      if (c > bestCount) { bestCount = c; side = s; }
-    }
-    let last = null; // index in powerPoles van de vorige paal (null = geen draad naar de volgende)
-    let lastArc = -Infinity;
-    let firstIdx = null;
-    let a = 12;
-    while (a < total - 6) {
-      // in een bocht korter: de draad mag niet meer dan 2,5 m van de lijn langs de weg afwijken
-      let target = a;
-      if (last !== null) {
-        const P = powerPoles[last];
-        let ok = lastArc + POLE.minSpacing;
-        for (let t = lastArc + POLE.minSpacing; t <= lastArc + POLE.spacing; t += 2) {
-          const q = spot(idxAt(t), side);
-          let dev = 0;
-          for (let u = lastArc + 2; u < t; u += 3) {
-            const m = spot(idxAt(u), side);
-            const lx = q.x - P.x;
-            const lz = q.z - P.z;
-            const L = Math.hypot(lx, lz) || 1;
-            dev = Math.max(dev, Math.abs(((m.x - P.x) * lz - (m.z - P.z) * lx) / L));
-          }
-          if (dev > 2.5) break;
-          ok = t;
-        }
-        target = ok;
-      }
-      // vrije plek rond het doel zoeken (0, +3, -3, +6 ... m)
-      let placed = null;
-      for (const d of [0, 3, -3, 6, -6, 9]) {
-        const t = target + d;
-        if (t <= lastArc + 8 || t >= total - 4) continue;
-        const i = idxAt(t);
-        const p = spot(i, side);
-        if (poleSpotFree(idx, p.x, p.z, p.yaw, S[i]) && !powerPoles.some((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 15 * 15)) { placed = { ...p, t, i }; break; }
-      }
-      if (!placed) { last = null; a = target + POLE.spacing / 2; continue; }
-      const y = getTerrainHeight(placed.x, placed.z);
-      const id = powerPoles.length;
-      powerPoles.push({ x: placed.x, z: placed.z, y, yaw: placed.yaw, road: net.id });
-      if (firstIdx === null) firstIdx = id;
-      if (last !== null && Math.hypot(placed.x - powerPoles[last].x, placed.z - powerPoles[last].z) <= POLE.maxSpan) powerSpans.push([last, id]);
-      last = id;
-      lastArc = placed.t;
-      a = placed.t + POLE.spacing;
-    }
-    if (net.isClosed && last !== null && firstIdx !== null && last !== firstIdx) {
-      const A = powerPoles[last];
-      const B = powerPoles[firstIdx];
-      if (Math.hypot(A.x - B.x, A.z - B.z) <= POLE.maxSpan) powerSpans.push([last, firstIdx]);
-    }
-  }
-  // de palen zelf
-  powerPoles.forEach((p, i) => {
-    buildPoleMesh(p.x, p.y, p.z, p.yaw, i % 7 === 3);
-    hardColliders.push({ x: p.x, z: p.z, r: 0.3 });
-    clearPaths.push({ x: p.x, z: p.z, r: 2.2 }); // geen boom in de paal
-  });
-  // draden: doorhangend (kettinglijn benaderd met een parabool), één object voor het hele eiland
-  const tiles = new Map(); // vak -> posities
-  const SEG = 10;
-  for (const [ia, ib] of powerSpans) {
-    const mx = (powerPoles[ia].x + powerPoles[ib].x) / 2;
-    const mz = (powerPoles[ia].z + powerPoles[ib].z) / 2;
-    const key = `${Math.floor(mx / TILE)},${Math.floor(mz / TILE)}`;
-    if (!tiles.has(key)) tiles.set(key, []);
-    const pos = tiles.get(key);
-    const A = wireAnchors(powerPoles[ia]);
-    const B = wireAnchors(powerPoles[ib]);
-    const span = Math.hypot(powerPoles[ia].x - powerPoles[ib].x, powerPoles[ia].z - powerPoles[ib].z);
-    const sag = 0.35 + span * 0.012;
-    for (let w = 0; w < 3; w++) {
-      // de draden lopen naar dezelfde kant (de dwarsarm kan per paal iets anders gedraaid staan)
-      const a0 = A[w];
-      const b0 = w < 2 && ((A[0][0] - A[1][0]) * (B[0][0] - B[1][0]) + (A[0][2] - A[1][2]) * (B[0][2] - B[1][2]) < 0) ? B[1 - w] : B[w];
-      let prev = a0;
-      for (let k = 1; k <= SEG; k++) {
-        const t = k / SEG;
-        const cur = [a0[0] + (b0[0] - a0[0]) * t, a0[1] + (b0[1] - a0[1]) * t - sag * 4 * t * (1 - t), a0[2] + (b0[2] - a0[2]) * t];
-        pos.push(...prev, ...cur);
-        prev = cur;
-      }
-    }
-  }
-  // per vak één lijnobject; ver weg niet tekenen (een draad van 2 cm is daar onzichtbaar, een lijn van 1 pixel niet)
-  const wireMat = new THREE.LineBasicMaterial({ color: 0x2a1810 });
-  for (const [key, pos] of tiles) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.computeBoundingSphere();
-    const wires = new THREE.LineSegments(geo, wireMat);
-    wires.name = 'power-wires';
-    scene.add(wires);
-    const [tx, tz] = key.split(',').map(Number);
-    tileOutlines.push({ mesh: wires, x: (tx + 0.5) * TILE, z: (tz + 0.5) * TILE, r: TILE * 0.75, on: true });
-  }
-}
 
 // ---------------------------------------------------------
 // VERKEERSBORDEN
@@ -552,6 +364,57 @@ function regTexture(type, value) {
       x.fillStyle = '#c8202a';
       fitText(x, 'YIELD', 128, 114, 164, 76, { role: 'sub', weight: 800 });
     }
+  } else if (type === 'warn' || type === 'ped' || type === 'school') {
+    c.width = c.height = 256;
+    const fill = type === 'warn' ? '#f2c84b' : '#c6e04a'; // geel waarschuwen, geelgroen voor school en voetgangers
+    const shape = (i) => {
+      x.beginPath();
+      if (type === 'school') { x.moveTo(128, i); x.lineTo(256 - i, 96 + i * 0.4); x.lineTo(256 - i, 256 - i); x.lineTo(i, 256 - i); x.lineTo(i, 96 + i * 0.4); }
+      else { x.moveTo(128, i); x.lineTo(256 - i, 128); x.lineTo(128, 256 - i); x.lineTo(i, 128); }
+      x.closePath();
+    };
+    x.clearRect(0, 0, 256, 256);
+    x.fillStyle = '#111';
+    shape(2);
+    x.fill();
+    x.fillStyle = fill;
+    shape(14);
+    x.fill();
+    x.fillStyle = '#111';
+    x.strokeStyle = '#111';
+    x.lineCap = 'round';
+    x.lineJoin = 'round';
+    if (value === 'curveL' || value === 'curveR') {
+      // pijl die rechtdoor omhoog gaat en dan afbuigt
+      x.save();
+      if (value === 'curveL') { x.translate(256, 0); x.scale(-1, 1); }
+      x.lineWidth = 26;
+      x.beginPath(); x.moveTo(108, 196); x.lineTo(108, 128); x.quadraticCurveTo(108, 92, 146, 92); x.lineTo(150, 92); x.stroke();
+      x.beginPath(); x.moveTo(146, 58); x.lineTo(188, 92); x.lineTo(146, 126); x.closePath(); x.fill();
+      x.restore();
+    } else if (value === 'deer') {
+      // springend hert (silhouet)
+      x.beginPath();
+      x.moveTo(70, 168); x.lineTo(92, 140); x.quadraticCurveTo(120, 124, 156, 128); x.lineTo(170, 104); x.lineTo(166, 86);
+      x.lineTo(176, 90); x.lineTo(182, 78); x.lineTo(186, 92); x.lineTo(196, 96); x.lineTo(188, 108); x.lineTo(176, 112);
+      x.lineTo(170, 136); x.lineTo(194, 168); x.lineTo(184, 172); x.lineTo(160, 148); x.lineTo(122, 150); x.lineTo(98, 176);
+      x.lineTo(88, 172); x.lineTo(100, 152); x.lineTo(82, 172); x.closePath(); x.fill();
+      x.lineWidth = 5;
+      x.beginPath(); x.moveTo(176, 84); x.lineTo(170, 62); x.moveTo(172, 72); x.lineTo(160, 64); x.moveTo(184, 82); x.lineTo(194, 62); x.stroke();
+    } else if (value === 'deadend') {
+      fitLines(x, ['DEAD', 'END'], 56, 76, 144, 104, [0.5, 0.5], [{ role: 'mark' }, { role: 'mark' }]);
+    } else if (type === 'ped' || type === 'school') {
+      // lopende figuur (school: twee)
+      const walker = (cx, cy, s) => {
+        x.beginPath(); x.arc(cx, cy - 46 * s, 13 * s, 0, Math.PI * 2); x.fill();
+        x.lineWidth = 15 * s;
+        x.beginPath(); x.moveTo(cx, cy - 30 * s); x.lineTo(cx - 4 * s, cy + 12 * s); x.lineTo(cx - 22 * s, cy + 50 * s);
+        x.moveTo(cx - 4 * s, cy + 12 * s); x.lineTo(cx + 16 * s, cy + 50 * s);
+        x.moveTo(cx - 2 * s, cy - 18 * s); x.lineTo(cx - 24 * s, cy + 4 * s); x.moveTo(cx - 2 * s, cy - 18 * s); x.lineTo(cx + 22 * s, cy);
+        x.stroke();
+      };
+      if (type === 'school') { walker(102, 166, 0.95); walker(158, 172, 0.8); } else walker(128, 140, 1.05);
+    }
   } else {
     // in de verhouding van het bord (0,61 x 0,76 m); SPEED LIMIT op de kleinste leesbare maat (0,1 m), het getal groot
     const sc = signCanvas(REG_SIGN.speed.w, REG_SIGN.speed.h, 256);
@@ -573,14 +436,15 @@ function regTexture(type, value) {
 const regMats = new Map();
 function regMat(type, value) {
   const k = `${type}${value || ''}`;
-  if (!regMats.has(k)) regMats.set(k, new THREE.MeshBasicMaterial({ map: regTexture(type, value), ...SIGN_OPTS }));
+  if (!regMats.has(k)) regMats.set(k, new THREE.MeshBasicMaterial({ map: regTexture(type, value), ...SIGN_OPTS, alphaTest: type === 'school' ? 0.5 : 0 }));
   return regMats.get(k);
 }
 const signBackMat = makeToonMat(0xb9bdc2);
-export const REG_SIGN = { stop: { w: 0.76, h: 0.76 }, yield: { w: 0.92, h: 0.8 }, speed: { w: 0.61, h: 0.76 }, bottom: 2.1 };
+export const REG_SIGN = { stop: { w: 0.76, h: 0.76 }, yield: { w: 0.92, h: 0.8 }, speed: { w: 0.61, h: 0.76 }, warn: { w: 1.07, h: 1.07 }, ped: { w: 1.07, h: 1.07 }, school: { w: 0.76, h: 0.76 }, bottom: 2.1 };
+const SIGN_LABEL = { stop: 'Stop sign', yield: 'Yield sign', speed: 'Speed limit sign', warn: 'Warning sign', ped: 'Pedestrian sign', school: 'School sign' };
 function buildRegSign(type, value, x, y, z, yaw) {
   const g = new THREE.Group();
-  const dim = REG_SIGN[type === 'speed' ? 'speed' : type];
+  const dim = REG_SIGN[type];
   const cy = REG_SIGN.bottom + dim.h / 2;
   const post = createOutlinedMesh(new THREE.CylinderGeometry(0.045, 0.045, cy + 0.2, 6), steelMat, 0.014, false);
   post.position.set(0, (cy + 0.2) / 2, -0.05);
@@ -595,6 +459,19 @@ function buildRegSign(type, value, x, y, z, yaw) {
     const r = dim.w / 2 / Math.cos(Math.PI / 6);
     backGeo = new THREE.CylinderGeometry(r, r, 0.03, 3).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2);
     faceGeo = new THREE.CircleGeometry(r * 0.995, 3, -Math.PI / 2);
+  } else if (type === 'warn' || type === 'ped') {
+    // ruit (vierkant op zijn punt); de textuur vult het vierkant
+    const side = dim.w / Math.SQRT2;
+    backGeo = new THREE.BoxGeometry(side, side, 0.03).rotateZ(Math.PI / 4);
+    faceGeo = new THREE.CircleGeometry((dim.w / 2) * 0.995, 4);
+  } else if (type === 'school') {
+    // vijfhoek: rechthoek met een punt erop
+    const sh = new THREE.Shape();
+    const w = dim.w / 2;
+    const h = dim.h / 2;
+    sh.moveTo(0, h); sh.lineTo(w, h - dim.h * 0.375); sh.lineTo(w, -h); sh.lineTo(-w, -h); sh.lineTo(-w, h - dim.h * 0.375); sh.closePath();
+    backGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false }).translate(0, 0, -0.015);
+    faceGeo = new THREE.PlaneGeometry(dim.w * 0.995, dim.h * 0.995);
   } else {
     backGeo = new THREE.BoxGeometry(dim.w, dim.h, 0.03);
     faceGeo = new THREE.PlaneGeometry(dim.w * 0.995, dim.h * 0.995);
@@ -608,19 +485,19 @@ function buildRegSign(type, value, x, y, z, yaw) {
   g.position.set(x, y, z);
   g.rotation.y = yaw;
   scene.add(g);
-  registerDestructible(g, x, y, z, 0.4, 'small', 8, type === 'stop' ? 'Stop sign' : type === 'yield' ? 'Yield sign' : 'Speed limit sign');
+  registerDestructible(g, x, y, z, 0.4, 'small', 8, SIGN_LABEL[type]);
   clearPaths.push({ x, z, r: 2.2 });
 }
 
 // bord rechts van het verkeer dat in richting (fx, fz) rijdt over weg-sample s, `back` m vóór dat punt
-function placeRegSign(idx, type, value, s, fx, fz, back, roadId) {
+function placeRegSign(idx, type, value, s, fx, fz, back, roadId, town = false) {
   const rx = -fz;
   const rz = fx;
   const dist = s.halfWidth + ROAD_SIGN_GAP + 0.45;
   for (const d of [0, 1.5, -1.5, 3, -3, 4.5, 6, 7.5]) {
     const x = s.x - fx * (back + d) + rx * dist;
     const z = s.z - fz * (back + d) + rz * dist;
-    if (inTownZone(x, z) && value !== 25) continue;
+    if (inTownZone(x, z) && value !== 25 && !town) continue;
     const rs = getClosestNetworkRoad(x, z);
     if (rs.marginDist < ROAD_SIGN_GAP - 0.2 || rs.marginDist > ROAD_SIGN_GAP + 1.8) continue; // in een bocht niet van de weg af
     if (idx.onRoadOrDriveway(x, z, ROAD_SIGN_GAP - 0.2, 0.6)) continue;
@@ -713,6 +590,158 @@ function buildTrafficSigns(idx) {
       placeRegSign(idx, 'speed', 45, s, s.tx * flip, s.tz * flip, 0, id);
       flip = -flip;
     }
+  }
+  const arcOf = (S) => { const a = [0]; for (let i = 1; i < S.length; i++) a.push(a[i - 1] + Math.hypot(S[i].x - S[i - 1].x, S[i].z - S[i - 1].z)); return a; };
+  const atArc = (S, arc, t) => { let lo = 0; let hi = S.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (arc[m] < t) lo = m + 1; else hi = m; } return lo; };
+  // 3b. SPEED LIMIT 45 op de meerweg, 30 m nadat hij de dorpszone verlaat (beide richtingen)
+  {
+    const n = byId.get('lake_loop');
+    const S = n ? n.samples : [];
+    for (let i = 1; i < S.length; i++) {
+      const a = inTownZone(S[i - 1].x, S[i - 1].z);
+      const b = inTownZone(S[i].x, S[i].z);
+      if (a === b) continue;
+      const dir = a ? 1 : -1; // de richting het dorp uit
+      const j = (i + dir * 36 + S.length) % S.length;
+      placeRegSign(idx, 'speed', 45, S[j], S[j].tx * dir, S[j].tz * dir, 0, 'lake_loop');
+    }
+  }
+
+  // 4. Downtown: STOP op de kruisingen zonder verkeerslicht. Een dorpsstraat die op een andere dorpsstraat uitkomt: STOP
+  //    in alle richtingen (zonder onderbord: alle borden op ware grootte); op de meerweg of de valleiweg: STOP voor de dorpsstraat
+  const townIds = new Set([...TOWN_STREETS.map((t) => t.id)]);
+  const through = new Set(['lake_loop', 'valley_road']);
+  const done = [];
+  for (const n of nets) {
+    if (!townIds.has(n.id)) continue;
+    const S = n.samples;
+    for (const end of [0, S.length - 1]) {
+      const e = S[end];
+      if (SIGNAL_JUNCTIONS.some((j) => Math.hypot(j.x - e.x, j.z - e.z) < 16)) continue;
+      // de straat waar hij op uitkomt, en of die daar doorloopt (geen hoek)
+      let best = null;
+      for (const m of nets) {
+        if (m === n || !(townIds.has(m.id) || through.has(m.id))) continue;
+        m.samples.forEach((q, k) => { const d = Math.hypot(q.x - e.x, q.z - e.z); if (!best || d < best.d) best = { m, k, d, q }; });
+      }
+      if (!best || best.d > best.q.halfWidth + 3) continue;
+      const M = best.m.samples;
+      const arcM = arcOf(M);
+      const runsOn = best.m.isClosed || (arcM[best.k] > 10 && arcM[M.length - 1] - arcM[best.k] > 10);
+      if (!runsOn) continue; // een hoek (beide straten houden op): geen kruising
+      if (done.some((d) => Math.hypot(d.x - best.q.x, d.z - best.q.z) < 10)) continue;
+      done.push({ x: best.q.x, z: best.q.z });
+      const inward = end === 0 ? S[Math.min(8, S.length - 1)] : S[end - 8];
+      let fx = e.x - inward.x;
+      let fz = e.z - inward.z;
+      const fl = Math.hypot(fx, fz) || 1;
+      fx /= fl;
+      fz /= fl;
+      const allWay = townIds.has(best.m.id);
+      placeRegSign(idx, 'stop', allWay ? 'allway' : null, e, fx, fz, best.q.halfWidth + 2.6, n.id, true); // 'allway' alleen voor de test
+      if (allWay) {
+        for (const dir of [1, -1]) placeRegSign(idx, 'stop', 'allway', best.q, best.q.tx * dir, best.q.tz * dir, e.halfWidth + 2.6, best.m.id, true);
+      }
+    }
+  }
+
+  // 5. Bochtborden: vóór een scherpe bocht (straal onder ~35 m) op de landwegen, voor beide richtingen
+  for (const n of nets) {
+    if (townIds.has(n.id)) continue;
+    const S = n.samples;
+    const arc = arcOf(S);
+    const total = arc[arc.length - 1];
+    const curves = [];
+    for (let t = 15; t < total - 15; t += 3) {
+      const a = S[atArc(S, arc, t - 15)];
+      const b = S[atArc(S, arc, t + 15)];
+      const turn = Math.abs(Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz));
+      if (turn < 0.85) continue; // ~49 graden op 30 m
+      const last = curves[curves.length - 1];
+      if (last && t - last.t1 < 25) last.t1 = t; else curves.push({ t0: t, t1: t });
+    }
+    for (const c of curves) {
+      for (const dir of [1, -1]) {
+        const tSign = dir === 1 ? c.t0 - 15 - 40 : c.t1 + 15 + 40;
+        if (tSign < 5 || tSign > total - 5) continue;
+        const s = S[atArc(S, arc, tSign)];
+        if (inTownZone(s.x, s.z) || trafficSigns.some((q) => Math.hypot(q.x - s.x, q.z - s.z) < 20)) continue;
+        const fx = s.tx * dir;
+        const fz = s.tz * dir;
+        // links of rechts: de richting na de bocht ten opzichte van rechts van het verkeer (-fz, fx)
+        const after = S[atArc(S, arc, dir === 1 ? c.t1 + 15 : c.t0 - 15)];
+        const right = (after.tx * dir) * -fz + (after.tz * dir) * fx > 0;
+        placeRegSign(idx, 'warn', right ? 'curveR' : 'curveL', s, fx, fz, 0, n.id);
+      }
+    }
+  }
+
+  // 6. Herten: op de drie wegen met het dichtste bos, op de dichtste plek, voor beide richtingen
+  {
+    const trees = destructibles.filter((d) => d.kind === 'tree');
+    const cand = [];
+    for (const n of nets) {
+      if (townIds.has(n.id)) continue;
+      const S = n.samples;
+      let best = null;
+      for (let i = 20; i < S.length - 20; i += 12) {
+        const s = S[i];
+        if (inTownZone(s.x, s.z)) continue;
+        let c = 0;
+        for (const t of trees) if (Math.abs(t.x - s.x) < 25 && Math.abs(t.z - s.z) < 25) c++;
+        if (!best || c > best.c) best = { c, i, n };
+      }
+      if (best && best.c >= 25) cand.push(best);
+    }
+    cand.sort((a, b) => b.c - a.c);
+    for (const b of cand.slice(0, 3)) {
+      const S = b.n.samples;
+      for (const dir of [1, -1]) {
+        const s = S[Math.max(0, Math.min(S.length - 1, b.i - dir * 10))];
+        if (trafficSigns.some((q) => Math.hypot(q.x - s.x, q.z - s.z) < 20)) continue;
+        placeRegSign(idx, 'warn', 'deer', s, s.tx * dir, s.tz * dir, 0, b.n.id);
+      }
+    }
+  }
+
+  // 7. SCHOOL op de South Link, ~70 m vóór de school in beide richtingen
+  {
+    const lot = ruralLots.find((l) => l.type === 'school');
+    const S = lot ? lot.netSamples : [];
+    if (S.length) {
+      const arc = arcOf(S);
+      let k0 = 0;
+      S.forEach((q, k) => { if (Math.hypot(q.x - lot.roadX, q.z - lot.roadZ) < Math.hypot(S[k0].x - lot.roadX, S[k0].z - lot.roadZ)) k0 = k; });
+      for (const dir of [1, -1]) {
+        const t = arc[k0] - dir * 70;
+        const s = S[atArc(S, arc, Math.max(4, Math.min(arc[arc.length - 1] - 4, t)))];
+        placeRegSign(idx, 'school', null, s, s.tx * dir, s.tz * dir, 0, s.roadId || 'south_link', true);
+      }
+    }
+  }
+
+  // 8. voetgangers bij de twee zebrapaden op de as van het plein (over de meerweg en over Main Street), beide richtingen
+  for (const id of ['lake_loop', 'main_st']) {
+    const n = byId.get(id);
+    if (!n) continue;
+    const S = n.samples.filter((q) => id !== 'lake_loop' || q.z > 60);
+    const s = S.reduce((m, q) => (Math.abs(q.x) < Math.abs(m.x) ? q : m));
+    for (const dir of [1, -1]) placeRegSign(idx, 'ped', null, s, s.tx * dir, s.tz * dir, 3.2, id, true);
+  }
+
+  // 9. DEAD END aan het begin van de doodlopende wegen (Hospital Drive, Cape Road), voor wie de weg in rijdt
+  for (const id of ['hospital_drive', 'cape_road']) {
+    const n = byId.get(id);
+    if (!n) continue;
+    const S = n.samples;
+    // het begin: het eind dat op een andere weg uitkomt
+    const nearOther = (e) => Math.min(...nets.filter((m) => m !== n).map((m) => Math.min(...m.samples.filter((_, k) => k % 3 === 0).map((q) => Math.hypot(q.x - e.x, q.z - e.z)))));
+    const startAt0 = nearOther(S[0]) < nearOther(S[S.length - 1]);
+    const arc = arcOf(S);
+    const t = startAt0 ? 24 : arc[arc.length - 1] - 24;
+    const s = S[atArc(S, arc, t)];
+    const dir = startAt0 ? 1 : -1;
+    placeRegSign(idx, 'warn', 'deadend', s, s.tx * dir, s.tz * dir, 0, id);
   }
 }
 
@@ -830,7 +859,7 @@ function buildBillboards(idx) {
 export function buildStreetFurniture() {
   const idx = buildObstacleIndex();
   buildSignals(idx);
-  buildPowerLines(idx);
+  buildPowerGrid(idx);
   buildTrafficSigns(idx);
   buildBillboards(idx);
   // wilde bomen die al in een paal of bord staan, worden door purgeObstructingWildProps weggehaald (clearPaths)
